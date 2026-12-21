@@ -47,7 +47,7 @@ const CircleMessageRow = React.memo(function CircleMessageRow({
           <Text numberOfLines={1} style={[styles.circleName, { color: colors.text }]}>
             {circle.name}
           </Text>
-          <Text style={[styles.circleHandle, { color: colors.subtle }]}>
+          <Text style={[styles.circleMeta, { color: colors.subtle }]}>
             {t.home.circleMembersCount.replace('{count}', String(circle.memberCount))}
           </Text>
         </View>
@@ -300,7 +300,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
-  circleHandle: {
+  circleMeta: {
     fontSize: 11,
     fontWeight: '500',
   },

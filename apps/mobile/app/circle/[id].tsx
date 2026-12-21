@@ -20,6 +20,7 @@ import PagerView, {
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Text } from '../../src/components/ui/UserTypography';
 import { PagerLockProvider, usePagerLock } from '../../src/contexts/PagerLockContext';
+import { MobileOverlayHost } from '../../src/contexts/MobileSheetPortalContext';
 import { useFocusEffect, useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -53,7 +54,9 @@ import {
 } from '../../src/hooks/use-call-queries';
 import { useEdgeSwipeDismiss } from '../../src/hooks/use-edge-swipe';
 import { triggerSelectionHaptic, triggerSuccessHaptic } from '../../src/services/sound.service';
-import { CallType, CallSessionDetailEntity } from '@circle/types';
+import { CallType, CallSessionDetailEntity, HomeSummaryResponse } from '@circle/types';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { mobileApiRequest } from '../../src/services/api';
 
 import { CircleChatFullscreenView } from '../../src/components/chat/CircleChatFullscreenView';
 import { CircleActivityHubView, ToolKey } from '../../src/components/circle/CircleActivityHubView';
@@ -177,6 +180,41 @@ function CircleWorkspaceScreenContent() {
   const [headerHeight, setHeaderHeight] = useState(Math.max(insets.top + 8, 16) + 44);
 
   // Moments filter state
+  const circleQueryClient = useQueryClient();
+  const { data: homeSummary } = useQuery({
+    queryKey: ['mobile-home-summary'],
+    queryFn: async () => (await mobileApiRequest<HomeSummaryResponse>('/circles/home-summary')).data,
+    staleTime: 20_000,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+  });
+  const circleSummary = homeSummary?.circles?.find((c) => c.circleId === circleId);
+  const unreadChatCount = activeSection === 'chat' ? 0 : circleSummary?.unreadChatCount ?? 0;
+  const unreadMomentCount = activeSection === 'moments' ? 0 : circleSummary?.unreadMomentCount ?? 0;
+
+  useEffect(() => {
+    if (!circleId) return;
+    const scope = activeSection === 'chat' ? 'chat' : activeSection === 'moments' ? 'moments' : null;
+    if (!scope) return;
+    circleQueryClient.setQueryData<HomeSummaryResponse>(['mobile-home-summary'], (prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        circles: prev.circles.map((c) =>
+          c.circleId === circleId
+            ? scope === 'chat'
+              ? { ...c, unreadChatCount: 0 }
+              : { ...c, unreadMomentCount: 0 }
+            : c,
+        ),
+      };
+    });
+    void mobileApiRequest(`/circles/${circleId}/mark-seen`, {
+      method: 'POST',
+      body: JSON.stringify({ scope }),
+    }).catch(() => {});
+  }, [activeSection, circleId, circleQueryClient]);
+
   const [momentsMemberFilter, setMomentsMemberFilter] = useState<string | 'all'>('all');
   const [isMomentsHistoryActive, setIsMomentsHistoryActive] = useState(false);
   const [momentsHistoryViewMode, setMomentsHistoryViewMode] = useState<'month' | 'map'>('month');
@@ -221,15 +259,27 @@ function CircleWorkspaceScreenContent() {
   const handleSectionSelect = useCallback(
     (section: WorkspaceSection, preserveTool = false) => {
       triggerSelectionHaptic();
+      const wasActive = activeSectionRef.current === section;
       updateActiveSection(section);
       setIsChatMenuOpen(false);
       if (!preserveTool) setSelectedTool('menu');
       const idx = SECTION_ORDER.indexOf(section);
-      if (idx !== -1 && horizontalPagerRef.current) {
+      if (idx !== -1 && horizontalPagerRef.current && !wasActive) {
         horizontalPagerRef.current.setPage(idx);
       }
+      // Refresh latest data silently when switching to or re-tapping a section.
+      void circleQueryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
+      if (circleId) {
+        if (section === 'home') {
+          void circleQueryClient.invalidateQueries({ queryKey: ['circle-hub', circleId] });
+        } else if (section === 'moments') {
+          void circleQueryClient.invalidateQueries({ queryKey: ['moments', circleId] });
+        } else if (section === 'chat' && currentChannelId) {
+          void circleQueryClient.invalidateQueries({ queryKey: ['chat', 'messages', currentChannelId] });
+        }
+      }
     },
-    [updateActiveSection],
+    [circleId, circleQueryClient, currentChannelId, updateActiveSection],
   );
 
   const handleHierarchicalBack = useCallback(() => {
@@ -506,6 +556,20 @@ function CircleWorkspaceScreenContent() {
                     color={isSelected ? colors.primary : colors.subtle}
                     strokeWidth={isSelected ? 2.3 : 1.8}
                   />
+                  {section === 'chat' && unreadChatCount > 0 ? (
+                    <View style={[styles.headerUnreadBadge, { backgroundColor: colors.coral }]}>
+                      <Text style={styles.headerUnreadBadgeText}>
+                        {unreadChatCount > 99 ? '99+' : unreadChatCount}
+                      </Text>
+                    </View>
+                  ) : null}
+                  {section === 'moments' && unreadMomentCount > 0 ? (
+                    <View style={[styles.headerUnreadBadge, { backgroundColor: colors.coral }]}>
+                      <Text style={styles.headerUnreadBadgeText}>
+                        {unreadMomentCount > 99 ? '99+' : unreadMomentCount}
+                      </Text>
+                    </View>
+                  ) : null}
                 </TouchableOpacity>
               );
             })}
@@ -757,6 +821,7 @@ function CircleWorkspaceScreenContent() {
         onRequestClose={handleHierarchicalBack}
       >
         <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.canvas }}>
+          <MobileOverlayHost isModal>
           <View style={{ flex: 1, backgroundColor: colors.canvas }} {...toolEdgePan.panHandlers}>
           <View style={{ flex: 1 }}>
             {selectedTool === 'album' ? (
@@ -831,6 +896,7 @@ function CircleWorkspaceScreenContent() {
             ) : null}
           </View>
         </View>
+          </MobileOverlayHost>
         </GestureHandlerRootView>
       </Modal>
 
@@ -921,6 +987,23 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
     marginLeft: 'auto',
+  },
+  headerUnreadBadge: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    paddingHorizontal: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerUnreadBadgeText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '700',
+    lineHeight: 11,
   },
 
   // Tools Page

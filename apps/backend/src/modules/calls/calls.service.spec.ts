@@ -119,7 +119,7 @@ describe('CallsService', () => {
         status: CallStatus.ACTIVE,
         startedAt: new Date(),
         endedAt: null,
-        circle: { id: 'circle_1', name: 'Circle One', handle: 'one', avatarUrl: null },
+        circle: { id: 'circle_1', name: 'Circle One', avatarUrl: null },
         participants: [],
       };
       mockPrisma.callSession.create.mockResolvedValue(createdSession);
@@ -287,6 +287,23 @@ describe('CallsService', () => {
       expect(res.success).toBe(true);
       expect(res.endedAt).toBeDefined();
       expect(mockPrisma.callSession.updateMany).toHaveBeenCalled();
+    });
+  });
+
+  describe('getCallMutedUserIds', () => {
+    it('returns active members who muted calls for the circle', async () => {
+      const findManyMock = jest.fn().mockResolvedValue([
+        { userId: 'u-muted-1' },
+        { userId: 'u-muted-2' },
+      ]);
+      (mockPrisma.circleMember as any).findMany = findManyMock;
+      const mutedIds = await service.getCallMutedUserIds('circle_1');
+      expect(mutedIds).toEqual(['u-muted-1', 'u-muted-2']);
+      expect(findManyMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { circleId: 'circle_1', status: 'ACTIVE', muteCalls: true },
+        }),
+      );
     });
   });
 });

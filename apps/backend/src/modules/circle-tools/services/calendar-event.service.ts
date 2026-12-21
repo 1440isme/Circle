@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../../database/prisma.service';
 import { CreateCalendarEventDto, UpdateCalendarEventDto, RespondEventRsvpDto } from '../dto/circle-tools.dto';
-import { CalendarEventMessagePayload, MessageEntity, NotificationType } from '@circle/types';
+import { CalendarEventMessagePayload, MessageEntity } from '@circle/types';
 import {
   parseEventRecurrence,
   isEventCancelledOnDate,
@@ -18,7 +18,6 @@ import {
   toVnDateKey,
 } from '@circle/shared';
 import { ChatGateway } from '../../chat/chat.gateway';
-import { NotificationEventsService } from '../../notifications/notification-events.service';
 import {
   CircleToolsSupportService,
   PUBLIC_TOOL_USER_SELECT,
@@ -36,7 +35,6 @@ export class CalendarEventService {
     @Optional()
     @Inject(forwardRef(() => ChatGateway))
     private readonly chatGateway?: ChatGateway,
-    @Optional() private readonly notificationEvents?: NotificationEventsService,
   ) {}
 
   private static readonly CALENDAR_EVENT_INCLUDE = {
@@ -158,7 +156,14 @@ export class CalendarEventService {
 
     let finalStart = start;
     let end: Date | null = null;
-    let finalReminder: Date | null = dto.reminderTime ? new Date(dto.reminderTime) : null;
+    let finalReminder: Date | null = null;
+    if (dto.reminderTime) {
+      const parsedReminder = new Date(dto.reminderTime);
+      if (Number.isNaN(parsedReminder.getTime())) {
+        throw new BadRequestException('Thời gian nhắc nhở không hợp lệ');
+      }
+      finalReminder = parsedReminder;
+    }
     let finalLocation: string | null = dto.location?.trim() || null;
     let finalIsAllDay = Boolean(dto.isAllDay);
 
@@ -229,10 +234,6 @@ export class CalendarEventService {
       circleId,
       action: 'CREATED',
     });
-    await this.notificationEvents?.notifyCircle({
-      circleId, actorId: userId, targetId: createdEvent.id, eventStart: createdEvent.startTime?.toISOString(),
-      type: NotificationType.CALENDAR_EVENT,
-    });
 
     return createdEvent;
   }
@@ -269,6 +270,13 @@ export class CalendarEventService {
       const start = new Date(dto.startTime);
       if (Number.isNaN(start.getTime())) {
         throw new BadRequestException('Thời gian bắt đầu không hợp lệ');
+      }
+    }
+
+    if (dto.reminderTime) {
+      const rem = new Date(dto.reminderTime);
+      if (Number.isNaN(rem.getTime())) {
+        throw new BadRequestException('Thời gian nhắc nhở không hợp lệ');
       }
     }
 
@@ -345,6 +353,16 @@ export class CalendarEventService {
       },
       include: CalendarEventService.CALENDAR_EVENT_INCLUDE,
     });
+
+    // Clear stale reminder delivery records when reminderTime or startTime changes so updated reminders re-fire cleanly
+    const reminderChanged =
+      (effectiveReminder?.getTime() ?? null) !== (event.reminderTime?.getTime() ?? null);
+    const startChangedForReminder = effectiveStart.getTime() !== event.startTime.getTime();
+    if ((reminderChanged || startChangedForReminder) && this.prisma.calendarReminderDelivery?.deleteMany) {
+      await this.prisma.calendarReminderDelivery.deleteMany({
+        where: { eventId },
+      });
+    }
 
     // Reset RSVPs for affected upcoming occurrences when an upcoming Event's date/time or recurrence changes
     if (eventType === 'EVENT' && this.prisma.calendarEventRsvp?.deleteMany) {
@@ -431,10 +449,6 @@ export class CalendarEventService {
       circleId,
       action: 'UPDATED',
     });
-    await this.notificationEvents?.notifyCircle({
-      circleId, actorId: userId, targetId: refreshedEvent.id, eventStart: refreshedEvent.startTime?.toISOString(),
-      type: refreshedEvent.isCancelled ? NotificationType.CALENDAR_CANCELLED : NotificationType.CALENDAR_CHANGED,
-    });
 
     return refreshedEvent;
   }
@@ -487,9 +501,6 @@ export class CalendarEventService {
       eventId: updatedEvent.id,
       circleId,
       action: 'CANCELLED',
-    });
-    await this.notificationEvents?.notifyCircle({
-      circleId, actorId: userId, targetId: updatedEvent.id, eventStart: updatedEvent.startTime?.toISOString(), type: NotificationType.CALENDAR_CANCELLED,
     });
 
     return updatedEvent;
@@ -551,7 +562,7 @@ export class CalendarEventService {
     userId: string,
     dto: RespondEventRsvpDto,
   ) {
-    await this.support.getMemberOrThrow(circleId, userId);
+    const member = await this.support.getMemberOrThrow(circleId, userId);
 
     const event = await this.prisma.calendarEvent.findFirst({
       where: { id: eventId, circleId },
@@ -728,23 +739,65 @@ export class CalendarEventService {
               lastActorUserId: rsvp.userId,
               lastRsvpStatus: rsvp.status,
             };
-            const updatedRaw = await this.prisma.message.update({
-              where: { id: existingMessage.id },
-              data: {
-                content: `[CALENDAR_EVENT]:${JSON.stringify(updatedCard)}`,
-              },
-              include: {
-                sender: {
-                  include: {
-                    user: { select: PUBLIC_TOOL_USER_SELECT },
-                  },
-                },
-                reactions: true,
-                pinnedRecord: true,
-              },
-            });
 
-            this.chatGateway?.broadcastMessageUpdated(channel.id, this.mapMessageToEntity(updatedRaw));
+            const newerCount = this.prisma.message.count
+              ? await this.prisma.message.count({
+                  where: {
+                    channelId: channel.id,
+                    deletedAt: null,
+                    sentAt: { gt: existingMessage.sentAt },
+                  },
+                })
+              : 0;
+
+            if (newerCount > 0 && this.prisma.message.create && this.prisma.message.delete) {
+              const hiddenPayload = { ...originalCard, latestAction: 'DELETED' };
+              this.chatGateway?.broadcastMessageUpdated(
+                channel.id,
+                this.mapMessageToEntity({
+                  ...existingMessage,
+                  content: `[CALENDAR_EVENT]:${JSON.stringify(hiddenPayload)}`,
+                }),
+              );
+              await this.prisma.message.delete({ where: { id: existingMessage.id } });
+
+              const bumpedRaw = await this.prisma.message.create({
+                data: {
+                  channelId: channel.id,
+                  memberId: member.id,
+                  type: 'TEXT',
+                  content: `[CALENDAR_EVENT]:${JSON.stringify(updatedCard)}`,
+                },
+                include: {
+                  sender: {
+                    include: {
+                      user: { select: PUBLIC_TOOL_USER_SELECT },
+                    },
+                  },
+                  reactions: true,
+                  pinnedRecord: true,
+                },
+              });
+              this.chatGateway?.broadcastNewMessage(channel.id, this.mapMessageToEntity(bumpedRaw));
+            } else {
+              const updatedRaw = await this.prisma.message.update({
+                where: { id: existingMessage.id },
+                data: {
+                  content: `[CALENDAR_EVENT]:${JSON.stringify(updatedCard)}`,
+                },
+                include: {
+                  sender: {
+                    include: {
+                      user: { select: PUBLIC_TOOL_USER_SELECT },
+                    },
+                  },
+                  reactions: true,
+                  pinnedRecord: true,
+                },
+              });
+
+              this.chatGateway?.broadcastMessageUpdated(channel.id, this.mapMessageToEntity(updatedRaw));
+            }
           }
           // Secondary RSVP activity is already recorded in collabActivityLog and rendered in the card footer;
           // do not insert a separate hidden RSVP_UPDATED message into the channel (prevents blank gaps in chat).

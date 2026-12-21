@@ -89,9 +89,9 @@ export const LiveWheelWinnerModal: React.FC<LiveWheelWinnerModalProps> = ({
               <button
                 type="button"
                 onClick={onDismiss}
-                className="w-full py-2.5 px-6 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal font-semibold text-sm shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full h-11 px-6 rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal hover:text-circle-charcoal font-semibold text-sm shadow-sm transition-all active:scale-[0.98] flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
               >
-                <Check className="w-4 h-4" />
+                <Check className="w-4 h-4 shrink-0" />
                 <span>{t.luckyWheel.close}</span>
               </button>
 
@@ -105,9 +105,9 @@ export const LiveWheelWinnerModal: React.FC<LiveWheelWinnerModalProps> = ({
                       results[0]!.resultIndex,
                     )
                   }
-                  className="w-full py-2 px-4 rounded-full text-xs font-semibold text-circle-danger dark:text-circle-dark-danger hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                  className="w-full h-10 px-4 rounded-full text-xs font-semibold text-circle-danger dark:text-circle-dark-danger hover:bg-circle-danger/10 dark:hover:bg-circle-dark-danger/15 transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer active:scale-95"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3.5 h-3.5 shrink-0" />
                   <span>{t.luckyWheel.removeResult}</span>
                 </button>
               )}
@@ -231,44 +231,51 @@ export const LiveWheelLeaveModal: React.FC<LiveWheelLeaveModalProps> = ({
           {isHost ? getUiExt(locale).doYouWantToClose : getUiExt(locale).areYouSureYouWant6}
         </p>
 
-        <div className="flex flex-col sm:flex-row-reverse items-stretch sm:items-center gap-2.5 pt-2">
-          {isHost ? (
-            <>
-              <button
-                type="button"
-                onClick={onCloseStage}
-                disabled={isClosing}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-circle-danger hover:bg-circle-danger text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-center"
-              >
-                {getUiExt(locale).closeStage}
-              </button>
-              <button
-                type="button"
-                onClick={onTransferHostAndLeave}
-                disabled={isLeaving}
-                className="flex-1 py-2.5 px-4 rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-center"
-              >
-                {getUiExt(locale).keepOpenTransfer}
-              </button>
-            </>
-          ) : (
+        {isHost ? (
+          <div className="flex flex-col gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onCloseStage}
+              disabled={isClosing}
+              className="w-full h-11 px-4 rounded-xl bg-circle-danger hover:bg-circle-danger text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 flex items-center justify-center whitespace-nowrap"
+            >
+              {getUiExt(locale).closeStage}
+            </button>
+            <button
+              type="button"
+              onClick={onTransferHostAndLeave}
+              disabled={isLeaving}
+              className="w-full h-11 px-4 rounded-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 flex items-center justify-center whitespace-nowrap"
+            >
+              {getUiExt(locale).keepOpenTransfer}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full h-11 px-4 rounded-xl border border-circle-hairline dark:border-white/10 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center whitespace-nowrap"
+            >
+              {getUiExt(locale).cancel}
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full h-11 px-4 rounded-xl border border-circle-hairline dark:border-white/10 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-[0.98] cursor-pointer flex items-center justify-center whitespace-nowrap"
+            >
+              {getUiExt(locale).cancel}
+            </button>
             <button
               type="button"
               onClick={onConfirmLeaveAsSpectator}
               disabled={isLeaving}
-              className="flex-1 py-2.5 px-4 rounded-xl bg-circle-danger hover:bg-circle-danger text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-95 cursor-pointer disabled:opacity-50 text-center"
+              className="w-full h-11 px-4 rounded-xl bg-circle-danger hover:bg-circle-danger text-white font-bold text-xs sm:text-sm shadow-sm transition-all active:scale-[0.98] cursor-pointer disabled:opacity-50 flex items-center justify-center whitespace-nowrap"
             >
               {getUiExt(locale).leave}
             </button>
-          )}
-          <button
-            type="button"
-            onClick={onClose}
-            className="py-2.5 px-4 rounded-xl border border-circle-hairline dark:border-white/10 hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text font-bold text-xs sm:text-sm transition-all active:scale-95 cursor-pointer text-center"
-          >
-            {getUiExt(locale).cancel}
-          </button>
-        </div>
+          </div>
+        )}
       </div>
     </div>
   );

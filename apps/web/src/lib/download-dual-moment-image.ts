@@ -27,8 +27,11 @@ export async function downloadDualMomentImage(
   corner: number,
   caption: string | null | undefined,
   momentId: string,
+  onProgress?: (percent: number | null) => void,
 ) {
+  onProgress?.(15);
   const [main, pip] = await Promise.all([loadImage(mainUrl), loadImage(pipUrl)]);
+  onProgress?.(55);
   const canvas = document.createElement('canvas');
   const size = Math.min(main.naturalWidth, main.naturalHeight, 2048);
   canvas.width = size;
@@ -86,7 +89,8 @@ export async function downloadDualMomentImage(
   });
   const url = URL.createObjectURL(blob);
   try {
-    await downloadFileToDevice(url, `moment-${momentId}.jpg`);
+    onProgress?.(85);
+    await downloadFileToDevice(url, `moment-${momentId}.jpg`, onProgress);
   } finally {
     URL.revokeObjectURL(url);
   }

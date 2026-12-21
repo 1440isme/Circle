@@ -169,7 +169,7 @@ jobs:
           git diff --quiet HEAD --
           git pull --ff-only origin main
           test "$(git rev-parse HEAD)" = "$2"
-          docker compose -f docker-compose.prod.yml up -d --build --wait --wait-timeout 180
-          docker compose -f docker-compose.prod.yml ps backend web
+          docker compose -f docker-compose.prod.yml up -d --build --wait --wait-timeout 180 --no-deps backend
+          docker compose -f docker-compose.prod.yml ps backend
           printf 'Deployment completed for %s at %s\n' "$2" "$(date -u +%FT%TZ)"
           REMOTE

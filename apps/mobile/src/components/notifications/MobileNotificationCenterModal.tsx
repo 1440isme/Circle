@@ -37,6 +37,9 @@ import { getNotificationText } from '@circle/shared';
 import { NotificationEntity, NotificationType } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
+import { BlurView } from 'expo-blur';
+import { getGlassTheme } from '../../constants/glass-theme';
+import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import { useCircleStore } from '../../stores/circle.store';
 import {
   CIRCLE_KEYS,
@@ -99,7 +102,7 @@ const NotificationRow = React.memo(function NotificationRow({
   onDelete: (item: NotificationEntity) => void;
   formatRelativeTime: (dateStr: string) => string;
 }) {
-  const colors = useThemeStore((s) => s.colors);
+  const { colors } = useThemeStore();
   const locale = useLanguageStore((s) => s.locale);
   const rootT = useLanguageStore((s) => s.t);
 
@@ -206,7 +209,9 @@ export function MobileNotificationCenterModal({
   const [isJoiningInvite, setIsJoiningInvite] = useState<string | null>(null);
   const rootT = useLanguageStore((s) => s.t);
   const t = rootT.notificationsCenter;
-  const colors = useThemeStore((s) => s.colors);
+  const { colors, resolvedTheme } = useThemeStore();
+  const isDark = resolvedTheme === 'dark';
+  const glassTheme = getGlassTheme(isDark);
 
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const unreadOnly = filter === 'unread';
@@ -507,30 +512,185 @@ export function MobileNotificationCenterModal({
   }, [colors.primary, colors.wash, fetchNextPage, hasNextPage, isFetchingNextPage, t.loadMore]);
 
   const isScreen = presentation === 'screen';
+  const topHeaderTop = Math.max(insets.top + 8, 12);
+  const filterTabs = (
+    <View
+      style={[
+        styles.segmentedBar,
+        isScreen
+          ? {
+              backgroundColor: glassTheme.colors.glassBg,
+              borderColor: glassTheme.colors.glassBorder,
+              overflow: 'hidden',
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: isDark ? 0.3 : 0.1,
+              shadowRadius: 10,
+              elevation: 5,
+            }
+          : {
+              backgroundColor: colors.surface,
+              borderColor: colors.hairline,
+            },
+      ]}
+    >
+      {isScreen && (
+        <BlurView
+          intensity={glassTheme.blur.intensity}
+          tint={glassTheme.blur.tint}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+      <TouchableOpacity
+        onPress={() => setFilter('all')}
+        accessibilityRole="button"
+        accessibilityState={{ selected: filter === 'all' }}
+        style={[
+          styles.segmentBtn,
+          isScreen && styles.segmentBtnCompact,
+          filter === 'all' && { backgroundColor: colors.primary },
+        ]}
+        activeOpacity={0.8}
+      >
+        <Text
+          style={[
+            styles.segmentLabel,
+            { color: filter === 'all' ? colors.onPrimary : colors.subtle },
+          ]}
+        >
+          {t.filterAll}
+        </Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        onPress={() => setFilter('unread')}
+        accessibilityRole="button"
+        accessibilityState={{ selected: filter === 'unread' }}
+        style={[
+          styles.segmentBtn,
+          isScreen && styles.segmentBtnCompact,
+          filter === 'unread' && { backgroundColor: colors.primary },
+        ]}
+        activeOpacity={0.8}
+      >
+        <View style={styles.tabUnreadGroup}>
+          <Text
+            style={[
+              styles.segmentLabel,
+              { color: filter === 'unread' ? colors.onPrimary : colors.subtle },
+            ]}
+          >
+            {t.filterUnread}
+          </Text>
+          {unreadCount > 0 && (
+            <View
+              style={[
+                styles.tabCoralDot,
+                { backgroundColor: filter === 'unread' ? colors.onPrimary : colors.coral },
+              ]}
+            />
+          )}
+        </View>
+      </TouchableOpacity>
+    </View>
+  );
+
+  const listEl = (
+    <FlatList
+      data={notifications}
+      keyExtractor={keyExtractor}
+      renderItem={renderItem}
+      extraData={isJoiningInvite}
+      style={isScreen ? styles.screenScrollList : styles.scrollList}
+      contentContainerStyle={[
+        styles.scrollContent,
+        isScreen && {
+          paddingTop: topHeaderTop + 56,
+          paddingBottom: Math.max(insets.bottom + 24, 32),
+          paddingHorizontal: 14,
+        },
+      ]}
+      ItemSeparatorComponent={() => <View style={styles.separator} />}
+      ListEmptyComponent={renderEmpty}
+      ListFooterComponent={renderFooter}
+      onEndReachedThreshold={0.4}
+      onEndReached={() => {
+        if (hasNextPage && !isFetchingNextPage) {
+          void fetchNextPage();
+        }
+      }}
+      showsVerticalScrollIndicator={false}
+      initialNumToRender={10}
+      maxToRenderPerBatch={8}
+      windowSize={5}
+      removeClippedSubviews={Platform.OS !== 'web'}
+      refreshControl={
+        <RefreshControl
+          refreshing={isRefetching && !isFetchingNextPage}
+          onRefresh={() => {
+            void refetch();
+          }}
+          tintColor={colors.primary}
+          progressViewOffset={isScreen ? topHeaderTop + 56 : 0}
+        />
+      }
+    />
+  );
+
+  if (isScreen) {
+    return (
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.canvas }]}>
+        {listEl}
+
+        {/* Top Floating Glass Header pushed to safe-area top */}
+        <MobileUtilityHeader
+          title={t.title}
+          onBack={onClose}
+          top={topHeaderTop}
+          titleAccessory={
+            unreadCount > 0 ? (
+              <View style={[styles.unreadBadge, { backgroundColor: colors.coral }]}>
+                <Text style={styles.unreadBadgeText}>
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </Text>
+              </View>
+            ) : undefined
+          }
+        >
+          <View style={styles.screenHeaderRight}>
+            {filterTabs}
+            {unreadCount > 0 ? (
+              <MobileUtilityIconButton
+                accessibilityLabel={t.markAllAsRead}
+                onPress={handleMarkAllAsRead}
+              >
+                <CheckCheck size={16} color={colors.primary} />
+              </MobileUtilityIconButton>
+            ) : null}
+          </View>
+        </MobileUtilityHeader>
+      </View>
+    );
+  }
+
   const content = (
     <View
       style={[
-        isScreen ? styles.screenRoot : styles.modalOverlay,
-        isScreen
-          ? { paddingTop: insets.top, paddingBottom: insets.bottom }
-          : { paddingTop: insets.top + 58, paddingBottom: insets.bottom + 12 },
+        styles.modalOverlay,
+        { paddingTop: insets.top + 58, paddingBottom: insets.bottom + 12 },
       ]}
     >
-      {!isScreen && (
-        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
-      )}
+      <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
       <View
         accessibilityViewIsModal
         style={[
           styles.container,
-          isScreen && styles.screenContainer,
           {
             backgroundColor: colors.sheetBg,
             borderColor: colors.hairline,
           },
         ]}
       >
-        {/* Top Floating Glass Header */}
         <View style={styles.headerRow}>
           <View style={styles.headerTitleGroup}>
             <Text style={[styles.headerTitle, { color: colors.text }]}>{t.title}</Text>
@@ -572,108 +732,12 @@ export function MobileNotificationCenterModal({
           </View>
         </View>
 
-        {/* Filter Pill Segmented Control */}
-        <View style={styles.segmentedWrapper}>
-          <View
-            style={[
-              styles.segmentedBar,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.hairline,
-              },
-            ]}
-          >
-            <TouchableOpacity
-              onPress={() => setFilter('all')}
-              accessibilityRole="button"
-              accessibilityState={{ selected: filter === 'all' }}
-              style={[
-                styles.segmentBtn,
-                filter === 'all' && { backgroundColor: colors.primary },
-              ]}
-              activeOpacity={0.8}
-            >
-              <Text
-                style={[
-                  styles.segmentLabel,
-                  { color: filter === 'all' ? colors.onPrimary : colors.subtle },
-                ]}
-              >
-                {t.filterAll}
-              </Text>
-            </TouchableOpacity>
+        <View style={styles.segmentedWrapper}>{filterTabs}</View>
 
-            <TouchableOpacity
-              onPress={() => setFilter('unread')}
-              accessibilityRole="button"
-              accessibilityState={{ selected: filter === 'unread' }}
-              style={[
-                styles.segmentBtn,
-                filter === 'unread' && { backgroundColor: colors.primary },
-              ]}
-              activeOpacity={0.8}
-            >
-              <View style={styles.tabUnreadGroup}>
-                <Text
-                  style={[
-                    styles.segmentLabel,
-                    { color: filter === 'unread' ? colors.onPrimary : colors.subtle },
-                  ]}
-                >
-                  {t.filterUnread}
-                </Text>
-                {unreadCount > 0 && (
-                  <View
-                    style={[
-                      styles.tabCoralDot,
-                      { backgroundColor: filter === 'unread' ? colors.onPrimary : colors.coral },
-                    ]}
-                  />
-                )}
-              </View>
-            </TouchableOpacity>
-          </View>
-        </View>
-
-        {/* Virtualized Content List */}
-        <FlatList
-          data={notifications}
-          keyExtractor={keyExtractor}
-          renderItem={renderItem}
-          extraData={isJoiningInvite}
-          style={isScreen ? styles.screenScrollList : styles.scrollList}
-          contentContainerStyle={styles.scrollContent}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
-          ListEmptyComponent={renderEmpty}
-          ListFooterComponent={renderFooter}
-          onEndReachedThreshold={0.4}
-          onEndReached={() => {
-            if (hasNextPage && !isFetchingNextPage) {
-              void fetchNextPage();
-            }
-          }}
-          showsVerticalScrollIndicator={false}
-          initialNumToRender={10}
-          maxToRenderPerBatch={8}
-          windowSize={5}
-          removeClippedSubviews={Platform.OS !== 'web'}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching && !isFetchingNextPage}
-              onRefresh={() => {
-                void refetch();
-              }}
-              tintColor={colors.primary}
-            />
-          }
-        />
+        {listEl}
       </View>
     </View>
   );
-
-  if (isScreen) {
-    return <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.canvas }]}>{content}</View>;
-  }
 
   return (
     <Modal visible={visible} animationType="fade" transparent onRequestClose={onClose}>
@@ -757,6 +821,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 8,
   },
+  screenHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   segmentedBar: {
     flexDirection: 'row',
     borderRadius: 999,
@@ -771,6 +840,10 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 999,
     gap: 6,
+  },
+  segmentBtnCompact: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
   },
   segmentLabel: {
     fontSize: 12,

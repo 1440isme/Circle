@@ -15,15 +15,22 @@ export interface MobileLiveWheelChatEmbedProps {
   content: string;
   circleId: string;
   isSenderMe?: boolean;
+  accentColor?: string;
+  accentSoftBg?: string;
   onOpenLiveWheel?: (sessionId: string) => void;
 }
 
 export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> = ({
   content,
   circleId,
+  accentColor,
+  accentSoftBg,
   onOpenLiveWheel,
 }) => {
   const { colors } = useThemeStore();
+  const resolvedAccent = accentColor || colors.primary;
+  const resolvedAccentBg = accentSoftBg || `${resolvedAccent}18`;
+  const resolvedOnAccent = accentColor ? '#FFFFFF' : colors.onPrimary;
   const { locale, t } = useLanguageStore();
 
   const [isJoining, setIsJoining] = useState(false);
@@ -70,12 +77,13 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
 
   const results = payload.results || [];
   const hasResults = results.length > 0;
-  const isFinished = payload.stageStatus === 'finished' || isSessionClosed || hasResults;
+  const isSharedBatch = payload.stageStatus === 'shared';
+  const isFinished = !isSharedBatch && (payload.stageStatus === 'finished' || isSessionClosed || hasResults);
   const participants = payload.participants || [];
   const participantsCount = participants.length;
 
   const handleJoin = async () => {
-    if (isFinished) return;
+    if (isFinished || isSharedBatch) return;
     let joinedSession: LiveWheelSession | null = null;
     try {
       setIsJoining(true);
@@ -98,8 +106,8 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
       style={[
         styles.status,
         {
-          color: isFinished ? colors.subtle : colors.primary,
-          backgroundColor: isFinished ? colors.wash : `${colors.primary}18`,
+          color: isFinished ? colors.subtle : resolvedAccent,
+          backgroundColor: isFinished ? colors.wash : resolvedAccentBg,
         },
       ]}
     >
@@ -112,7 +120,9 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
       <Text style={[styles.creatorText, { color: colors.subtle }]}>
         <Text style={[styles.creatorNameBold, { color: colors.text }]}>{payload.creatorName}</Text>{' '}
         {hasResults
-          ? getUiExt(locale).completedTheRandomWheel
+          ? isSharedBatch
+            ? getUiExt(locale).wheelResults2
+            : getUiExt(locale).completedTheRandomWheel
           : getUiExt(locale).startedARandomWheelSession}
       </Text>
     </View>
@@ -123,7 +133,7 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
       {hasResults ? (
         <View style={styles.resultsBox}>
           <View style={styles.resultsHeaderRow}>
-            <Trophy size={13} color={colors.primary} />
+            <Trophy size={13} color={resolvedAccent} />
             <Text style={[styles.resultsHeaderText, { color: colors.subtle }]}>
               {getUiExt(locale).wheelResults2}
             </Text>
@@ -151,7 +161,7 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
       ) : (
         <>
           <View style={styles.participantsRow}>
-            <Users size={13} color={colors.primary} />
+            <Users size={13} color={resolvedAccent} />
             <Text style={[styles.participantsCountText, { color: colors.subtle }]}>
               {participantsCount > 0
                 ? locale === 'vi'
@@ -189,26 +199,26 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
             style={[
               styles.joinBtn,
               {
-                backgroundColor: isFinished ? colors.wash : colors.primary,
+                backgroundColor: isFinished ? colors.wash : resolvedAccent,
               },
             ]}
           >
             {isJoining ? (
-              <ActivityIndicator size="small" color={colors.onPrimary} />
+              <ActivityIndicator size="small" color={resolvedOnAccent} />
             ) : (
               <>
-                <Compass size={15} color={isFinished ? colors.subtle : colors.onPrimary} />
+                <Compass size={15} color={isFinished ? colors.subtle : resolvedOnAccent} />
                 <Text
                   style={[
                     styles.joinBtnText,
-                    { color: isFinished ? colors.subtle : colors.onPrimary },
+                    { color: isFinished ? colors.subtle : resolvedOnAccent },
                   ]}
                 >
                   {isFinished
                     ? (getUiExt(locale).stageClosed)
                     : (getUiExt(locale).joinWheel)}
                 </Text>
-                {!isFinished && <ArrowRight size={14} color={colors.onPrimary} />}
+                {!isFinished && <ArrowRight size={14} color={resolvedOnAccent} />}
               </>
             )}
           </TouchableOpacity>

@@ -18,7 +18,6 @@ import {
   NativeScrollEvent,
   Animated,
   Easing,
-  PanResponder,
   Keyboard,
 } from 'react-native';
 import { Avatar } from '../ui/Avatar';
@@ -44,7 +43,7 @@ import {
 import { CameraView, CameraType, useCameraPermissions } from 'expo-camera';
 import * as Location from 'expo-location';
 import { File, Paths } from 'expo-file-system';
-import { downloadAsync, EncodingType, readAsStringAsync } from 'expo-file-system/legacy';
+import { createDownloadResumable, downloadAsync, EncodingType, readAsStringAsync } from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { captureRef } from 'react-native-view-shot';
 
@@ -79,7 +78,8 @@ import { getMobileSocket } from '../../services/socket';
 import type { CircleEntity, MomentEntity } from '@circle/types';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useLanguageStore } from '../../stores/language.store';
-import { getMobilePillNavigationClearance, MobilePillNavigation } from '../common/MobilePillNavigation';
+import { getMobilePillNavigationClearance, isNativeGlassAvailable } from '../common/MobilePillNavigation';
+import { MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
 import { useAuthStore } from '../../stores/auth.store';
 import {
   useCircleMomentsQuery,
@@ -93,6 +93,7 @@ import {
 } from '../../hooks/use-circle-queries';
 import { getItem, setItem } from '../../services/storage';
 import { uploadMobileMedia, type MomentUploadBreakdown } from '../../services/storage-upload.service';
+import { MobileTransferProgressBanner } from '../ui/MobileTransferProgressBanner';
 import { resolveMobileMediaUrl } from '../../services/api';
 import { Emoji } from '../ui/Emoji';
 import { FullEmojiPickerModal } from '../ui/FullEmojiPickerModal';
@@ -304,6 +305,108 @@ export interface MomentFeedPipViewProps {
   onImageLoad?: () => void;
 }
 
+function usePipCornerGesture(params: {
+  pipSize: number;
+  margin: number;
+  containerSizeSv: { value: number };
+  translateX: { value: number };
+  translateY: { value: number };
+  startX: { value: number };
+  startY: { value: number };
+  pipScale: { value: number };
+  onDragStart: () => void;
+  onDragEnd: (cornerIdx?: number) => void;
+  onTapSwap?: () => void;
+}) {
+  const {
+    pipSize,
+    margin,
+    containerSizeSv,
+    translateX,
+    translateY,
+    startX,
+    startY,
+    pipScale,
+    onDragStart,
+    onDragEnd,
+    onTapSwap,
+  } = params;
+
+  const gesture = useMemo(() => {
+    const pan = Gesture.Pan()
+      .minDistance(4)
+      .onStart(() => {
+        'worklet';
+        startX.value = translateX.value;
+        startY.value = translateY.value;
+        pipScale.value = withSpring(1.06, { damping: 14, stiffness: 180 });
+        runOnJS(onDragStart)();
+      })
+      .onUpdate((e) => {
+        'worklet';
+        const maxOffset = Math.max(containerSizeSv.value - pipSize - margin, margin);
+        translateX.value = Math.max(margin, Math.min(startX.value + e.translationX, maxOffset));
+        translateY.value = Math.max(margin, Math.min(startY.value + e.translationY, maxOffset));
+      })
+      .onEnd((e) => {
+        'worklet';
+        const maxOffset = Math.max(containerSizeSv.value - pipSize - margin, margin);
+        const curX = translateX.value;
+        const curY = translateY.value;
+        const mid = (margin + maxOffset) / 2;
+
+        let closestCorner = 0;
+        if (e.velocityX > 400) {
+          closestCorner = curY > mid ? 2 : 1;
+        } else if (e.velocityX < -400) {
+          closestCorner = curY > mid ? 3 : 0;
+        } else if (e.velocityY > 400) {
+          closestCorner = curX > mid ? 2 : 3;
+        } else if (e.velocityY < -400) {
+          closestCorner = curX > mid ? 1 : 0;
+        } else {
+          const isRight = curX > mid;
+          const isBottom = curY > mid;
+          closestCorner = isBottom ? (isRight ? 2 : 3) : isRight ? 1 : 0;
+        }
+
+        const targetX = closestCorner === 1 || closestCorner === 2 ? maxOffset : margin;
+        const targetY = closestCorner === 2 || closestCorner === 3 ? maxOffset : margin;
+        translateX.value = withSpring(targetX, { damping: 16, stiffness: 150 });
+        translateY.value = withSpring(targetY, { damping: 16, stiffness: 150 });
+        pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
+        runOnJS(onDragEnd)(closestCorner);
+      })
+      .onFinalize((_, success) => {
+        'worklet';
+        if (!success) {
+          pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
+          runOnJS(onDragEnd)(undefined);
+        }
+      });
+
+    const tap = Gesture.Tap()
+      .maxDistance(8)
+      .onEnd(() => {
+        'worklet';
+        if (onTapSwap) {
+          runOnJS(onTapSwap)();
+        }
+      });
+
+    return onTapSwap ? Gesture.Exclusive(pan, tap) : pan;
+  }, [containerSizeSv, margin, onDragEnd, onDragStart, onTapSwap, pipScale, pipSize, startX, startY, translateX, translateY]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+      { scale: pipScale.value },
+    ],
+  }));
+
+  return { gesture, animatedStyle };
+}
 export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
   pipUrl,
   initialCornerIndex,
@@ -383,78 +486,19 @@ export const MomentFeedPipView: React.FC<MomentFeedPipViewProps> = React.memo(({
     [onCornerChange, onDragEnd, setPagerLocked],
   );
 
-  const pipGesture = useMemo(() => {
-    const pan = Gesture.Pan()
-      .minDistance(4)
-      .onStart(() => {
-        'worklet';
-        startX.value = translateX.value;
-        startY.value = translateY.value;
-        pipScale.value = withSpring(1.06, { damping: 14, stiffness: 180 });
-        runOnJS(notifyDragStart)();
-      })
-      .onUpdate((e) => {
-        'worklet';
-        const maxOffset = Math.max(containerSizeSv.value - PIP_SIZE - margin, margin);
-        translateX.value = Math.max(margin, Math.min(startX.value + e.translationX, maxOffset));
-        translateY.value = Math.max(margin, Math.min(startY.value + e.translationY, maxOffset));
-      })
-      .onEnd((e) => {
-        'worklet';
-        const maxOffset = Math.max(containerSizeSv.value - PIP_SIZE - margin, margin);
-        const curX = translateX.value;
-        const curY = translateY.value;
-        const mid = (margin + maxOffset) / 2;
-
-        let closestCorner = 0;
-        if (e.velocityX > 400) {
-          closestCorner = curY > mid ? 2 : 1;
-        } else if (e.velocityX < -400) {
-          closestCorner = curY > mid ? 3 : 0;
-        } else if (e.velocityY > 400) {
-          closestCorner = curX > mid ? 2 : 3;
-        } else if (e.velocityY < -400) {
-          closestCorner = curX > mid ? 1 : 0;
-        } else {
-          const isRight = curX > mid;
-          const isBottom = curY > mid;
-          closestCorner = isBottom ? (isRight ? 2 : 3) : isRight ? 1 : 0;
-        }
-
-        const targetX = closestCorner === 1 || closestCorner === 2 ? maxOffset : margin;
-        const targetY = closestCorner === 2 || closestCorner === 3 ? maxOffset : margin;
-
-        translateX.value = withSpring(targetX, { damping: 16, stiffness: 150 });
-        translateY.value = withSpring(targetY, { damping: 16, stiffness: 150 });
-        pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
-        runOnJS(notifyDragEnd)(closestCorner);
-      })
-      .onFinalize((_, success) => {
-        'worklet';
-        if (!success) {
-          pipScale.value = withSpring(1, { damping: 14, stiffness: 160 });
-          runOnJS(notifyDragEnd)(undefined);
-        }
-      });
-
-    const tap = Gesture.Tap()
-      .maxDistance(8)
-      .onEnd(() => {
-        'worklet';
-        runOnJS(handleTapSwap)();
-      });
-
-    return Gesture.Exclusive(pan, tap);
-  }, [containerSizeSv, handleTapSwap, margin, notifyDragEnd, notifyDragStart, pipScale, startX, startY, translateX, translateY]);
-
-  const pipAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: translateX.value },
-      { translateY: translateY.value },
-      { scale: pipScale.value },
-    ],
-  }));
-
+  const { gesture: pipGesture, animatedStyle: pipAnimatedStyle } = usePipCornerGesture({
+    pipSize: PIP_SIZE,
+    margin,
+    containerSizeSv,
+    translateX,
+    translateY,
+    startX,
+    startY,
+    pipScale,
+    onDragStart: notifyDragStart,
+    onDragEnd: notifyDragEnd,
+    onTapSwap: handleTapSwap,
+  });
   return (
     <View
       style={[StyleSheet.absoluteFill, { zIndex: 10 }]}
@@ -616,10 +660,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
         </View>
 
         {/* 1:1 Rounded Square Photo / Video with In-photo Caption Overlay & Dual View PiP (Nháº¥n giá»¯ Ä‘á»ƒ má»Ÿ tÃ¹y chá»n) */}
-        <TouchableOpacity
-          activeOpacity={1}
-          delayLongPress={220}
-          onLongPress={() => onOpenActionMenu(m)}
+        <View
           style={[styles.momentPhotoFrame, { backgroundColor: colors.wash, opacity: hideArtwork ? 0 : 1 }]}
         >
           <View
@@ -629,23 +670,30 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
             style={StyleSheet.absoluteFill}
           />
           <Animated.View style={[StyleSheet.absoluteFill, { opacity: revealArtwork ?? 1 }]}>
-            {displayMain ? (
-              m.mediaType === 'VIDEO' || displayMain.includes('.mp4') || displayMain.includes('.webm') ? (
-                <MomentVideoPlayer uri={displayMain} style={styles.momentPhotoImage} surfaceType="textureView" />
+            <TouchableOpacity
+              activeOpacity={1}
+              delayLongPress={260}
+              onLongPress={() => onOpenActionMenu(m)}
+              style={StyleSheet.absoluteFill}
+            >
+              {displayMain ? (
+                m.mediaType === 'VIDEO' || displayMain.includes('.mp4') || displayMain.includes('.webm') ? (
+                  <MomentVideoPlayer uri={displayMain} style={styles.momentPhotoImage} surfaceType="textureView" />
+                ) : (
+                  <RNImage
+                    source={{ uri: displayMain, cache: 'force-cache' }}
+                    style={styles.momentPhotoImage}
+                    resizeMode="cover"
+                    fadeDuration={0}
+                    onLoad={() => onArtworkReady(m.id, 'main')}
+                  />
+                )
               ) : (
-                <RNImage
-                  source={{ uri: displayMain, cache: 'force-cache' }}
-                  style={styles.momentPhotoImage}
-                  resizeMode="cover"
-                  fadeDuration={0}
-                  onLoad={() => onArtworkReady(m.id, 'main')}
-                />
-              )
-            ) : (
-              <View style={styles.noPhotoPlaceholder}>
-                <ImageIcon size={36} color={colors.subtle} />
-              </View>
-            )}
+                <View style={styles.noPhotoPlaceholder}>
+                  <ImageIcon size={36} color={colors.subtle} />
+                </View>
+              )}
+            </TouchableOpacity>
 
             {/* Khung ná»•i Dual View PiP trong Feed: Khá»Ÿi táº¡o Ä‘Ãºng gÃ³c khi chá»¥p vÃ  há»— trá»£ ngÆ°á»i xem vuá»‘t 4 gÃ³c & cháº¡m Ä‘á»•i trÆ°á»›c/sau */}
             {displayPip && (
@@ -718,7 +766,7 @@ const MomentFeedCardItem: React.FC<MomentFeedCardItemProps> = React.memo(({
               </View>
             )}
           </Animated.View>
-        </TouchableOpacity>
+        </View>
 
         {/* Card Bottom: Reply Into Chat + Reply With Photo + Quick Emoji Reactions */}
         <View style={[styles.momentFeedFooter, { borderTopColor: colors.hairline }]}>
@@ -974,6 +1022,7 @@ export function MomentsView({
   const momentDraftId = useRef<string | null>(null);
   const draftUploads = useRef<Partial<Record<"main" | "pip", Awaited<ReturnType<typeof uploadMobileMedia>>>>>({});
   const [isSendingMoment, setIsSendingMoment] = useState(false);
+  const [saveProgress, setSaveProgress] = useState<number | null>(null);
   const [outgoingDraft, setOutgoingDraft] = useState<MomentDraftPreview | null>(null);
   const saveInProgress = useRef(false);
   const [containerHeight, setContainerHeight] = useState<number>(windowHeight - 170);
@@ -1017,7 +1066,6 @@ export function MomentsView({
   const [permission, requestPermission] = useCameraPermissions();
 
   // Video recording & mode states
-  const [captureMode, setCaptureMode] = useState<'picture' | 'video'>('picture');
   const [isRecordingVideo, setIsRecordingVideo] = useState<boolean>(false);
   const recordingProgressAnim = useRef(new Animated.Value(0)).current;
   const recordingRef = useRef<{
@@ -1263,7 +1311,7 @@ export function MomentsView({
     isMainCameraReady &&
     flashMode &&
     cameraFacing === 'back' &&
-    (captureMode === 'video' || isRecordingVideo);
+    isRecordingVideo;
 
   useEffect(() => {
     if (!shouldBackTorchBeOn) {
@@ -1275,7 +1323,7 @@ export function MomentsView({
       setIsTorchArmed(true);
     }, 80);
     return () => clearTimeout(timer);
-  }, [shouldBackTorchBeOn, captureMode, cameraFacing, cameraSession]);
+  }, [shouldBackTorchBeOn, cameraFacing, cameraSession]);
   const [isCameraHandoffPending, setIsCameraHandoffPending] = useState<boolean>(false);
   const cameraHandoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isHardwareConcurrentSupported, setIsHardwareConcurrentSupported] = useState<boolean>(false);
@@ -1333,21 +1381,15 @@ export function MomentsView({
   // Zoom camera:
   // Cam trÆ°á»›c: DÆ°á»›i 1x (< 0.04) lÃ  gÃ³c rá»™ng toÃ n cáº£m biáº¿n (dáº¡ng khung icon), 0.06 tÆ°Æ¡ng á»©ng chuáº©n 1.0x (Ä‘á»¡ gáº§n, tá»± nhiÃªn), phÃ³ng Ä‘áº¡i lÃªn tá»›i 5x (0.85)
   // Cam sau: 0.00 tÆ°Æ¡ng á»©ng 0.5x (siÃªu rá»™ng), 0.12 tÆ°Æ¡ng á»©ng 1.0x, 0.95 tÆ°Æ¡ng á»©ng 5.0x
-  const [cameraZoom, setCameraZoom] = useState<number>(0.06);
-  const cameraZoomRef = useRef<number>(0.06);
+  const FRONT_1X_ZOOM = Math.log(1.25) / Math.log(5);
+  const BACK_1X_ZOOM = Math.log10(2);
+  const [cameraZoom, setCameraZoom] = useState<number>(FRONT_1X_ZOOM);
+  const cameraZoomRef = useRef<number>(FRONT_1X_ZOOM);
   cameraZoomRef.current = cameraZoom;
   const cameraFacingRef = useRef<CameraType>(cameraFacing);
   cameraFacingRef.current = cameraFacing;
   const [isPinchingCamera, setIsPinchingCamera] = useState<boolean>(false);
-  const [stableBackLens, setStableBackLens] = useState<'ultraWide' | 'wide'>('wide');
-  const pinchStartDistanceRef = useRef<number | null>(null);
-  const pinchStartZoomRef = useRef<number>(0.06);
-
-  useEffect(() => {
-    if (!isPinchingCamera && cameraFacing === 'back') {
-      setStableBackLens(cameraZoom <= 0.02 ? 'ultraWide' : 'wide');
-    }
-  }, [cameraZoom, isPinchingCamera, cameraFacing]);
+  const pinchStartZoomRef = useRef<number>(FRONT_1X_ZOOM);
 
   const horizontalScrollLocksRef = useRef(new Set<string>());
 
@@ -1380,97 +1422,75 @@ export function MomentsView({
   // - Cam sau: ghi sá»‘ bÃ¬nh thÆ°á»ng (0.5x, 1x, 2x...)
   const displayZoomText = (() => {
     if (cameraFacing === 'front') {
-      // DÆ°á»›i 1x (< 0.04): lÃ  gÃ³c rá»™ng hÆ¡n (hiá»ƒn thá»‹ biá»ƒu tÆ°á»£ng khung)
-      if (cameraZoom < 0.04) return '';
-      // Tá»« 1x trá»Ÿ lÃªn:
-      const factor = 1.0 + ((cameraZoom - 0.06) / (0.85 - 0.06)) * 4.0;
-      if (Math.abs(factor - 1.0) < 0.08) return '1x';
+      const factor = 0.8 * Math.pow(5, cameraZoom);
+      if (factor < 0.84) return '0.8x';
+      if (Math.abs(factor - 1.0) < 0.06) return '1x';
       if (Math.abs(factor - 2.0) < 0.08) return '2x';
       return `${factor.toFixed(1)}x`;
     }
 
     // Cam sau: 0.00 tÆ°Æ¡ng á»©ng 0.5x (siÃªu rá»™ng), 0.12 tÆ°Æ¡ng á»©ng 1.0x, 0.95 tÆ°Æ¡ng á»©ng 5.0x
-    if (cameraZoom <= 0.02) return '0.5x';
-    let factor = 1.0;
-    if (cameraZoom < 0.12) {
-      factor = 0.5 + (cameraZoom / 0.12) * 0.5;
-    } else {
-      factor = 1.0 + ((cameraZoom - 0.12) / (0.95 - 0.12)) * 4.0;
-    }
-    if (Math.abs(factor - 0.5) < 0.05) return '0.5x';
+    const factor = 0.5 * Math.pow(10, cameraZoom);
+    if (factor < 0.54) return '0.5x';
     if (Math.abs(factor - 1.0) < 0.06) return '1x';
+    if (Math.abs(factor - 2.0) < 0.08) return '2x';
     return `${factor.toFixed(1)}x`;
   })();
 
   // PanResponder báº¯t cá»­ chá»‰ 2 ngÃ³n tay (Pinch to zoom) trÃªn toÃ n bá»™ khung ngáº¯m camera
   // Khá»­ rung sai sá»‘ (deadband/smoothing) vÃ  giá»›i háº¡n Ä‘á»™ zoom tá»‘i Ä‘a an toÃ n [0, 0.90]
-  const cameraPinchPanResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: (evt) => (evt.nativeEvent?.touches?.length ?? 0) === 2,
-      onStartShouldSetPanResponderCapture: (evt) => (evt.nativeEvent?.touches?.length ?? 0) === 2,
-      onMoveShouldSetPanResponder: (evt, gestureState) => {
-        const touchCount = evt.nativeEvent?.touches?.length ?? 0;
-        return (
-          touchCount === 2 ||
-          (touchCount === 1 &&
-            Math.abs(gestureState.dx) > 4 &&
-            Math.abs(gestureState.dx) > Math.abs(gestureState.dy))
-        );
-      },
-      onMoveShouldSetPanResponderCapture: (evt) => (evt.nativeEvent?.touches?.length ?? 0) === 2,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (evt) => {
-        acquireHorizontalLock('pinch');
-        const touches = evt.nativeEvent?.touches ?? [];
-        if (touches.length === 2) {
-          (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
-          setIsPinchingCamera(true);
-          const dx = touches[0].pageX - touches[1].pageX;
-          const dy = touches[0].pageY - touches[1].pageY;
-          pinchStartDistanceRef.current = Math.sqrt(dx * dx + dy * dy);
-          pinchStartZoomRef.current = cameraZoomRef.current;
-        }
-      },
-      onPanResponderMove: (evt) => {
-        const touches = evt.nativeEvent?.touches ?? [];
-        if (touches.length === 2) {
-          const dx = touches[0].pageX - touches[1].pageX;
-          const dy = touches[0].pageY - touches[1].pageY;
-          const currentDistance = Math.sqrt(dx * dx + dy * dy);
-          if (!pinchStartDistanceRef.current || pinchStartDistanceRef.current <= 0) {
-            (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
-            setIsPinchingCamera(true);
-            pinchStartDistanceRef.current = currentDistance;
-            pinchStartZoomRef.current = cameraZoomRef.current;
-            return;
-          }
-          const ratio = currentDistance / pinchStartDistanceRef.current;
-          // Khá»­ rung sai sá»‘ nhá» dÆ°á»›i 2% Ä‘á»ƒ chuyá»ƒn Ä‘á»™ng Ãªm Ã¡i
-          if (Math.abs(ratio - 1) < 0.02) return;
-          const delta = (ratio - 1) * 0.32;
-          // Giá»›i háº¡n Ä‘á»™ zoom tá»‘i Ä‘a an toÃ n [0, 0.90] giÃºp phÃ³ng to thu nhá» mÆ°á»£t mÃ 
-          const maxZoom = cameraFacingRef.current === 'front' ? 0.85 : 0.95;
-          const nextZoom = Math.max(0, Math.min(pinchStartZoomRef.current + delta, maxZoom));
-          cameraZoomRef.current = nextZoom;
-          setCameraZoom(nextZoom);
-        }
-      },
-      onPanResponderRelease: () => {
-        pinchStartDistanceRef.current = null;
-        pinchStartZoomRef.current = cameraZoomRef.current;
-        setIsPinchingCamera(false);
-        (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
-        releaseHorizontalLock('pinch');
-      },
-      onPanResponderTerminate: () => {
-        pinchStartDistanceRef.current = null;
-        pinchStartZoomRef.current = cameraZoomRef.current;
-        setIsPinchingCamera(false);
-        (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
-        releaseHorizontalLock('pinch');
-      },
-    })
-  ).current;
+  const pinchRafRef = useRef<number | null>(null);
+
+  const handlePinchStart = useCallback(() => {
+    acquireHorizontalLock('pinch');
+    (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
+    setIsPinchingCamera(true);
+    pinchStartZoomRef.current = cameraZoomRef.current;
+  }, [acquireHorizontalLock]);
+
+  const handlePinchUpdate = useCallback((scale: number) => {
+    if (Math.abs(scale - 1) < 0.015) return;
+    const delta = Math.log(Math.max(0.2, scale)) * 0.45;
+    const nextZoom = Math.max(0, Math.min(pinchStartZoomRef.current + delta, 1));
+    cameraZoomRef.current = nextZoom;
+    if (pinchRafRef.current === null) {
+      pinchRafRef.current = requestAnimationFrame(() => {
+        pinchRafRef.current = null;
+        setCameraZoom(cameraZoomRef.current);
+      });
+    }
+  }, []);
+
+  const handlePinchEnd = useCallback(() => {
+    if (pinchRafRef.current !== null) {
+      cancelAnimationFrame(pinchRafRef.current);
+      pinchRafRef.current = null;
+    }
+    pinchStartZoomRef.current = cameraZoomRef.current;
+    setCameraZoom(cameraZoomRef.current);
+    setIsPinchingCamera(false);
+    (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
+    releaseHorizontalLock('pinch');
+  }, [quickCaptureOnly, releaseHorizontalLock]);
+
+  // Native 2-finger pinch gesture (runs on UI thread via RNGH)
+  const cameraPinchGesture = useMemo(
+    () =>
+      Gesture.Pinch()
+        .onStart(() => {
+          'worklet';
+          runOnJS(handlePinchStart)();
+        })
+        .onUpdate((e) => {
+          'worklet';
+          runOnJS(handlePinchUpdate)(e.scale);
+        })
+        .onFinalize(() => {
+          'worklet';
+          runOnJS(handlePinchEnd)();
+        }),
+    [handlePinchEnd, handlePinchStart, handlePinchUpdate],
+  );
 
   // Layout calculations: full container height (synchronized with unified 2-layer parent header)
   const listHeight = Math.max(containerHeight, 300);
@@ -1486,11 +1506,15 @@ export function MomentsView({
   const PIP_SIZE = 92;
   const [pipCornerIndex, setPipCornerIndex] = useState<number>(0);
   const pipCornerIndexRef = useRef<number>(0);
-  const pipPan = useRef(new Animated.ValueXY({ x: 14, y: 14 })).current;
-  const pipScale = useRef(new Animated.Value(1)).current;
-  const currentPipCoordRef = useRef({ x: 14, y: 14 });
-  const isPipPickedUpRef = useRef<boolean>(false);
-  const pipLongPressTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const livePipX = useSharedValue(14);
+  const livePipY = useSharedValue(14);
+  const livePipStartX = useSharedValue(14);
+  const livePipStartY = useSharedValue(14);
+  const livePipScale = useSharedValue(1);
+  const livePipFrameSize = useSharedValue(momentFrameSize);
+  useEffect(() => {
+    livePipFrameSize.value = momentFrameSize;
+  }, [momentFrameSize, livePipFrameSize]);
 
   // Captured Photo State for review & sending (Declared early so refs can track them)
   const [capturedPhotoUrl, setCapturedPhotoUrl] = useState<string | null>(null);
@@ -1586,22 +1610,6 @@ export function MomentsView({
   }, [capturedPhotoUrl, capturedMediaType, dualPipPhotoUrl, prepareSquarePhoto, resetSquarePhotos]);
 
   // TÃ­nh toÃ¡n 4 gÃ³c trong pháº¡m vi khung áº£nh momentFrameSize
-  const getPipCornerCoords = (cornerIdx: number) => {
-    const margin = 14;
-    const maxOffset = Math.max(momentFrameSize - PIP_SIZE - margin, margin);
-    switch (cornerIdx % 4) {
-      case 0:
-        return { x: margin, y: margin }; // GÃ³c trÃªn - trÃ¡i
-      case 1:
-        return { x: maxOffset, y: margin }; // GÃ³c trÃªn - pháº£i
-      case 2:
-        return { x: maxOffset, y: maxOffset }; // GÃ³c dÆ°á»›i - pháº£i
-      case 3:
-        return { x: margin, y: maxOffset }; // GÃ³c dÆ°á»›i - trÃ¡i
-      default:
-        return { x: margin, y: margin };
-    }
-  };
 
   const handlePipTapSwap = useCallback(() => {
     triggerSelectionHaptic();
@@ -1614,188 +1622,103 @@ export function MomentsView({
     } else {
       setCameraFacing((prev) => {
         const next = prev === 'front' ? 'back' : 'front';
-        const nextZoom = next === 'front' ? 0.06 : 0.12;
+        const nextZoom = next === 'front' ? FRONT_1X_ZOOM : BACK_1X_ZOOM;
         cameraZoomRef.current = nextZoom;
         pinchStartZoomRef.current = nextZoom;
         setCameraZoom(nextZoom);
         return next;
       });
     }
-  }, []);
+  }, [BACK_1X_ZOOM, FRONT_1X_ZOOM]);
 
-  const animatePipToCorner = (targetIdx: number) => {
-    const target = getPipCornerCoords(targetIdx);
-    pipCornerIndexRef.current = targetIdx;
-    setPipCornerIndex(targetIdx);
-    currentPipCoordRef.current = target;
-    Animated.parallel([
-      Animated.spring(pipPan, {
-        toValue: target,
-        useNativeDriver: true,
-        friction: 9,
-        tension: 50,
-        velocity: 0,
-      }),
-      Animated.spring(pipScale, {
-        toValue: 1,
-        useNativeDriver: true,
-        friction: 7,
-      }),
-    ]).start();
+  const handleLivePipDragStart = useCallback(() => {
+    acquireHorizontalLock('pip');
+    (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
+    triggerMediumHaptic();
+  }, [acquireHorizontalLock]);
+
+  const handleLivePipDragEnd = useCallback(
+    (cornerIdx?: number) => {
+      releaseHorizontalLock('pip');
+      (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
+      if (typeof cornerIdx === 'number') {
+        pipCornerIndexRef.current = cornerIdx;
+        setPipCornerIndex(cornerIdx);
+        triggerSendHaptic();
+      }
+    },
+    [quickCaptureOnly, releaseHorizontalLock],
+  );
+
+  const { gesture: livePipGesture, animatedStyle: livePipAnimatedStyle } = usePipCornerGesture({
+    pipSize: PIP_SIZE,
+    margin: 14,
+    containerSizeSv: livePipFrameSize,
+    translateX: livePipX,
+    translateY: livePipY,
+    startX: livePipStartX,
+    startY: livePipStartY,
+    pipScale: livePipScale,
+    onDragStart: handleLivePipDragStart,
+    onDragEnd: handleLivePipDragEnd,
+    onTapSwap: capturedPhotoUrl ? handlePipTapSwap : undefined,
+  });
+  const isFrontMainSv = useSharedValue(cameraFacing === 'front');
+  useEffect(() => {
+    isFrontMainSv.value = cameraFacing === 'front';
+  }, [cameraFacing, isFrontMainSv]);
+
+  const computeDualLayerStyle = (
+    isMain: boolean,
+    frameSize: number,
+    pipSize: number,
+    pipX: number,
+    pipY: number,
+    pipScale: number,
+  ) => {
+    'worklet';
+    if (isMain) {
+      return {
+        width: frameSize,
+        height: frameSize,
+        borderRadius: 0,
+        borderWidth: 0,
+        zIndex: 1,
+        transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }],
+      };
+    }
+    return {
+      width: pipSize,
+      height: pipSize,
+      borderRadius: 18,
+      borderWidth: 2.5,
+      zIndex: 20,
+      transform: [{ translateX: pipX }, { translateY: pipY }, { scale: pipScale }],
+    };
   };
 
-  const pipDragOriginRef = useRef({ x: 0, y: 0 });
+  const dualBackLayerAnimatedStyle = useAnimatedStyle(() =>
+    computeDualLayerStyle(
+      !isFrontMainSv.value,
+      livePipFrameSize.value,
+      PIP_SIZE,
+      livePipX.value,
+      livePipY.value,
+      livePipScale.value,
+    ),
+  );
 
-  // PanResponder cho khung PIP (Cháº¡m nhanh: hoÃ¡n Ä‘á»•i trÆ°á»›c/sau; Nháº¥n giá»¯ 180ms hoáº·c vuá»‘t ngÃ³n tay: nháº¥c lÃªn kÃ©o tháº£ 4 gÃ³c)
-  const pipSwipePanResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onStartShouldSetPanResponderCapture: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponderCapture: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: () => {
-        acquireHorizontalLock('pip');
-        (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
-        isPipPickedUpRef.current = false;
-        pipDragOriginRef.current = { x: 0, y: 0 };
-        // Láº¥y toáº¡ Ä‘á»™ xuáº¥t phÃ¡t chÃ­nh xÃ¡c tá»« gÃ³c hiá»‡n táº¡i
-        const startPos = getPipCornerCoords(pipCornerIndexRef.current);
-        currentPipCoordRef.current = startPos;
-        pipPan.stopAnimation((value) => {
-          if (value && typeof value.x === 'number' && typeof value.y === 'number') {
-            currentPipCoordRef.current = value;
-          }
-        });
+  const dualFrontLayerAnimatedStyle = useAnimatedStyle(() =>
+    computeDualLayerStyle(
+      isFrontMainSv.value,
+      livePipFrameSize.value,
+      PIP_SIZE,
+      livePipX.value,
+      livePipY.value,
+      livePipScale.value,
+    ),
+  );
 
-        if (pipLongPressTimerRef.current) clearTimeout(pipLongPressTimerRef.current);
-        pipLongPressTimerRef.current = setTimeout(() => {
-          isPipPickedUpRef.current = true;
-          triggerMediumHaptic();
-          Animated.spring(pipScale, {
-            toValue: 1.06,
-            useNativeDriver: true,
-            friction: 6,
-          }).start();
-        }, 180);
-      },
-      onPanResponderMove: (_, gestureState) => {
-        // Nháº¥c khung áº£nh ná»•i lÃªn Ãªm Ã¡i khi phÃ¡t hiá»‡n vuá»‘t ngÃ³n tay
-        if (!isPipPickedUpRef.current && (Math.abs(gestureState.dx) > 4 || Math.abs(gestureState.dy) > 4)) {
-          isPipPickedUpRef.current = true;
-          pipDragOriginRef.current = { x: gestureState.dx, y: gestureState.dy };
-          if (pipLongPressTimerRef.current) {
-            clearTimeout(pipLongPressTimerRef.current);
-            pipLongPressTimerRef.current = null;
-          }
-          triggerMediumHaptic();
-          Animated.spring(pipScale, {
-            toValue: 1.06,
-            useNativeDriver: true,
-            friction: 6,
-          }).start();
-        }
-
-        if (isPipPickedUpRef.current) {
-          const margin = 14;
-          const maxOffset = Math.max(momentFrameSize - PIP_SIZE - margin, margin);
-          const deltaX = gestureState.dx - pipDragOriginRef.current.x;
-          const deltaY = gestureState.dy - pipDragOriginRef.current.y;
-          const newX = Math.max(margin, Math.min(currentPipCoordRef.current.x + deltaX, maxOffset));
-          const newY = Math.max(margin, Math.min(currentPipCoordRef.current.y + deltaY, maxOffset));
-          pipPan.setValue({ x: newX, y: newY });
-        }
-      },
-      onPanResponderRelease: (_, gestureState) => {
-        releaseHorizontalLock('pip');
-        (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: true });
-        if (pipLongPressTimerRef.current) {
-          clearTimeout(pipLongPressTimerRef.current);
-          pipLongPressTimerRef.current = null;
-        }
-
-        const movedDistance = Math.hypot(gestureState.dx, gestureState.dy);
-        if (!isPipPickedUpRef.current || movedDistance < 8) {
-          isPipPickedUpRef.current = false;
-          triggerSelectionHaptic();
-          Animated.spring(pipScale, {
-            toValue: 1,
-            useNativeDriver: true,
-            friction: 7,
-          }).start();
-
-          const curMain = capturedPhotoUrlRef.current;
-          const curPip = dualPipPhotoUrlRef.current;
-          if (curMain && curPip) {
-            if (momentDraftId.current) return;
-            setCapturedPhotoUrl(curPip);
-            setDualPipPhotoUrl(curMain);
-          } else {
-            setCameraFacing((prev) => {
-              const next = prev === 'front' ? 'back' : 'front';
-              const nextZoom = next === 'front' ? 0.06 : 0.12;
-              cameraZoomRef.current = nextZoom;
-              pinchStartZoomRef.current = nextZoom;
-              setCameraZoom(nextZoom);
-              return next;
-            });
-          }
-          return;
-        }
-
-        // ÄÃ£ kÃ©o tháº£ nháº¥c lÃªn: Snap Ãªm Ã¡i vÃ o gÃ³c gáº§n nháº¥t trong cáº£ 4 gÃ³c (khoáº£ng cÃ¡ch Euclidean)
-        isPipPickedUpRef.current = false;
-        const margin = 14;
-        const maxOffset = Math.max(momentFrameSize - PIP_SIZE - margin, margin);
-        const deltaX = gestureState.dx - pipDragOriginRef.current.x;
-        const deltaY = gestureState.dy - pipDragOriginRef.current.y;
-        const currentX = Math.max(margin, Math.min(currentPipCoordRef.current.x + deltaX, maxOffset));
-        const currentY = Math.max(margin, Math.min(currentPipCoordRef.current.y + deltaY, maxOffset));
-
-        const corners = [
-          { idx: 0, x: margin, y: margin },       // Top-Left
-          { idx: 1, x: maxOffset, y: margin },    // Top-Right
-          { idx: 2, x: maxOffset, y: maxOffset }, // Bottom-Right
-          { idx: 3, x: margin, y: maxOffset },    // Bottom-Left
-        ];
-
-        let closestCorner = 0;
-        let minDistance = Infinity;
-        corners.forEach((c) => {
-          const d = Math.hypot(currentX - c.x, currentY - c.y);
-          if (d < minDistance) {
-            minDistance = d;
-            closestCorner = c.idx;
-          }
-        });
-
-        // Náº¿u cÃ³ lá»±c váº©y máº¡nh (velocity) theo phÆ°Æ¡ng X hoáº·c Y, Æ°u tiÃªn háº¥t theo hÆ°á»›ng Ä‘Ã³
-        const mid = (margin + maxOffset) / 2;
-        if (gestureState.vx > 0.4) {
-          closestCorner = currentY > mid ? 2 : 1;
-        } else if (gestureState.vx < -0.4) {
-          closestCorner = currentY > mid ? 3 : 0;
-        } else if (gestureState.vy > 0.4) {
-          closestCorner = currentX > mid ? 2 : 3;
-        } else if (gestureState.vy < -0.4) {
-          closestCorner = currentX > mid ? 1 : 0;
-        }
-
-        triggerSendHaptic();
-        animatePipToCorner(closestCorner);
-      },
-      onPanResponderTerminate: () => {
-        releaseHorizontalLock('pip');
-        (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: true });
-        if (pipLongPressTimerRef.current) {
-          clearTimeout(pipLongPressTimerRef.current);
-          pipLongPressTimerRef.current = null;
-        }
-        isPipPickedUpRef.current = false;
-        animatePipToCorner(pipCornerIndexRef.current);
-      },
-    })
-  ).current;
 
   const [isTakingPhoto, setIsTakingPhoto] = useState<boolean>(false);
   const [isScreenFlashing, setIsScreenFlashing] = useState<boolean>(false);
@@ -1872,7 +1795,7 @@ export function MomentsView({
       setIsRetryingDual(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shouldMountNativeDual, cameraFacing]);
+  }, [shouldMountNativeDual]);
 
   useEffect(() => {
     if (dualCameraReady.isReady && shouldMountNativeDual) {
@@ -2098,30 +2021,16 @@ export function MomentsView({
     }
   });
 
-  const switchToVideoMode = useEventCallback(async () => {
-    if (recordingStateRef.current !== 'idle' || recordingRef.current || isDualMode) return;
-    const request = ++recordingRequestRef.current;
-    if (!permission?.granted) {
-      const result = await requestPermission();
-      if (request !== recordingRequestRef.current) return;
-      if (!result.granted) {
-        showStatusNotice(t.moments.cameraVideoPermissionMsg);
-        return;
-      }
-    }
-    if (request === recordingRequestRef.current && recordingStateRef.current === 'idle') {
-      triggerMediumHaptic();
-      setCaptureMode('video');
-    }
-  });
-
   const startVideoRecording = useEventCallback(async () => {
+    if (isDualMode) {
+      triggerMediumHaptic();
+      showStatusNotice(t.moments.dualRecordingUnavailable);
+      return;
+    }
     const camera = cameraRef.current;
     if (
       !camera ||
       !isActive ||
-      isDualMode ||
-      captureMode !== 'video' ||
       recordingStateRef.current !== 'idle' ||
       recordingRef.current
     ) {
@@ -2172,16 +2081,16 @@ export function MomentsView({
     }
   });
 
-  const handleFlipCamera = () => {
+  const handleFlipCamera = useEventCallback(() => {
     setCameraFacing((prev) => {
       const next = prev === 'front' ? 'back' : 'front';
-      const nextZoom = next === 'front' ? 0.06 : 0.12;
+      const nextZoom = next === 'front' ? FRONT_1X_ZOOM : BACK_1X_ZOOM;
       cameraZoomRef.current = nextZoom;
       pinchStartZoomRef.current = nextZoom;
       setCameraZoom(nextZoom);
       return next;
     });
-  };
+  });
 
   const handleToggleFlash = () => {
     setFlashMode((prev) => !prev);
@@ -2190,17 +2099,16 @@ export function MomentsView({
   const handleToggleZoom = useEventCallback(() => {
     triggerSelectionHaptic();
     if (cameraFacing === 'front') {
-      // Cam trÆ°á»›c:
-      // - Náº¿u Ä‘ang á»Ÿ gÃ³c rá»™ng < 1x (dÆ°á»›i 1x lÃ  dáº¡ng khung): báº¥m chuyá»ƒn lÃªn 1x (0.06 - ghi sá»‘ '1x')
-      // - Náº¿u Ä‘ang á»Ÿ 1x trá»Ÿ lÃªn: báº¥m chuyá»ƒn xuá»‘ng gÃ³c rá»™ng hÆ¡n (0.0 - dáº¡ng khung)
+      // Front camera: toggle only between 0.8x (widest full sensor) and 1x.
       setCameraZoom((prev) => {
-        const nextZoom = prev < 0.04 ? 0.06 : 0.0;
+        const nextZoom = prev < 0.05 ? FRONT_1X_ZOOM : 0;
         cameraZoomRef.current = nextZoom;
         return nextZoom;
       });
     } else {
+      // Back camera: toggle only between 0.5x and 1x.
       setCameraZoom((prev) => {
-        const nextZoom = prev <= 0.05 ? 0.12 : 0.0;
+        const nextZoom = prev < 0.08 ? BACK_1X_ZOOM : 0;
         cameraZoomRef.current = nextZoom;
         return nextZoom;
       });
@@ -2381,6 +2289,7 @@ export function MomentsView({
     } finally {
       clearTimeout(locationTimeout);
       setIsSendingMoment(false);
+
     }
   });
 
@@ -2496,8 +2405,16 @@ export function MomentsView({
     ];
   }, [quickCaptureOnly, filteredMoments, visibleDraft]);
 
+  const handledTargetMomentRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!targetMomentId?.id) return;
+    if (!targetMomentId?.id) {
+      handledTargetMomentRef.current = null;
+      return;
+    }
+    const requestKey = `${targetMomentId.id}:${targetMomentId.request ?? ''}`;
+    if (handledTargetMomentRef.current === requestKey) return;
+
     if (controlledHistoryActive && onHistoryActiveChange) {
       onHistoryActiveChange(false);
     }
@@ -2505,6 +2422,7 @@ export function MomentsView({
       (item) => item.type === 'moment' && item.data?.id === targetMomentId.id,
     );
     if (idx < 0) return;
+    handledTargetMomentRef.current = requestKey;
     setCurrentPageIndex(idx);
     const frame = requestAnimationFrame(() => {
       flatListRef.current?.scrollToIndex({ index: idx, animated: false });
@@ -2632,7 +2550,16 @@ export function MomentsView({
       const expected = extension ?? (prefix === 'moment_video' ? 'mp4' : 'jpg');
       const name = `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
       const target = new File(Paths.cache, `${name}.${expected}`);
-      let response = await downloadAsync(url, target.uri);
+      let response = await (async () => {
+        const resumable = createDownloadResumable(url, target.uri, {}, (progress) => {
+          const expected = progress.totalBytesExpectedToWrite;
+          if (expected > 0) {
+            setSaveProgress(Math.min(1, Math.max(0, progress.totalBytesWritten / expected)));
+          }
+        });
+        const dl = await resumable.downloadAsync();
+        return dl ?? downloadAsync(url, target.uri);
+      })();
       const isPreparing = () => response.status === 202 || Object.entries(response.headers ?? {}).some(
         ([name, value]) => name.toLowerCase() === 'is-intermediate-response' && value === 'true',
       );
@@ -2733,6 +2660,7 @@ export function MomentsView({
         return 'permissionDenied';
       }
 
+      setSaveProgress(0);
       const compatibleVideoUrl = selection?.photoLibraryVideoUrl ?? targetActionMoment?.photoLibraryVideoUrl;
       const rawUrl = selection?.mainUrl ?? targetActionMoment?.photoUrl;
       const shouldConvertFirst = Boolean(compatibleVideoUrl && Platform.OS === 'ios' && /[.]webm(?:[?#]|$)/i.test(rawUrl ?? ''));
@@ -2784,6 +2712,7 @@ export function MomentsView({
     } finally {
       saveInProgress.current = false;
       setIsActionProcessing(false);
+      setSaveProgress(null);
     }
   };
 
@@ -2907,45 +2836,18 @@ export function MomentsView({
             )}
 
             {/* Moment 1:1 Viewfinder Window (To sÃ¡t viá»n, há»— trá»£ zoom báº±ng 2 ngÃ³n tay) */}
-            <View
-              {...cameraPinchPanResponder.panHandlers}
-              onTouchStart={(evt) => {
-                acquireHorizontalLock('window');
-                if ((evt.nativeEvent?.touches?.length ?? 0) >= 2) {
-                  (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
-                  setIsPinchingCamera(true);
-                }
-              }}
-              onTouchMove={(evt) => {
-                if ((evt.nativeEvent?.touches?.length ?? 0) >= 2) {
-                  (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: false });
-                }
-              }}
-              onTouchEnd={(evt) => {
-                const touchCount = evt.nativeEvent?.touches?.length ?? 0;
-                if (touchCount < 2) {
-                  (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
-                  setIsPinchingCamera(false);
-                }
-                if (touchCount === 0) {
-                  releaseHorizontalLock('window');
-                }
-              }}
-              onTouchCancel={() => {
-                (flatListRef.current as any)?.setNativeProps?.({ scrollEnabled: !quickCaptureOnly });
-                setIsPinchingCamera(false);
-                releaseHorizontalLock('window');
-              }}
-              style={[
-                styles.momentWindow,
-                {
-                  width: momentFrameSize,
-                  height: momentFrameSize,
-                  backgroundColor: MOBILE_PALETTE.token_18181B,
-                  borderColor: colors.hairline,
-                },
-              ]}
-            >
+            <GestureDetector gesture={cameraPinchGesture}>
+              <View
+                style={[
+                  styles.momentWindow,
+                  {
+                    width: momentFrameSize,
+                    height: momentFrameSize,
+                    backgroundColor: MOBILE_PALETTE.token_18181B,
+                    borderColor: colors.hairline,
+                  },
+                ]}
+              >
               {capturedPhotoUrl ? (
                 <>
                   {capturedMediaType === 'VIDEO' ? (
@@ -2955,31 +2857,15 @@ export function MomentsView({
                   )}
                   {/* Náº¿u chá»¥p á»Ÿ cháº¿ Ä‘á»™ Dual Cam, hiá»ƒn thá»‹ áº£nh PiP táº¡i Ä‘Ãºng gÃ³c Ä‘Ã£ chá»n lÃºc chá»¥p, há»— trá»£ vuá»‘t Ä‘á»•i gÃ³c vÃ  cháº¡m Ä‘á»•i trÆ°á»›c/sau */}
                   {dualPipPhotoUrl && capturedMediaType !== 'VIDEO' && (
-                    <Animated.View
-                      {...pipSwipePanResponder.panHandlers}
-                      style={[
-                        styles.pipFloatingBox,
-                        {
-                          borderColor: colors.primary,
-                          transform: [
-                            { translateX: pipPan.x },
-                            { translateY: pipPan.y },
-                            { scale: pipScale },
-                          ],
-                        },
-                      ]}
-                    >
-                      <TouchableOpacity
-                        activeOpacity={0.92}
-                        onPress={handlePipTapSwap}
-                        style={StyleSheet.absoluteFill}
-                      >
+                    <GestureDetector gesture={livePipGesture}>
+<Reanimated.View style={[styles.pipFloatingBox, { borderColor: colors.primary }, livePipAnimatedStyle]}>
+                      <View style={StyleSheet.absoluteFill}>
                         <RNImage source={{ uri: dualPipPhotoUrl }} style={styles.momentWindowImage} resizeMode="cover" />
                         <View style={[styles.pipFlipBtn, { backgroundColor: 'rgba(0,0,0,0.6)' }]} pointerEvents="none">
                           <RefreshCw size={10} color={MOBILE_PALETTE.white} />
                         </View>
-                      </TouchableOpacity>
-                    </Animated.View>
+                      </View>
+                    </Reanimated.View></GestureDetector>
                   )}
                 </>
               ) : !isActive || currentPageIndex !== 0 || isGridViewActive || swapping ? (
@@ -3019,97 +2905,74 @@ export function MomentsView({
                   ) : isDualMode && canUseNativeConcurrent ? (
                     /* Dual Mode trÃªn Development Build cÃ³ há»— trá»£ hardware concurrent: Live tháº­t Ä‘á»“ng thá»i cáº£ 2 camera báº±ng expo-dual-camera */
                     <>
-                      {cameraFacing === 'back' ? (
-                        <>
-                          {/* Khung lớn chính: Camera sau Live */}
+                        <Reanimated.View
+                          key="dual-back-layer"
+                          pointerEvents="none"
+                          style={[
+                            styles.pipFloatingBox,
+                            {
+                              borderColor: colors.primary,
+                              zIndex: cameraFacing === 'back' ? 1 : 20,
+                              shadowOpacity: cameraFacing === 'back' ? 0 : 0.5,
+                              elevation: cameraFacing === 'back' ? 0 : 6,
+                            },
+                            dualBackLayerAnimatedStyle,
+                          ]}
+                        >
+                        <View style={StyleSheet.absoluteFill} pointerEvents="none">
                           <DualCameraBackView
-                            style={StyleSheet.absoluteFill}
-                            lens={stableBackLens}
-                            zoom={cameraZoom}
+                            style={styles.momentWindowImage}
+                            lens={cameraZoom < 0.08 ? 'ultraWide' : 'wide'}
+                            zoom={cameraFacing === 'back' ? cameraZoom : BACK_1X_ZOOM}
                             flash={flashMode ? 'on' : 'off'}
                             enableTorch={false}
                             onCameraReady={handleDualBackReady}
                             onMountError={handleDualBackError}
                           />
-                          {/* Khung PiP nổi vuông: Camera trước Live, vuốt để chạy 4 góc, chạm để đổi camera */}
-                          <Animated.View
-                            {...pipSwipePanResponder.panHandlers}
-                            style={[
-                              styles.pipFloatingBox,
-                              {
-                                borderColor: colors.primary,
-                                transform: [
-                                  { translateX: pipPan.x },
-                                  { translateY: pipPan.y },
-                                  { scale: pipScale },
-                                ],
-                              },
-                            ]}
-                          >
-                            <TouchableOpacity
-                              activeOpacity={0.92}
-                              onPress={handlePipTapSwap}
-                              style={StyleSheet.absoluteFill}
-                            >
-                              <DualCameraFrontView
-                                style={styles.momentWindowImage}
-                                mirror={true}
-                                zoom={0.06}
-                                pointerEvents="none"
-                                onCameraReady={handleDualFrontReady}
-                                onMountError={handleDualFrontError}
-                              />
-                              <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
-                                <RefreshCw size={11} color={colors.onPrimary} />
-                              </View>
-                            </TouchableOpacity>
-                          </Animated.View>
-                        </>
-                      ) : (
-                        <>
-                          {/* Khung lớn chính: Camera trước Live */}
+                        </View>
+                      </Reanimated.View>
+
+                        <Reanimated.View
+                          key="dual-front-layer"
+                          pointerEvents="none"
+                          style={[
+                            styles.pipFloatingBox,
+                            {
+                              borderColor: colors.primary,
+                              zIndex: cameraFacing === 'front' ? 1 : 20,
+                              shadowOpacity: cameraFacing === 'front' ? 0 : 0.5,
+                              elevation: cameraFacing === 'front' ? 0 : 6,
+                            },
+                            dualFrontLayerAnimatedStyle,
+                          ]}
+                        >
+                        <View style={StyleSheet.absoluteFill} pointerEvents="none">
                           <DualCameraFrontView
-                            style={StyleSheet.absoluteFill}
+                            style={styles.momentWindowImage}
                             mirror={true}
-                            zoom={cameraZoom}
+                            zoom={cameraFacing === 'front' ? cameraZoom : FRONT_1X_ZOOM}
                             onCameraReady={handleDualFrontReady}
                             onMountError={handleDualFrontError}
                           />
-                          {/* Khung PiP ná»•i vuÃ´ng: Camera sau Live, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
-                          <Animated.View
-                            {...pipSwipePanResponder.panHandlers}
-                            style={[
-                              styles.pipFloatingBox,
-                              {
-                                borderColor: colors.primary,
-                                transform: [
-                                  { translateX: pipPan.x },
-                                  { translateY: pipPan.y },
-                                  { scale: pipScale },
-                                ],
-                              },
-                            ]}
-                          >
-                            <TouchableOpacity
-                              activeOpacity={0.92}
-                              onPress={handlePipTapSwap}
-                              style={StyleSheet.absoluteFill}
-                            >
-                              <DualCameraBackView
-                                style={styles.momentWindowImage}
-                                lens="wide"
-                                zoom={0.12}
-                                pointerEvents="none"
-                                onCameraReady={handleDualBackReady}
-                                onMountError={handleDualBackError}
-                              />
-                              <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
-                                <RefreshCw size={11} color={colors.onPrimary} />
-                              </View>
-                            </TouchableOpacity>
-                          </Animated.View>
-                        </>
-                      )}
+                        </View>
+                      </Reanimated.View>
+
+                      <GestureDetector gesture={livePipGesture}>
+                        <Reanimated.View
+                          key="dual-pip-touch-overlay"
+                          style={[
+                            styles.pipFloatingBox,
+                            {
+                              borderWidth: 0,
+                              backgroundColor: 'transparent',
+                              shadowOpacity: 0,
+                              elevation: 0,
+                              zIndex: 30,
+                            },
+                            livePipAnimatedStyle,
+                          ]}
+                        />
+                      </GestureDetector>
                     </>
                   ) : (
                     /* Normal Mode HOáº¶C Dual Mode khi khÃ´ng cÃ³ native dual cam */
@@ -3126,9 +2989,8 @@ export function MomentsView({
                           zoom={cameraZoom}
                           autofocus="on"
                           videoStabilizationMode="off"
-                          pictureSize={Platform.OS === 'ios' ? '1920x1080' : undefined}
                           videoQuality="1080p"
-                          mode={captureMode === 'video' ? 'video' : 'picture'}
+                          mode={isDualMode ? 'picture' : 'video'}
                           onCameraReady={() => {
                             setIsMainCameraReady(true);
                             readyPhotoCamera.current = cameraRef.current;
@@ -3150,60 +3012,44 @@ export function MomentsView({
                               pending.step.reject();
                               return;
                             }
-                            if (captureMode === 'video') {
+                            if (recordingRef.current || isRecordingVideo) {
                               recordingRequestRef.current += 1;
-                              setCaptureMode('picture');
+                              recordingStateRef.current = 'idle';
+                              recordingRef.current = null;
+                              setIsRecordingVideo(false);
                               showStatusNotice(t.moments.videoRecordingError, 'error');
                             }
                           }}
-                          mute={captureMode === 'video'}
+                          mute={false}
                         />
                       </View>
 
-                      {/* In-viewfinder Screen Flash Whiteout (Photo) */}
-                      {isScreenFlashing && (
-                        <View
-                          pointerEvents="none"
-                          style={[
-                            StyleSheet.absoluteFill,
-                            {
-                              backgroundColor: MOBILE_PALETTE.white,
-                              zIndex: 99,
-                            },
-                          ]}
-                        />
-                      )}
-
                       {/* Khi báº­t Dual Mode: Hiá»ƒn thá»‹ khung PiP vuÃ´ng, vuá»‘t Ä‘á»ƒ cháº¡y 4 gÃ³c, cháº¡m Ä‘á»ƒ Ä‘á»•i camera */}
                       {isDualMode && (
-                        <Animated.View
-                          {...pipSwipePanResponder.panHandlers}
-                          style={[
-                            styles.pipFloatingBox,
-                            {
-                              borderColor: colors.primary,
-                              backgroundColor: 'rgba(20,20,20,0.85)',
-                              transform: [
-                                { translateX: pipPan.x },
-                                { translateY: pipPan.y },
-                                { scale: pipScale },
-                              ],
-                            },
-                          ]}
-                        >
-                          <TouchableOpacity
-                            activeOpacity={0.92}
-                            onPress={handlePipTapSwap}
-                            style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}
-                          >
+                        <GestureDetector gesture={livePipGesture}>
+<Reanimated.View style={[styles.pipFloatingBox, { borderColor: colors.primary, backgroundColor: 'rgba(20,20,20,0.85)' }, livePipAnimatedStyle]}>
+                          <View style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
                             <Camera size={26} color={colors.primary} pointerEvents="none" />
                             <View style={[styles.pipFlipBtn, { backgroundColor: colors.primary }]} pointerEvents="none">
                               <RefreshCw size={11} color={colors.onPrimary} />
                             </View>
-                          </TouchableOpacity>
-                        </Animated.View>
+                          </View>
+                        </Reanimated.View></GestureDetector>
                       )}
                     </>
+                  )}
+                  {/* In-viewfinder Screen Flash Whiteout (Normal & Native Dual Photo) */}
+                  {isScreenFlashing && (
+                    <View
+                      pointerEvents="none"
+                      style={[
+                        StyleSheet.absoluteFill,
+                        {
+                          backgroundColor: MOBILE_PALETTE.white,
+                          zIndex: 99,
+                        },
+                      ]}
+                    />
                   )}
                 </>
               ) : (
@@ -3231,7 +3077,7 @@ export function MomentsView({
                 <>
                   {/* Top Overlay Controls inside Camera: Flash (Left), Zoom (Right) */}
                   <View style={styles.cameraInnerTopBar} pointerEvents="box-none">
-                    {!(captureMode === 'video' && cameraFacing === 'front') ? (
+                    {!(isRecordingVideo && cameraFacing === 'front') ? (
                       <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={handleToggleFlash}
@@ -3296,7 +3142,8 @@ export function MomentsView({
                   </View>
                 </View>
               )}
-            </View>
+              </View>
+            </GestureDetector>
 
             {/* Fixed Height Controls Area Below Viewfinder */}
             <View style={styles.fixedControlsArea}>
@@ -3363,10 +3210,10 @@ export function MomentsView({
                     <Layers size={22} color={isDualMode ? colors.sage : colors.text} />
                   </TouchableOpacity>
 
-                  {/* Center Button: Picture mode (tap = snap, hold 500ms = video mode); Video mode (tap = record/stop, hold 500ms when idle = picture mode) */}
+                  {/* Center Button: Locket-style Tap = Snap Photo, Hold = Record Video with circular progress ring */}
                   <Pressable
                     disabled={isTakingPhoto}
-                    delayLongPress={500}
+                    delayLongPress={250}
                     onPressIn={() => {
                       longPressTriggeredRef.current = false;
                     }}
@@ -3374,16 +3221,18 @@ export function MomentsView({
                       if (recordingStateRef.current !== 'idle' || isRecordingVideo || recordingRef.current) {
                         return;
                       }
+                      longPressTriggeredRef.current = true;
                       if (isDualMode) {
+                        triggerMediumHaptic();
                         showStatusNotice(t.moments.dualRecordingUnavailable);
                         return;
                       }
-                      longPressTriggeredRef.current = true;
-                      if (captureMode === 'video') {
-                        triggerMediumHaptic();
-                        setCaptureMode('picture');
-                      } else {
-                        void switchToVideoMode();
+                      triggerMediumHaptic();
+                      void startVideoRecording();
+                    }}
+                    onPressOut={() => {
+                      if (longPressTriggeredRef.current && (recordingRef.current || isRecordingVideo)) {
+                        handleStopRecording();
                       }
                     }}
                     onPress={() => {
@@ -3391,12 +3240,8 @@ export function MomentsView({
                         longPressTriggeredRef.current = false;
                         return;
                       }
-                      if (captureMode === 'video') {
-                        if (recordingRef.current || isRecordingVideo) {
-                          handleStopRecording();
-                        } else {
-                          void startVideoRecording();
-                        }
+                      if (recordingRef.current || isRecordingVideo) {
+                        handleStopRecording();
                         return;
                       }
                       void handleSnapPhoto();
@@ -3415,7 +3260,7 @@ export function MomentsView({
                       style={[styles.momentShutterRing, { opacity: isRecordingVideo ? 0 : 1 }]}
                     />
                     <View style={styles.svgProgressContainer} pointerEvents="none">
-                      <Svg width={SHUTTER_RING_SIZE} height={SHUTTER_RING_SIZE} rotation={-90} origin={SHUTTER_RING_SIZE / 2}>
+                      <Svg width={SHUTTER_RING_SIZE} height={SHUTTER_RING_SIZE} style={{ transform: [{ rotate: '-90deg' }] }}>
                         <Circle
                           cx={SHUTTER_RING_SIZE / 2}
                           cy={SHUTTER_RING_SIZE / 2}
@@ -3450,7 +3295,7 @@ export function MomentsView({
                       style={[
                         styles.momentMainShutterInner,
                         {
-                          backgroundColor: isRecordingVideo || captureMode === 'video' ? colors.danger : colors.primary,
+                          backgroundColor: isRecordingVideo ? colors.danger : colors.primary,
                         },
                       ]}
                     >
@@ -3755,7 +3600,7 @@ export function MomentsView({
         onOpenReactionPicker={setQuickReactionTargetId}
       />
     );
-  }, [windowWidth, listHeight, momentCardWidth, colors, locale, user?.id, members, swappedMoments, viewerPipCorners, activeReplyMomentId, keyboardShiftAnim, chatReplyText, replyMomentMutation.isPending, handleOpenActionMenuForMoment, t.chat.moreActions, t.moments.replyToAuthorPrefix, t.moments.switchToMomentsTabHint, t.moments.cameraPermissionTitle, t.moments.cameraPermissionDesc, t.moments.grantCameraBtn, t.moments.addMessagePlaceholder, t.moments.retake, t.moments.retakePhoto, t.moments.sendToAllCircles, t.moments.sendToCircles, t.moments.sendToCircle, t.moments.allCirclesShort, t.moments.historyTitle, t.moments.videoRecordingError, t.moments.dualRecordingUnavailable, t.moments.processingFailed, t.moments.processing, t.moments.emptyCircleTitle, t.moments.noMomentsFromFilter, t.moments.allMoments, t.moments.addMoment, t.storage.uploadFailed, t.common.sending, t.common.retry, hiddenArtworkId, incomingFeed, markFeedArtworkLoaded, transition?.to, targetArtworkOpacity, registerFeedArtwork, handleSetScrollEnabled, handleCornerChange, handleSwap, handleOpenChatReply, handleReplyWithPhoto, handleSendChatReply, handleCancelChatReply, handleSelectReactors, handleReactMoment, replyingToAuthor, isDark, cameraPinchPanResponder.panHandlers, momentFrameSize, capturedPhotoUrl, capturedMediaType, dualPipPhotoUrl, pipSwipePanResponder.panHandlers, pipPan.x, pipPan.y, pipScale, handlePipTapSwap, isActive, currentPageIndex, isGridViewActive, swapping, permission?.granted, isDualMode, useSequentialDual, isCheckingDualSupport, isRetryingDual, canUseNativeConcurrent, cameraFacing, stableBackLens, cameraZoom, flashMode, handleDualBackReady, handleDualBackError, handleDualFrontReady, handleDualFrontError, cameraSession, isTorchArmed, captureMode, isScreenFlashing, requestPermission, isTakingPhoto, isRecordingVideo, handleToggleZoom, displayZoomText, captionText, handleCaptionChange, maxCaptionLength, isSendingMoment, targetCircleIds.length, quickCaptureOnly, selectAllCircles, circleName, handleSendMoment, handleToggleDualMode, progressStrokeOffset, availableCircles, handleSelectAllCircles, latestMomentPhoto, latestMomentIsVideo, acquireHorizontalLock, releaseHorizontalLock, handleStopRecording, showStatusNotice, switchToVideoMode, handleSnapPhoto, startVideoRecording, selectedCircleIds, handleToggleCircleSelection, queuedMoment?.processingStatus, retryMomentProcessing, selectedMemberId, selectedFilterName, renderLoadMoreMoments, scrollToCamera, setSelectedMemberId]);
+  }, [windowWidth, listHeight, momentCardWidth, colors, locale, user?.id, members, swappedMoments, viewerPipCorners, activeReplyMomentId, keyboardShiftAnim, chatReplyText, replyMomentMutation.isPending, handleOpenActionMenuForMoment, t.chat.moreActions, t.moments.replyToAuthorPrefix, t.moments.switchToMomentsTabHint, t.moments.cameraPermissionTitle, t.moments.cameraPermissionDesc, t.moments.grantCameraBtn, t.moments.addMessagePlaceholder, t.moments.retake, t.moments.retakePhoto, t.moments.sendToAllCircles, t.moments.sendToCircles, t.moments.sendToCircle, t.moments.allCirclesShort, t.moments.historyTitle, t.moments.videoRecordingError, t.moments.dualRecordingUnavailable, t.moments.processingFailed, t.moments.processing, t.moments.emptyCircleTitle, t.moments.noMomentsFromFilter, t.moments.allMoments, t.moments.addMoment, t.storage.uploadFailed, t.common.sending, t.common.retry, hiddenArtworkId, incomingFeed, markFeedArtworkLoaded, transition?.to, targetArtworkOpacity, registerFeedArtwork, handleSetScrollEnabled, handleCornerChange, handleSwap, handleOpenChatReply, handleReplyWithPhoto, handleSendChatReply, handleCancelChatReply, handleSelectReactors, handleReactMoment, replyingToAuthor, isDark, cameraPinchGesture, momentFrameSize, capturedPhotoUrl, capturedMediaType, dualPipPhotoUrl, livePipGesture, livePipAnimatedStyle, isActive, currentPageIndex, isGridViewActive, swapping, permission?.granted, isDualMode, useSequentialDual, isCheckingDualSupport, isRetryingDual, canUseNativeConcurrent, cameraFacing, dualBackLayerAnimatedStyle, cameraZoom, BACK_1X_ZOOM, flashMode, handleDualBackReady, handleDualBackError, dualFrontLayerAnimatedStyle, FRONT_1X_ZOOM, handleDualFrontReady, handleDualFrontError, cameraSession, isTorchArmed, isScreenFlashing, requestPermission, isTakingPhoto, isRecordingVideo, handleToggleZoom, displayZoomText, captionText, handleCaptionChange, maxCaptionLength, isSendingMoment, targetCircleIds.length, quickCaptureOnly, selectAllCircles, circleName, handleSendMoment, handleToggleDualMode, progressStrokeOffset, handleFlipCamera, availableCircles, handleSelectAllCircles, latestMomentPhoto, latestMomentIsVideo, handleStopRecording, showStatusNotice, startVideoRecording, handleSnapPhoto, selectedCircleIds, handleToggleCircleSelection, queuedMoment?.processingStatus, retryMomentProcessing, selectedMemberId, selectedFilterName, renderLoadMoreMoments, scrollToCamera, setSelectedMemberId]);
 
   return (
     <View
@@ -3780,6 +3625,15 @@ export function MomentsView({
             message={statusNotice.message}
             closeLabel={t.common.close}
             onClose={() => setStatusNotice(null)}
+            style={{ maxWidth: 400, width: '100%' }}
+          />
+        </View>
+      )}
+      {saveProgress !== null && (
+        <View pointerEvents="box-none" style={styles.statusNoticeWrapper}>
+          <MobileTransferProgressBanner
+            mode="download"
+            progress={saveProgress}
             style={{ maxWidth: 400, width: '100%' }}
           />
         </View>
@@ -4013,6 +3867,7 @@ export function MomentsView({
             viewMode={historyViewMode}
             onViewModeChange={setHistoryViewMode}
             onSaveImage={handleSaveImage}
+            saveProgress={saveProgress}
           />
         </View>
       )}
@@ -4098,13 +3953,23 @@ export function MomentsView({
                     opacity: hiddenArtworkId === item.id && incomingGrid && transition?.to ? targetArtworkOpacity : 1,
                   }]}>
                     {displayPhoto ? (
-                      <RNImage
-                        source={{ uri: displayPhoto, cache: 'force-cache' }}
-                        style={styles.gridItemPhoto}
-                        resizeMode="cover"
-                        fadeDuration={0}
-                        onLoad={() => markArtworkLoaded('grid', item.id, 'main')}
-                      />
+                      item.mediaType === 'VIDEO' || isMomentVideoUrl(displayPhoto, item.mediaType) ? (
+                        <MomentVideoPlayer
+                          uri={displayPhoto}
+                          style={styles.gridItemPhoto}
+                          surfaceType="textureView"
+                          firstFrameOnly
+                          onFirstFrame={() => markArtworkLoaded('grid', item.id, 'main')}
+                        />
+                      ) : (
+                        <RNImage
+                          source={{ uri: displayPhoto, cache: 'force-cache' }}
+                          style={styles.gridItemPhoto}
+                          resizeMode="cover"
+                          fadeDuration={0}
+                          onLoad={() => markArtworkLoaded('grid', item.id, 'main')}
+                        />
+                      )
                     ) : (
                       <View style={[styles.gridItemPhoto, { backgroundColor: colors.wash, alignItems: 'center', justifyContent: 'center' }]}>
                         <ImageIcon size={22} color={colors.subtle} />
@@ -4198,31 +4063,56 @@ export function MomentsView({
           - Tá»± Ä‘á»™ng áº©n khi má»Ÿ bÃ n phÃ­m Ä‘á»ƒ khÃ´ng bá»‹ Ä‘áº©y lÃªn trÃªn
          ========================================================================= */}
       {!quickCaptureOnly && !isKeyboardVisible && (
-        <MobilePillNavigation
-          bottomInset={insets.bottom}
-          bottomOffset={4}
-          items={[
-            {
-              key: 'history',
-              accessibilityLabel: isHistoryViewActive ? t.moments.backToFeed : t.moments.myMomentsTitle,
-              Icon: Calendar,
-              sfSymbol: 'calendar',
-              sfSelectedSymbol: 'calendar',
-              active: isHistoryViewActive,
-              onPress: () => {
+        <View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            bottom: Math.max(insets.bottom + 4, Platform.OS === 'ios' ? 20 : 12),
+            left: 0,
+            right: 0,
+            alignItems: 'center',
+            zIndex: 40,
+          }}
+        >
+          <MobilePillGroup
+            style={{
+              alignSelf: 'center',
+              padding: 5,
+              shadowColor: colors.scrim,
+              shadowOffset: { width: 0, height: 4 },
+              shadowOpacity: resolvedTheme === 'dark' ? 0.35 : 0.12,
+              shadowRadius: 10,
+              elevation: 6,
+            }}
+          >
+            <MobilePillSegment
+              active={isHistoryViewActive}
+              accessibilityLabel={isHistoryViewActive ? t.moments.backToFeed : t.moments.myMomentsTitle}
+              style={{ minWidth: 68, minHeight: 46, paddingHorizontal: 22 }}
+              onPress={() => {
                 if (transition || isHistoryViewActive) return;
                 if (isGridViewActive) setIsGridViewActive(false);
                 setIsHistoryViewActive(true);
-              },
-            },
-            {
-              key: 'moment-camera',
-              accessibilityLabel: t.moments.cameraOrTopA11y,
-              Icon: Camera,
-              sfSymbol: 'camera',
-              sfSelectedSymbol: 'camera.fill',
-              active: !isHistoryViewActive && !isGridViewActive,
-              onPress: () => {
+              }}
+            >
+              <Calendar
+                size={22}
+                color={
+                  isHistoryViewActive
+                    ? isNativeGlassAvailable
+                      ? colors.text
+                      : colors.onPrimary
+                    : colors.subtle
+                }
+                strokeWidth={isHistoryViewActive ? 2.2 : 1.8}
+              />
+            </MobilePillSegment>
+
+            <MobilePillSegment
+              active={!isHistoryViewActive && !isGridViewActive}
+              accessibilityLabel={t.moments.cameraOrTopA11y}
+              style={{ minWidth: 68, minHeight: 46, paddingHorizontal: 22 }}
+              onPress={() => {
                 if (transition) return;
                 if (isHistoryViewActive || isGridViewActive) {
                   setIsHistoryViewActive(false);
@@ -4231,22 +4121,44 @@ export function MomentsView({
                 if (currentPageIndex !== 0 || isHistoryViewActive || isGridViewActive) {
                   scrollToCamera();
                 }
-              },
-            },
-            {
-              key: 'grid',
-              accessibilityLabel: t.moments.gridModeA11y,
-              Icon: LayoutGrid,
-              sfSymbol: 'square.grid.2x2',
-              sfSelectedSymbol: 'square.grid.2x2.fill',
-              active: isGridViewActive,
-              onPress: () => {
+              }}
+            >
+              <Camera
+                size={22}
+                color={
+                  !isHistoryViewActive && !isGridViewActive
+                    ? isNativeGlassAvailable
+                      ? colors.text
+                      : colors.onPrimary
+                    : colors.subtle
+                }
+                strokeWidth={!isHistoryViewActive && !isGridViewActive ? 2.2 : 1.8}
+              />
+            </MobilePillSegment>
+
+            <MobilePillSegment
+              active={isGridViewActive}
+              accessibilityLabel={t.moments.gridModeA11y}
+              style={{ minWidth: 68, minHeight: 46, paddingHorizontal: 22 }}
+              onPress={() => {
                 if (transition || isGridViewActive) return;
                 toggleGrid();
-              },
-            },
-          ]}
-        />
+              }}
+            >
+              <LayoutGrid
+                size={22}
+                color={
+                  isGridViewActive
+                    ? isNativeGlassAvailable
+                      ? colors.text
+                      : colors.onPrimary
+                    : colors.subtle
+                }
+                strokeWidth={isGridViewActive ? 2.2 : 1.8}
+              />
+            </MobilePillSegment>
+          </MobilePillGroup>
+        </View>
       )}
 
       {!isHistoryViewActive && transition?.artwork && transition.from && (
@@ -4351,7 +4263,16 @@ export function MomentsView({
             <View style={[styles.actionSheetHeader, { borderBottomColor: colors.hairline }]}>
               <View style={styles.actionHeaderLeft}>
                 {currentActivePhotoUrl ? (
-                  <RNImage source={{ uri: resolveMobileMediaUrl(currentActivePhotoUrl) }} style={styles.actionHeaderThumb} resizeMode="cover" />
+                  isMomentVideoUrl(currentActivePhotoUrl, targetActionMoment?.mediaType) ? (
+                    <MomentVideoPlayer
+                      uri={parseMomentPhotos(currentActivePhotoUrl).mainUrl}
+                      style={styles.actionHeaderThumb}
+                      surfaceType="textureView"
+                      firstFrameOnly
+                    />
+                  ) : (
+                    <RNImage source={{ uri: parseMomentPhotos(currentActivePhotoUrl).mainUrl }} style={styles.actionHeaderThumb} resizeMode="cover" />
+                  )
                 ) : (
                   <View style={[styles.actionHeaderThumb, { backgroundColor: colors.wash, alignItems: 'center', justifyContent: 'center' }]}>
                     <ImageIcon size={20} color={colors.subtle} />

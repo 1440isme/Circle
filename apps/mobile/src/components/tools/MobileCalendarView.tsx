@@ -8,7 +8,7 @@ import { useThemeStore } from '../../stores/theme.store';
 import { CircleColors } from '../../constants/theme';
 import { useLanguageStore } from '../../stores/language.store';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
-import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
+import { MobileUtilitySheetModal, useSheetKeyboardAutoScroll } from '../common/MobileUtilitySheetModal';
 import { MobileCreateEventModal } from '../chat/MobileCreateEventModal';
 import { MobileEventRsvpBar } from './MobileEventRsvpBar';
 import { MobileRsvpScopeModal, RsvpRecurrenceScope } from './MobileRsvpScopeModal';
@@ -628,6 +628,9 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   const [isLoadingMorePast, setIsLoadingMorePast] = useState(false);
   const [isLoadingMoreFuture, setIsLoadingMoreFuture] = useState(false);
   const scheduleScrollRef = useRef<React.ElementRef<typeof ScrollView>>(null);
+  const formScrollRef = useRef<React.ElementRef<typeof ScrollView> | null>(null);
+  const { onScroll: onFormScroll, scrollFocusedIntoView: scrollFormFocusedIntoView, keyboardHeight: formKeyboardHeight } =
+    useSheetKeyboardAutoScroll(formScrollRef);
   const groupLayoutsRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
@@ -1349,10 +1352,27 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       setEndMinute(59);
     }
 
-    if (ev.reminderTime) {
-      const remDate = new Date(ev.reminderTime);
-      const diffMins = Math.round((evStart.getTime() - remDate.getTime()) / (60 * 1000));
-      setReminderMinutes(diffMins > 0 ? String(diffMins) : '15');
+    const occExForEdit = occD ? savedConfig?.exceptions?.[formatDateKey(occD)] : undefined;
+    const masterRemForEdit =
+      (ev as any).masterReminderTime !== undefined ? (ev as any).masterReminderTime : ev.reminderTime;
+    const effectiveRemForEdit =
+      occExForEdit && occExForEdit.reminderTime !== undefined
+        ? occExForEdit.reminderTime
+        : masterRemForEdit;
+    const baseStartForEdit =
+      occExForEdit && occExForEdit.reminderTime !== undefined ? occStart : evStart;
+
+    if (effectiveRemForEdit) {
+      const remDate = new Date(effectiveRemForEdit);
+      const diffMins = Math.round((baseStartForEdit.getTime() - remDate.getTime()) / (60 * 1000));
+      if (diffMins <= 0) {
+        setReminderMinutes('0');
+      } else {
+        const matched = [0, 5, 15, 30, 60, 120, 1440, 2880].find(
+          (opt) => Math.abs(opt - diffMins) <= 1,
+        );
+        setReminderMinutes(matched !== undefined ? String(matched) : '15');
+      }
     } else {
       setReminderMinutes('none');
     }
@@ -1429,16 +1449,23 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         evEnd = createDateFromParts(endDate || startDate, 23, 59);
       }
 
-      let reminderTime: string | undefined = undefined;
+      let reminderTime: string | null | undefined = editingEvent ? null : undefined;
       if (reminderMinutes !== 'none') {
         const mins = Number.parseInt(reminderMinutes, 10);
-        reminderTime = new Date(evStart.getTime() - mins * 60 * 1000).toISOString();
+        if (Number.isFinite(mins)) {
+          reminderTime = new Date(evStart.getTime() - mins * 60 * 1000).toISOString();
+        }
       }
 
       let fullDesc = description.trim() || (editingEvent ? '' : undefined);
       if (recurrenceConfig.frequency !== 'none') {
         fullDesc = serializeRecurrence(recurrenceConfig, description.trim());
       }
+
+      const syncUpdatedEventInState = (updatedEv: CalendarEventEntity) => {
+        setEvents((prev) => prev.map((item) => (item.id === updatedEv.id ? updatedEv : item)));
+        setAllSearchEvents((prev) => prev.map((item) => (item.id === updatedEv.id ? updatedEv : item)));
+      };
 
       if (editingEvent) {
         const { recurrenceConfig: oldRecConfig } = parseEventRecurrence(editingEvent.description);
@@ -1468,6 +1495,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             eventTitle: hasTitleChange ? title.trim() : undefined,
             location: location.trim() || undefined,
             description: description.trim() || undefined,
+            reminderTime: reminderTime ?? null,
             isCancelled: false,
           };
 
@@ -1481,6 +1509,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             description: updatedParentDesc,
           });
 
+          syncUpdatedEventInState(updatedEv);
           const resolved = resolveEventOccurrence(updatedEv, evStart);
           setDetailEvent(resolved);
           setDetailOccurrenceDate(new Date(evStart));
@@ -1544,10 +1573,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           if (splitDateKey <= evOriginalStartKey || !ruleChanged) {
             patchInput.eventTitle = title.trim();
             patchInput.location = location.trim() || undefined;
+            patchInput.reminderTime = reminderTime ?? null;
           }
 
           const updatedEv = await updateCalendarEventApi(circleId, editingEvent.id, patchInput);
 
+          syncUpdatedEventInState(updatedEv);
           const resolved = resolveEventOccurrence(updatedEv, evStart);
           setDetailEvent(resolved);
           setDetailOccurrenceDate(new Date(evStart));
@@ -1597,10 +1628,15 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             location: location.trim() || undefined,
             startTime: evStart.toISOString(),
             endTime: evEnd ? evEnd.toISOString() : undefined,
-            reminderTime,
+            reminderTime: reminderTime as any,
             isAllDay,
           });
-          setDetailEvent((prev) => (prev && prev.id === editingEvent.id ? updatedEv : prev));
+          syncUpdatedEventInState(updatedEv);
+          setDetailEvent((prev) => {
+            if (!prev || prev.id !== editingEvent.id) return prev;
+            const targetOcc = detailOccurrenceDate || evStart;
+            return isOldRecurring ? resolveEventOccurrence(updatedEv, targetOcc) : updatedEv;
+          });
         }
       } else {
         await createCalendarEventApi(circleId, {
@@ -1621,6 +1657,8 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void loadEvents();
       void loadAllSearchEvents();
+      void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
       void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
       void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err: any) {
@@ -3101,6 +3139,8 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       void loadAllSearchEvents();
       void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
       void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
+      void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err: any) {
       Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotSubmitRsvp));
     } finally {
@@ -3173,6 +3213,8 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           description: updatedParentDesc,
         });
 
+        setEvents((prev) => prev.map((item) => (item.id === updatedEv.id ? updatedEv : item)));
+        setAllSearchEvents((prev) => prev.map((item) => (item.id === updatedEv.id ? updatedEv : item)));
         const resolved = resolveEventOccurrence(updatedEv, currentOccDate);
         setDetailEvent(resolved);
       } else {
@@ -3180,24 +3222,27 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         let newReminderTime: string | null = null;
         if (newVal !== 'none') {
           const minutes = Number.parseInt(newVal, 10);
-          const startMs = new Date(detailEvent.startTime).getTime();
+          const startMs = new Date((detailEvent as any).masterStartTime || detailEvent.startTime).getTime();
           newReminderTime = new Date(startMs - minutes * 60 * 1000).toISOString();
         }
 
-        await updateCalendarEventApi(circleId, detailEvent.id, {
+        const updatedEv = await updateCalendarEventApi(circleId, detailEvent.id, {
           reminderTime: newReminderTime as any,
         });
 
-        setDetailEvent((prev) =>
-          prev && prev.id === detailEvent.id
-            ? { ...prev, reminderTime: newReminderTime as any }
-            : prev,
-        );
+        setEvents((prev) => prev.map((item) => (item.id === updatedEv.id ? updatedEv : item)));
+        setAllSearchEvents((prev) => prev.map((item) => (item.id === updatedEv.id ? updatedEv : item)));
+        setDetailEvent((prev) => {
+          if (!prev || prev.id !== detailEvent.id) return prev;
+          return isRecurring ? resolveEventOccurrence(updatedEv, currentOccDate) : updatedEv;
+        });
       }
 
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void loadEvents();
       void loadAllSearchEvents();
+      void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
+      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
       void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
       void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err: any) {
@@ -3400,11 +3445,30 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
 
     const dateLocaleTag = getUiExt(locale).enUs;
+    const occExForRem = recurrenceConfig?.exceptions?.[currentOccKey];
+    const masterRemForDetail =
+      (detailEvent as any).masterReminderTime !== undefined
+        ? (detailEvent as any).masterReminderTime
+        : detailEvent.reminderTime;
+    const effectiveDetailRem =
+      occExForRem && occExForRem.reminderTime !== undefined
+        ? occExForRem.reminderTime
+        : masterRemForDetail;
+    const baseStartForDetailRem = (() => {
+      if (occExForRem && occExForRem.reminderTime !== undefined) {
+        if (occExForRem.startTime) return new Date(occExForRem.startTime);
+        const d = new Date(currentOccDate);
+        d.setHours(startDateObj.getHours(), startDateObj.getMinutes(), 0, 0);
+        return d;
+      }
+      return startDateObj;
+    })();
+
     let reminderLabel = getUiExt(locale).noReminder;
-    if (detailEvent.reminderTime) {
-      const remDate = new Date(detailEvent.reminderTime);
+    if (effectiveDetailRem) {
+      const remDate = new Date(effectiveDetailRem);
       const remTimeStr = remDate.toLocaleTimeString(dateLocaleTag, { hour: '2-digit', minute: '2-digit' });
-      const diffMinutes = Math.round((startDateObj.getTime() - remDate.getTime()) / (60 * 1000));
+      const diffMinutes = Math.round((baseStartForDetailRem.getTime() - remDate.getTime()) / (60 * 1000));
       if (diffMinutes <= 0) {
         reminderLabel = getUiExt(locale).atTimeOfEvent;
       } else if (diffMinutes >= 1440) {
@@ -3469,11 +3533,14 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     );
 
     const activeReminderOptionValue = (() => {
-      if (!detailEvent?.reminderTime) return 'none';
-      const remMs = new Date(detailEvent.reminderTime).getTime();
-      const startMs = new Date(detailEvent.startTime).getTime();
-      const diffMinutes = Math.round((startMs - remMs) / (60 * 1000));
+      if (!effectiveDetailRem) return 'none';
+      const remMs = new Date(effectiveDetailRem).getTime();
+      const diffMinutes = Math.round((baseStartForDetailRem.getTime() - remMs) / (60 * 1000));
       if (diffMinutes <= 0) return '0';
+      const matched = [0, 5, 15, 30, 60, 120, 1440, 2880].find(
+        (opt) => Math.abs(opt - diffMinutes) <= 1,
+      );
+      if (matched !== undefined) return String(matched);
       const found = reminderOptions.find((o) => o.value === String(diffMinutes));
       return found ? found.value : String(diffMinutes);
     })();
@@ -4537,6 +4604,12 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
   const handleScheduleCardRsvp = useCallback(
     async (ev: CalendarEventEntity, status: EventRsvpStatus, occDate?: Date) => {
+      const targetDate = occDate || new Date(ev.startTime);
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+      if (ev.isCancelled || isEventCancelledOnDate(ev, targetDate) || targetDate.getTime() < todayStart.getTime()) {
+        return;
+      }
       void Haptics.selectionAsync();
       const { recurrenceConfig: rec } = parseEventRecurrence(ev.description);
       const isRecurring = Boolean(rec && rec.frequency !== 'none');
@@ -4787,6 +4860,14 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
+            scrollEventThrottle={100}
+            onScroll={(e) => {
+              if (!hasMoreFuture || isLoadingMoreFuture) return;
+              const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
+              if (layoutMeasurement.height + contentOffset.y >= contentSize.height - 240) {
+                handleLoadMoreFuture();
+              }
+            }}
           >
             {/* Nút tải sự kiện cũ hơn ở trên đỉnh (+10 sự kiện) */}
             {hasMorePast && (
@@ -4860,7 +4941,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   {/* Danh sách thẻ sự kiện trong ngày */}
                   <View style={styles.scheduleCardsList}>
                     {group.list.map((ev, evIdx) => {
-                      const isCancelled = ev.isCancelled;
+                      const isCancelled = ev.isCancelled || isEventCancelledOnDate(ev, group.dateObj);
                       const evType = ((ev as any).eventType || CalendarEventType.EVENT) as CalendarEventType;
                       const myRsvp = getOccurrenceRsvps(ev.rsvps, group.dateKey).find((r) => r.userId === user?.id)?.status;
                       const formattedTime = formatEventTimeForDate(ev, group.dateObj);
@@ -4935,7 +5016,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                           {evType === CalendarEventType.EVENT && (
                             <MobileEventRsvpBar
                               selectedStatus={myRsvp}
-                              disabled={ev.isCancelled}
+                              disabled={isCancelled || group.isPast}
                               onSelect={(status) => handleScheduleCardRsvp(ev, status, group.dateObj)}
                               labels={{
                                 yes: getUiExt(locale).going,
@@ -4953,35 +5034,20 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
               );
             })}
 
-            {/* Nút tải thêm sự kiện tiếp theo ở dưới cùng (+10 sự kiện) */}
-            {hasMoreFuture && (
+            {/* Tự động tải thêm sự kiện khi cuộn xuống cuối */}
+            {hasMoreFuture && isLoadingMoreFuture && (
               <View style={styles.scheduleLoadMoreWrapBottom}>
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  disabled={isLoadingMoreFuture}
-                  onPress={handleLoadMoreFuture}
-                  style={[
-                    styles.scheduleLoadMoreBtn,
-                    {
-                      backgroundColor: isDark ? 'rgba(30, 41, 59, 0.8)' : 'rgba(241, 245, 249, 0.9)',
-                      borderColor: colors.hairline,
-                    },
-                  ]}
-                >
-                  {isLoadingMoreFuture ? (
-                    <ActivityIndicator size="small" color={colors.primary} style={{ marginRight: 6 }} />
-                  ) : null}
+                <View style={styles.scheduleLoadMoreBtn}>
+                  <ActivityIndicator size="small" color={colors.primary} style={{ marginRight: 6 }} />
                   <Text
                     style={[
                       styles.scheduleLoadMoreText,
                       { color: isDark ? MOBILE_PALETTE.textSubtle : MOBILE_PALETTE.textMuted },
                     ]}
                   >
-                    {isLoadingMoreFuture
-                      ? getUiExt(locale).loadingMoreEvents
-                      : getUiExt(locale).loadMoreEvents10}
+                    {getUiExt(locale).loadingMoreEvents}
                   </Text>
-                </TouchableOpacity>
+                </View>
               </View>
             )}
           </ScrollView>
@@ -5410,11 +5476,17 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
             </View>
 
             <ScrollView
+              ref={formScrollRef}
+              onScroll={onFormScroll}
+              scrollEventThrottle={16}
               showsVerticalScrollIndicator={false}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               onScrollBeginDrag={dismissKeyboardAndPickers}
-              contentContainerStyle={styles.appleScrollView}
+              contentContainerStyle={[
+                styles.appleScrollView,
+                formKeyboardHeight > 0 ? { paddingBottom: formKeyboardHeight + 40 } : undefined,
+              ]}
             >
               {/* Type Selector Bar (Event / Reminder / Anniversary) */}
               {!editingEvent && (
@@ -5883,7 +5955,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     numberOfLines={3}
                     value={description}
                     onChangeText={setDescription}
-                    onFocus={closeAllPickers}
+                    onFocus={() => {
+                      closeAllPickers();
+                      setTimeout(() => scrollFormFocusedIntoView(), 80);
+                    }}
                   />
                 </View>
               </View>

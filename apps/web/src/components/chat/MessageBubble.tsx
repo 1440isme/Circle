@@ -27,6 +27,7 @@ import {
   MoreVertical,
   Copy,
   X,
+  XCircle,
   Navigation,
   Maximize2,
   Share2,
@@ -126,6 +127,8 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
   const activeCircleId = useCircleStore((s) => s.activeCircleId);
+  const activeCircleRole = useCircleStore((s) => s.activeCircle?.role);
+  const isCircleAdmin = activeCircleRole === 'OWNER' || activeCircleRole === 'ADMIN';
   const attachment = useCircleAttachment(message.fileUrl, currentUserId, activeCircleId ?? undefined);
   const [showTimestamp, setShowTimestamp] = useState(false);
   const [previewMedia, setPreviewMedia] = useState<{
@@ -134,6 +137,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
     fileSize?: number | null;
   } | null>(null);
   const [isDownloadingFile, setIsDownloadingFile] = useState(false);
+  const [downloadPercent, setDownloadPercent] = useState<number | null>(null);
   const [isFullEmojiOpen, setIsFullEmojiOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -250,18 +254,21 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
     e?.stopPropagation();
     if (isDownloadingFile) return;
     setIsDownloadingFile(true);
+    setDownloadPercent(0);
     try {
       const url = await attachment.resolve();
       if (!url) throw new Error(t.chat.fileLoadError);
       await downloadFileToDevice(
         url,
         message.fileName || (isImageAttachment ? 'circle-photo.jpg' : 'download'),
+        (pct) => setDownloadPercent(pct),
       );
       setAttachmentActionError(false);
     } catch {
       setAttachmentActionError(true);
     } finally {
       setIsDownloadingFile(false);
+      setDownloadPercent(null);
     }
   };
   const isForcedFile = fileUrlStr.includes(AS_FILE_FRAGMENT);
@@ -760,7 +767,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                     callSummaryData.durationSeconds && callSummaryData.durationSeconds > 0
                       ? isSenderMe
                         ? 'bg-black/15 dark:bg-white/15 text-current'
-                        : 'bg-circle-success/10 dark:bg-circle-dark-success/20 text-circle-success dark:text-circle-dark-success'
+                        : 'msg-bubble-mention-other'
                       : isSenderMe
                       ? 'bg-black/15 dark:bg-white/15 text-current'
                       : 'bg-circle-warning/10 dark:bg-circle-dark-warning/20 text-circle-warning dark:text-circle-dark-warning'
@@ -811,7 +818,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all active:scale-95 ${
                       isSenderMe
                         ? 'bg-black/15 hover:bg-black/25 dark:bg-white/15 dark:hover:bg-white/25 text-current'
-                        : 'bg-circle-primary hover:bg-circle-sage text-circle-charcoal dark:text-circle-dark-canvas hover:text-circle-charcoal dark:hover:text-circle-charcoal shadow-xs'
+                        : 'msg-bubble-mention-other hover:opacity-85 shadow-xs'
                     }`}
                   >
                     {callSummaryData.callType === 'VIDEO' ? (
@@ -899,7 +906,12 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                   loading="lazy"
                   decoding="async"
                   alt={message.fileName || 'Attachment'}
-                  className="h-auto max-h-72 w-auto object-cover rounded-2xl block"
+                  onError={(e) => {
+                    if (attachment.url && e.currentTarget.src !== attachment.url) {
+                      e.currentTarget.src = attachment.url;
+                    }
+                  }}
+                  className="max-h-72 h-auto w-auto object-cover rounded-2xl block"
                 />
               </button>
             </div>
@@ -958,6 +970,27 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                 <p className="text-[10px] text-circle-slate dark:text-circle-dark-muted">
                   {formatFileSize(message.fileSize)}
                 </p>
+                {isDownloadingFile && (
+                  <div className="mt-1.5 space-y-1">
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-circle-sage dark:text-circle-primary">
+                      <span>
+                        {downloadPercent !== null
+                          ? t.storage.downloadProgress.replace('{percent}', String(downloadPercent))
+                          : t.storage.saving}
+                      </span>
+                      {downloadPercent !== null && <span>{downloadPercent}%</span>}
+                    </div>
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-circle-hairline dark:bg-circle-dark-hairline">
+                      <div
+                        className={`h-full rounded-full bg-circle-primary transition-all duration-200 ${downloadPercent === null ? 'w-1/2 animate-pulse' : ''}`}
+                        style={downloadPercent !== null ? { width: `${downloadPercent}%` } : undefined}
+                      />
+                    </div>
+                    <p className="text-[10px] text-circle-slate dark:text-circle-dark-muted">
+                      {t.storage.loadingStayNotice}
+                    </p>
+                  </div>
+                )}
               </div>
               <button
                 type="button"
@@ -981,7 +1014,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
             isOpen={Boolean(previewMedia)}
             onClose={() => setPreviewMedia(null)}
             url={previewMedia?.url ?? null}
-            fileName={previewMedia?.fileName}
+            fileName={previewMedia?.fileName || (isImageAttachment ? 'circle-photo.jpg' : 'download')}
             fileSize={previewMedia?.fileSize}
             senderName={
               message.sender?.user?.profile?.displayName ||
@@ -990,14 +1023,6 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
             }
             senderAvatar={message.sender?.user?.profile?.avatarUrl || null}
             sentAt={message.sentAt}
-            onDownload={async () => {
-              if (previewMedia?.url) {
-                await downloadFileToDevice(
-                  previewMedia.url,
-                  previewMedia.fileName || (isImageAttachment ? 'circle-photo.jpg' : 'download'),
-                );
-              }
-            }}
           />
 
           {/* Overlapping Reaction Badge (Bottom-Right Corner, High-Quality Vector Emojis, No Counts, Flat) */}
@@ -1236,7 +1261,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                     <div className="my-1 border-t border-circle-hairline dark:border-circle-dark-hairline" />
 
                     {/* Unified Delete / Unsend Action (Opens selection modal - CHT-10 & CHT-11) */}
-                    {(onDeleteForMe || (isSenderMe && onRecall)) && (
+                    {(onDeleteForMe || ((isSenderMe || isCircleAdmin) && onRecall)) && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1276,10 +1301,11 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                       e.stopPropagation();
                       onRetry?.(message);
                     }}
-                    className="inline-flex items-center text-circle-danger hover:opacity-80 cursor-pointer"
-                    title={t.chat.retryAction}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-circle-danger hover:opacity-80 cursor-pointer"
+                    title={t.common.retry}
                   >
-                    <AlertCircle className="w-3 h-3 text-circle-danger" />
+                    <XCircle className="w-3.5 h-3.5 text-circle-danger" />
+                    <span>{t.common.retry}</span>
                   </button>
                 )}
               </span>
@@ -1340,7 +1366,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
         ) : isSenderMe && (message.status === 'SENDING' || message.status === 'FAILED') ? (
           <div className="w-full flex items-center justify-end mt-1 px-1">
             {message.status === 'SENDING' ? (
-              <Clock className="w-3 h-3 text-circle-primary animate-spin" />
+              <Loader2 className="w-3 h-3 text-circle-primary animate-spin" />
             ) : (
               <button
                 type="button"
@@ -1348,8 +1374,11 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                   e.stopPropagation();
                   onRetry?.(message);
                 }}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-circle-danger hover:opacity-80 cursor-pointer"
+                title={t.common.retry}
               >
-                <AlertCircle className="w-3 h-3 text-circle-danger" />
+                <XCircle className="w-3.5 h-3.5 text-circle-danger" />
+                <span>{t.common.retry}</span>
               </button>
             )}
           </div>
@@ -1371,7 +1400,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
         <DeleteMessageModal
           isOpen={isDeleteModalOpen}
           onClose={() => setIsDeleteModalOpen(false)}
-          canRecallForEveryone={Boolean(isSenderMe && onRecall && !isRecalled)}
+          canRecallForEveryone={Boolean((isSenderMe || isCircleAdmin) && onRecall && !isRecalled)}
           onDeleteForMe={() => onDeleteForMe && onDeleteForMe(message.id)}
           onRecallEveryone={() => onRecall && onRecall(message.id)}
         />

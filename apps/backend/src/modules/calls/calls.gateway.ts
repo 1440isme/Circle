@@ -87,8 +87,7 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       void client.join(`call:${result.callSession.id}`);
       this.socketCallSessions.get(client.id)?.add(result.callSession.id);
 
-      // Broadcast incoming call event to all members in the circle room
-      client.to(`circle:${data.circleId}`).emit('call:incoming', {
+      const incomingPayload = {
         callSessionId: result.callSession.id,
         circleId: data.circleId,
         circleName: result.callSession.circle?.name || 'Vòng tròn',
@@ -99,7 +98,21 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
           avatarUrl: client.data.user?.avatarUrl || null,
         },
         startedAt: result.callSession.startedAt,
-      });
+      };
+
+      const mutedUserIds =
+        typeof this.callsService.getCallMutedUserIds === 'function'
+          ? await this.callsService.getCallMutedUserIds(data.circleId)
+          : [];
+      const mutedRooms = mutedUserIds.map((uid) => `user:${uid}`);
+
+      if (mutedRooms.length > 0 && typeof this.server?.to === 'function') {
+        const exclusions = [client.id, ...mutedRooms].filter(Boolean) as string[];
+        this.server.to(`circle:${data.circleId}`).except(exclusions).emit('call:incoming', incomingPayload);
+      } else {
+        // Broadcast incoming call event to all members in the circle room
+        client.to(`circle:${data.circleId}`).emit('call:incoming', incomingPayload);
+      }
 
       this.logger.debug(
         `Call initiated: session ${result.callSession.id} in circle ${data.circleId} by user ${userId}`,
@@ -113,9 +126,9 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   /**
-   * Broadcasts incoming call notification to all circle members.
+   * Broadcasts incoming call notification to all non-muted circle members.
    */
-  broadcastIncomingCall(
+  async broadcastIncomingCall(
     circleId: string,
     payload: {
       callSessionId: string;
@@ -132,8 +145,18 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
     excludeSocketId?: string,
   ) {
     if (!this.server) return;
-    if (excludeSocketId) {
-      this.server.to(`circle:${circleId}`).except(excludeSocketId).emit('call:incoming', payload);
+    const mutedUserIds =
+      typeof this.callsService.getCallMutedUserIds === 'function'
+        ? await this.callsService.getCallMutedUserIds(circleId)
+        : [];
+    const exclusions = [
+      ...(excludeSocketId ? [excludeSocketId] : []),
+      ...mutedUserIds.map((uid) => `user:${uid}`),
+    ];
+    if (exclusions.length === 1) {
+      this.server.to(`circle:${circleId}`).except(exclusions[0]!).emit('call:incoming', payload);
+    } else if (exclusions.length > 1) {
+      this.server.to(`circle:${circleId}`).except(exclusions).emit('call:incoming', payload);
     } else {
       this.server.to(`circle:${circleId}`).emit('call:incoming', payload);
     }

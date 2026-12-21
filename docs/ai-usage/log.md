@@ -10616,6 +10616,201 @@
 - **Commit:** Pending
 - **PR:** Pending
 
+
+---
+
+## AI-0330: Add Web Push (VAPID + PWA), cross-platform parity fixes, mobile web responsive polish, and review resolution (#282)
+
+- **Date:** 2026-12-16 16:23:00 (updated 2026-12-17)
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity
+- **Model:** Gemini
+- **Related Issue:** #282
+- **Purpose:** Enable zero-cost Web Push notifications (VAPID + Service Worker + PWA manifest for Desktop and iOS 16.4+ Add to Home Screen) alongside existing Expo Push; fix mobile web responsive layout issues (`360px`/`768px`, `100dvh`, iOS safe-area, horizontal modal tabs, popover anchoring) and button geometry / redundant `(...)` count wrappers; align cross-platform Web & Mobile parity (`MomentsView` RNGH `GestureDetector` PiP, `patch-expo-camera.mjs` native Android/iOS zoom patch, Mobile Calendar RSVP lock for past/cancelled events, `CircleManagementModal` mute persistence, `OWNER`/`ADMIN` recall parity, Wheel 2-option minimum & `6000ms` spin, `MobileLocationView` 60s polling, shared `schedulePollDeadlineTick` helper); and resolve PR #283 peer review findings (`auth.store.ts` logout revocation and `MomentsView` duplicate PiP tap handler).
+- **Prompt Summary:** Implement Web Push notifications (VAPID + PWA), audit and fix mobile web responsive layouts, eliminate shifting button forms and redundant `(...)` count wrappers, align cross-platform mobile/web parity, and resolve PR #283 review comments.
+- **Files Affected:**
+  - `apps/backend/package.json`, `package-lock.json`, `.env.example`, `docker-compose.prod.yml`
+  - `apps/backend/src/modules/notifications/push-notification.service.ts`, `push-notification.service.spec.ts`, `notifications.service.ts`, `notifications.controller.ts`
+  - `apps/web/public/manifest.json`, `apps/web/public/sw.js`, `apps/web/src/lib/web-push.ts`
+  - `apps/web/src/app/layout.tsx`, `apps/web/src/app/(auth)/layout.tsx`
+  - `apps/web/src/stores/auth.store.ts`, `apps/web/src/hooks/use-auth-mutations.ts`
+  - `apps/web/src/components/layout/AppShell.tsx`, `apps/web/src/components/header/Header.tsx`
+  - `apps/web/src/components/common/LanguageSwitcher.tsx`, `apps/web/src/components/ui/Button.tsx`
+  - `apps/web/src/components/notifications/NotificationCenterPopover.tsx`
+  - `apps/web/src/components/settings/SystemSettingsModal.tsx`
+  - `apps/web/src/components/circle/CircleManagementModal.tsx`, `CreateCircleModal.tsx`, `JoinCircleModal.tsx`
+  - `apps/web/src/components/call/CallStageModal.tsx`
+  - `apps/web/src/components/home/WelcomeOnboardingHub.tsx`
+  - `apps/web/src/components/chat/ChannelChatView.tsx`, `ChatComposer.tsx`, `ChatActivityCard.tsx`, `CalendarEventChatEmbed.tsx`, `ChatPollCard.tsx`, `MessageBubble.tsx`, `LiveWheelModals.tsx`, `LiveWheelOverlay.tsx`
+  - `apps/web/src/components/tools/CircleCalendarView.tsx`, `CircleEventDetailModal.tsx`, `CirclePollView.tsx`, `CircleWheelView.tsx`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`, `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`, `MobileChatPollCard.tsx`, `apps/mobile/src/components/circle/CircleManagementModal.tsx`, `CreateCircleModal.tsx`, `apps/mobile/src/components/tools/MobileCalendarView.tsx`, `MobileEventDetailSheet.tsx`, `MobileLocationView.tsx`, `MobileWheelView.tsx`
+  - `packages/shared/src/utils/poll-deadline.ts`, `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `scripts/patch-expo-camera.mjs`, `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (VAPID backend/web integration, PWA service worker, mobile responsive & button geometry fixes, cross-platform parity & shared helper refactors, unit tests, and review fixes).
+- **Human Modifications:** Directed feature priorities, reviewed mobile screenshots, identified button-wrapping and `(...)` regressions, contributed cross-platform parity & camera zoom fixes, and reviewed PR #283.
+- **Verification Method:** `npm run build -w @circle/shared`, `npm run build -w @circle/backend`, `npm test -w @circle/backend -- notifications` (5/5 suites, 28/28 tests passed), `cd apps/web && npx tsc --noEmit` (0 errors), `cd apps/mobile && npx tsc --noEmit` (0 errors), Brave headless mobile screenshot verification (`360×800` & `390×844`), and pre-commit gates (`check-agent-map.sh`, `verify-ai-log.sh`, `check-secrets.sh`).
+- **Official Source Checked:** Web Push Protocol (RFC 8030 / VAPID), iOS 16.4+ Safari Web Push PWA documentation, MDN Service Worker Push API, and React Native Gesture Handler docs.
+- **Security & License Check:** SSRF guard enforces HTTPS public endpoints for Web Push subscriptions; NOT-08 lock-screen privacy safeguard preserved; logout revocation enforced in `useAuthStore.logout()`; zero secrets leaked.
+- **AI Errors / Hallucinations Found:** Initially installed ESM-only `web-push@4` which failed under CommonJS Jest; pinned to CommonJS-compatible `web-push@3.6.7`. Visual inspection also caught duplicate mobile modal close buttons and `min-w-0` clipping in `ChatComposer`. SonarCloud PR scan flagged `Math.random()` fallback (`typescript:S2245`) in `web-push.ts` and 69.4% new-code coverage; replaced with `crypto.getRandomValues` and expanded notification unit tests. Peer review caught `Header.tsx` bypassing `useLogoutMutation` for Web Push revocation and duplicate `onPress={handlePipTapSwap}` inside `MomentsView` `GestureDetector`; both fixed.
+- **Commit:** `ddf1f53`, `2d6070c`, `2924ca8`, `0ad8ce2`, plus review-fix commit on `feat/web-push-and-mobile-responsive`
+- **PR:** https://github.com/1440isme/Circle/pull/283
+
+
+## AI-0331: Cross-platform bug fixes for Calendar, Live Wheel, Media previews/progress, Circle settings, and Mobile sheet parity (#282)
+
+- **Date:** 2026-12-20 03:30:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini
+- **Related Issue:** #282
+- **Purpose:** Resolve miscellaneous bugs across Backend, Shared, Web, and Mobile: preserve per-occurrence `masterReminderTime` & fix `CalendarReminderService` 0-minute and explicit `REMINDER` milestones; fix Live Wheel permissions, spin-completion lock, shared results persistence (`sentResultsCount`, `'shared'` card status), and 4-option winner popup scrolling; bump calendar event cards on RSVP updates and live wheel close; add `CircleMember.muteCalls` & `showTypingIndicator` persistence and remove deprecated `@handle`; unify Mobile compact sheets via `MobileCompactSheetModal` & `MobilePortalModalHost`; align Mobile notification filter pills and album/media transfer progress banners; and satisfy SonarCloud Quality Gate (reliability, duplication, >=80% new-code coverage).
+- **Prompt Summary:** Fix Web/Mobile UI, calendar reminder, live wheel, media preview/progress, and notification bugs on #282, resolve SonarCloud Quality Gate issues, and open PR for peer review.
+- **Files Affected:**
+  - `apps/backend/prisma/schema.prisma`, `apps/backend/prisma/migrations/20261216172000_remove_circle_handle/`, `apps/backend/prisma/migrations/20261216172100_add_circle_member_call_mute_and_typing/`
+  - `apps/backend/src/modules/circle-tools/services/calendar-event.service.ts`, `decision-wheel.service.ts`, `live-wheel.service.ts`, `circle-tools-domain.spec.ts`
+  - `apps/backend/src/modules/notifications/calendar-reminder.service.ts`, `calendar-reminder.service.spec.ts`, `notifications.service.ts`
+  - `apps/backend/src/modules/calls/calls.gateway.ts`, `calls.service.ts`, `apps/backend/src/modules/circles/circles.service.ts`
+  - `packages/shared/src/utils/calendar-recurrence.ts`, `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`, `packages/types/src/index.ts`
+  - `apps/web/src/components/chat/LiveWheelOverlay.tsx`, `LiveWheelChatEmbed.tsx`, `apps/web/src/components/circle/CircleManagementModal.tsx`, `apps/web/src/components/tools/CircleAlbumsView.tsx`, `CircleCalendarView.tsx`, `CircleEventDetailModal.tsx`, `apps/web/src/components/ui/MediaPreviewModal.tsx`
+  - `apps/mobile/src/components/common/MobileCompactSheetModal.tsx`, `MobileUtilitySheetModal.tsx`, `apps/mobile/src/contexts/MobileSheetPortalContext.tsx`, `apps/mobile/src/components/ui/MobileConfirmModal.tsx`, `MobileActionChoiceModal.tsx`, `MobileTransferProgressBanner.tsx`
+  - `apps/mobile/src/components/chat/MobileLiveWheelOverlay.tsx`, `MobileLiveWheelPickerModal.tsx`, `MobileLiveWheelChatEmbed.tsx`, `apps/mobile/src/components/notifications/MobileNotificationCenterModal.tsx`, `apps/mobile/src/components/tools/MobileCalendarView.tsx`, `MobileAlbumsView.tsx`, `MobileLocationView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (bug fixes, shared sheet/portal helpers, Prisma migrations, and backend/frontend unit tests).
+- **Human Modifications:** Tested live Web & Mobile flows, caught UI regressions (sheet keyboard scroll, wheel 4-option popup, album duplicate progress bar, PR description/SonarQube checks), and directed final UX behavior.
+- **Verification Method:** `npm test --workspace=@circle/backend -- src/modules/notifications/calendar-reminder.service.spec.ts src/modules/circle-tools/services/circle-tools-domain.spec.ts src/modules/circle-tools/circle-tools.service.spec.ts`, `npm run build --workspace=@circle/backend`, `npm run lint --workspace=@circle/web`, `npm run lint --workspace=@circle/mobile`, `npx tsc --noEmit` across backend/web/mobile, and `bash scripts/verify-ai-log.sh --pr`.
+- **Official Source Checked:** NestJS, Prisma Migrate, React Native KeyboardAvoidingView/Modal, SonarCloud TypeScript rules (`S9383`, `S6848`).
+- **Security & License Check:** No secrets, tokens, or restricted licenses introduced.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initial PR commit omitted `docs/ai-usage/log.md`, `MobileConfirmModal.tsx` left an un-voided Promise call (`S9383`), and repeated portal/prefs blocks triggered SonarCloud duplication & coverage thresholds.
+  - **Root Cause:** Missed `ai-log-entry` before initial push and duplicated modal portal/notification preference code.
+  - **Resolution / Fix:** Added `AI-0331`, extracted `MobilePortalModalHost` & `applyNotificationPrefs`, added `void` & `role="presentation"`, and expanded unit tests in `circle-tools-domain.spec.ts` and `calendar-reminder.service.spec.ts`.
+- **Commit:** `a1b2eba` (initial) + follow-up fix commit on `fix/282-misc-minor-bugs`
+- **PR:** https://github.com/1440isme/Circle/pull/284
+
+---
+
+## AI-0332: Production invite links, session revocation, ETag caching, numeric unread badges, Web/Mobile PiP, native dual camera, and mobile UX parity
+
+- **Date:** 2026-12-20 14:45:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini
+- **Related Issue:** #285
+- **Purpose:** Harden production circle invite links and domain verification (AASA/assetlinks, SSR OG metadata, optional auth preview, redirect preservation); enforce JWT session revocation via shared `jwtid` + Redis check; add `lastReadChatAt`/`lastViewedMomentsAt` unread counts, `mark-seen` endpoint, numeric badges, ETag `304` caching (stripping volatile `timestamp`), and exclude chat/moment noise from the system notification center; add Web Document Picture-in-Picture pop-out window, mobile `expo-audio` call routing, custom `expo-native-pip` native module (iOS/Android), and native dual-camera wide-angle/zoom patch; fix Android EAS build errors in `expo-app-attestation` (`build.gradle` `group`/`version` and Play Integrity 1.4.0 `PrepareIntegrityTokenRequest` / `prepareIntegrityToken` API); standardize mobile bottom sheets, empty search prompt removal, video first-frame thumbnails, Moments pill bar, PiP tap isolation, scroll guard, and message-only chat search; add zero-mock live platform verification script (`scripts/verify-live-quality.mjs`).
+- **Prompt Summary:** Fix production circle invite links, mobile/web UI consistency, unread counts, caching performance, logout session revocation, Web pop-out calls, native mobile PiP/dual camera, run real verification, fix Android EAS Gradle/Kotlin build errors, and push a branch for peer review.
+- **Files Affected:**
+  - `.env.example`, `docker-compose.prod.yml`, `packages/types/src/index.ts`, `packages/shared/src/locales/{vi,en}.ts`
+  - `apps/backend/prisma/schema.prisma`, `apps/backend/prisma/migrations/20261220130000_add_member_last_seen_timestamps/`
+  - `apps/backend/src/common/guards/optional-jwt-auth.guard.ts`, `apps/backend/src/common/interceptors/etag.interceptor.{ts,spec.ts}`
+  - `apps/backend/src/modules/auth/auth.service.ts`, `apps/backend/src/modules/auth/strategies/jwt.strategy.{ts,spec.ts}`
+  - `apps/backend/src/modules/chat/chat.service.{ts,spec.ts}`, `apps/backend/src/modules/circle-tools/circle-tools.controller.ts`
+  - `apps/backend/src/modules/circles/circles.{controller,service}.{ts,spec.ts}`, `apps/backend/src/modules/notifications/notifications.service.{ts,spec.ts}`
+  - `apps/web/src/app/(auth)/login/LoginScreen.tsx`, `register/page.tsx`, `verify-otp/page.tsx`, `apps/web/src/app/.well-known/`, `apps/web/src/app/join/[code]/{page.tsx,JoinCircleByLinkClient.tsx}`
+  - `apps/web/src/components/call/CallStageModal.tsx`, `circle/CircleMemberPicker.tsx`, `header/Header.tsx`, `navigation/Sidebar.tsx`, `tools/CirclePlanningView.tsx`, `apps/web/src/hooks/use-circle-queries.ts`, `apps/web/src/providers/QueryProvider.tsx`
+  - `apps/mobile/app.json`, `apps/mobile/app/(tabs)/{create,index}.tsx`, `apps/mobile/app/circle/[id].tsx`, `apps/mobile/app/join/{index,[code]}.tsx`
+  - `apps/mobile/modules/expo-native-pip/`, `apps/mobile/modules/expo-app-attestation/android/{build.gradle,src/main/java/expo/modules/appattestation/ExpoAppAttestationModule.kt}`
+  - `apps/mobile/src/components/circle/{CircleActivityHubView,CircleManagementModal,CircleMemberPicker,CircleSwitcherModal}.tsx`, `common/MobilePillNavigation.tsx`, `moment/{MomentVideoPlayer,MomentsView}.tsx`, `tools/{MobileAlbumsView,MobilePlanningView}.tsx`, `apps/mobile/src/hooks/{use-circle-queries,use-native-circle-call}.ts`
+  - `scripts/patch-expo-dual-camera.mjs`, `scripts/verify-live-quality.mjs`, `agentic/memory/2026-12-20.md`, `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (implementation, migrations, native modules, unit tests, and live QA script).
+- **Human Modifications:** Directed UX/product decisions (Option 2 Album-matched pill bar, native-first camera/PiP, removing redundant search prompt, skipping system notifications for chat/moments), validated live on physical device/browser, and stopped iOS `.ipa` build to sign locally on Mac later.
+- **Verification Method:** `scripts/verify-live-quality.mjs` (65/65 passed against live NestJS/PostgreSQL/Redis/Next.js), backend Jest unit tests (`auth` 106/106, `circles` 68/68, `chat.service` 25/25, `notifications.service` 12/12, `etag.interceptor` 1/1), `npx tsc --noEmit` across web/mobile, web ESLint, Brave browser QA via `chrome-devtools` MCP, TestMu AI test run (`01MA94QTNGPWPB57E9P2K5XK1M`, 4/4 passed), `./scripts/check-secrets.sh`, and `./scripts/check-agent-map.sh`.
+- **Official Source Checked:** Google Play Integrity SDK `1.4.0` (`StandardIntegrityManager.PrepareIntegrityTokenRequest` / `prepareIntegrityToken`), Expo SDK 58 native modules, MDN Document Picture-in-Picture API, Apple Universal Links / Android App Links.
+- **Security & License Check:** Passed `./scripts/check-secrets.sh` (1012 files, 0 leaks); no hardcoded secrets or restricted licenses introduced.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** (1) `JwtStrategy` initially threw `UnauthorizedException` for revoked sessions inside a `try/catch` block that swallowed it; (2) `EtagInterceptor` hashed volatile `timestamp`, preventing `304 Not Modified`; (3) `ExpoAppAttestationModule.kt` used nonexistent `PrepareIntegrityTokenProviderRequest` / `prepareIntegrityTokenProvider` names and lacked `group`/`version` in `build.gradle`; (4) `JoinCircleByLinkClient.tsx` used undefined CSS variables on dark theme; (5) `ExpoNativePipModule.swift` had delegate conformance issue and `patch-expo-dual-camera.mjs` clamped `safeMin` to `1.0` instead of `0.01`.
+  - **Root Cause:** Unchecked exception scope, unstripped response timestamp, outdated Play Integrity API symbol names, unverified Tailwind token names, and Swift protocol/zoom clamp oversight.
+  - **Resolution / Fix:** Moved revocation throw outside `try/catch` with regression test; stripped top-level `timestamp` in `EtagInterceptor` with test; updated `build.gradle` and Play Integrity API names; switched to CIRCLE Tailwind tokens; extracted `PipControllerDelegate` and lowered `safeMin` to `max(0.01, minZoom)`.
+- **Commit:** `9813113`, `c8d37cd` on `feat/prod-invite-native-pip-and-ux-fixes`
+- **PR:** https://github.com/1440isme/Circle/pull/286
+
+---
+
+## AI-0333: Release v1.1.2 version alignment across CHANGELOG, package.json, app.json, and shared locales
+
+- **Date:** 2026-12-20 15:29:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini
+- **Related Issue:** #285
+- **Purpose:** Ensure release `v1.1.2` is consistently reflected across `CHANGELOG.md`, all workspace `package.json` files, `apps/mobile/app.json`, and `t.common.appVersion` in `packages/shared/src/locales/{vi,en}.ts` (displayed in Web and Mobile `SystemSettingsModal`).
+- **Prompt Summary:** Update `CHANGELOG.md`, `package.json`, `app.json`, and Settings displayed version strings to match patch release `1.1.2` before merging release PR `#287` into `main`.
+- **Files Affected:**
+  - `CHANGELOG.md`
+  - `package.json`, `apps/backend/package.json`, `apps/mobile/package.json`, `apps/web/package.json`, `apps/mobile/app.json`
+  - `packages/config/package.json`, `packages/shared/package.json`, `packages/types/package.json`
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (version edits and changelog summary).
+- **Human Modifications:** Caught that `package.json`, `app.json`, and Settings `t.common.appVersion` were still out of sync (`0.1.0` / `1.0.0`).
+- **Verification Method:** Pre-commit hooks (`check-agent-map.sh`, `check-secrets.sh`, `ai-log-check`), plus grep verification across `apps/` and `packages/`.
+- **Official Source Checked:** Keep a Changelog & Semantic Versioning 2.0.0.
+- **Security & License Check:** No secrets or restricted licenses introduced.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** Initially only renamed release PR `#287` title/body to `v1.1.2` without updating `CHANGELOG.md`, `package.json`/`app.json`, or `t.common.appVersion`.
+  - **Root Cause:** Followed the old `0.1.0` manifest pattern without checking `SystemSettingsModal` locale strings (`1.0.0`).
+  - **Resolution / Fix:** Added `## [1.1.2]` in `CHANGELOG.md`, bumped all 8 manifests to `"1.1.2"`, and updated `t.common.appVersion` to `'Version 1.1.2'` in both `vi.ts` and `en.ts`.
+- **Commit:** `7523299`, `08c7c78`, `3c3ca93` on `docs/release-v1-1-2-changelog`
+- **PR:** https://github.com/1440isme/Circle/pull/288
+
+---
+
+## AI-0334: Sync incoming Call Summary, Voice, and File card colors with active Circle theme (Web + Mobile)
+
+- **Date:** 2026-12-20 15:35:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini
+- **Related Issue:** #289
+- **Purpose:** Fix theme color clash where incoming (`!isSenderMe`) chat cards rendered global green tokens (`bg-circle-primary`, `bg-circle-success`, `colors.primary`, `colors.sage`, `colors.wash`) inside non-green Circle themes (e.g., purple/lavender) across both Web and Mobile.
+- **Prompt Summary:** Audit Web and Mobile chat cards for hardcoded green colors clashing with Circle themes (starting from Call Summary Card screenshot) and synchronize them with active Circle theme tokens.
+- **Files Affected:**
+  - `apps/web/src/components/chat/MessageBubble.tsx`
+  - `apps/web/src/components/chat/VoiceMessagePlayer.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~90% (root-cause audit across Web/Mobile and theme token replacements).
+- **Human Modifications:** Caught the visual theme clash on purple Circle Call Summary cards via screenshot and requested full Web/Mobile audit.
+- **Verification Method:** `apps/web` `npx tsc --noEmit` (0 errors) + `npm run lint` (0 errors), `apps/mobile` `npx tsc --noEmit` (0 errors), pre-commit hooks (`check-agent-map.sh`, `check-secrets.sh`, `ai-log-check`).
+- **Official Source Checked:** Existing Circle bubble CSS variables in `apps/web/src/app/globals.css` and `packages/shared/src/theme/colors.ts`.
+- **Security & License Check:** No secrets or restricted licenses introduced.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `e9a36bd`, `3338f79` on `fix/circle-theme-chat-cards`
+- **PR:** https://github.com/1440isme/Circle/pull/290
+
+---
+
+## AI-0335: Apple-native camera zoom/hold-to-record, Dual PiP UX, and Messenger-style chat upload parity (Web + Mobile)
+
+- **Date:** 2026-12-20 20:32:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity IDE
+- **Model:** Gemini
+- **Related Issue:** #292
+- **Purpose:** Fix iOS camera zoom reference scale (`0.5x–5.0x` back via virtual `builtInTripleCamera`/`builtInDualWideCamera` `virtualDeviceSwitchOverVideoZoomFactors`, `0.8x–4.0x` front full 4:3 sensor), enable Locket-style tap-to-snap / hold-to-record with a 12-o'clock circular progress ring, fix `AVCaptureMultiCamSession` + Dual PiP layout/drag overlay, and implement Messenger-style optimistic chat uploads with inline loading/retry on both Mobile and Web.
+- **Prompt Summary:** Align iOS Normal & Dual camera zoom/FOV with Apple Camera, simplify Moment zoom toggle to `0.5x <-> 1x` / `0.8x <-> 1x`, add hold-to-record on the shutter button, fix Dual PiP drag & instant swap, remove Moment upload banner, and apply optimistic Messenger-style upload/retry UX to both Mobile and Web chat.
+- **Files Affected:**
+  - `scripts/patch-expo-camera.mjs`
+  - `scripts/patch-expo-dual-camera.mjs`
+  - `apps/mobile/modules/expo-app-attestation/ios/ExpoAppAttestationModule.swift`
+  - `apps/mobile/src/components/moment/MomentsView.tsx`
+  - `apps/mobile/src/components/chat/CircleChatFullscreenView.tsx`
+  - `apps/mobile/src/hooks/use-circle-queries.ts`
+  - `apps/web/src/hooks/use-chat-queries.ts`
+  - `apps/web/src/components/chat/ChatComposer.tsx`
+  - `apps/web/src/components/chat/ChannelChatView.tsx`
+  - `apps/web/src/components/chat/MessageBubble.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~85% (Swift AVFoundation patches, Reanimated PiP overlay, optimistic upload mutations).
+- **Human Modifications:** Directed real-device testing on iPhone 17 Pro Max (`1440isme`) and iPhone 14 Pro (`Ninh Hạnh`), caught Dual MultiCam virtual camera failure, PiP drag/swap glitches, back camera video recording issue, and requested Web parity.
+- **Verification Method:** Real-device Release builds (`xcodebuild` + `xcrun devicectl`) on both iOS devices, `apps/mobile` `npx tsc --noEmit` + `npm test` (23/23 pass), `apps/web` `npx tsc --noEmit` + `npm run lint`, and `./scripts/check-secrets.sh`.
+- **Official Source Checked:** Apple AVFoundation (`AVCaptureMultiCamSession`, `virtualDeviceSwitchOverVideoZoomFactors`, `CATransaction`), Expo Camera 58.0.14 source.
+- **Security & License Check:** No secrets or restricted licenses introduced.
+- **AI Errors / Hallucinations Found:** Initially attempted to use virtual `.builtInTripleCamera` inside `AVCaptureMultiCamSession` (unsupported by iOS MultiCam) and `.inputPriority` 4:3 format on `builtInTripleCamera` for video recording; resolved by keeping physical cameras in MultiCam and limiting `.inputPriority` 4:3 video format to single-sensor cameras.
+- **Commit:** `fix/292-camera-zoom-dual-pip-and-upload-ux`
+- **PR:** Pending peer review
+
+---
+
 ## AI-0337: Verify local upgrades and close measured CIRCLE regressions
 
 - **Date:** 2026-12-22 00:30:47
@@ -10635,3 +10830,23 @@
 - **AI Errors / Hallucinations Found:** Corrected Expo Metro version mismatch and history response shape in reconnect test.
 - **Commit:** Original tested snapshot b8aa1e0d, repackaged with issue reference #294.
 - **PR:** See linked pull request in #294.
+
+## AI-0338: Integrate the current develop branch into the platform fixes
+
+- **Date:** 2026-12-22 01:05:51
+- **Developer:** BH-bonnie
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294, parent #24
+- **Purpose:** Reconcile PR #295 with develop at 42eeb994 and repeat verification.
+- **Prompt Summary:** Preserve the team’s newer work while resolving conflicts and validating the integrated changes.
+- **Files Affected:** CI, package manifests and lock, backend tests, web and mobile clients.
+- **AI-Generated Portion:** Merge resolutions, type and lint fixes, local test harness and PR evidence.
+- **Human Modifications:** Peer review pending.
+- **Verification Method:** Local PostgreSQL, Redis, Node 24, Chromium, Jest, TypeScript and ESLint.
+- **Official Source Checked:** Repository history, current PR template, npm registry.
+- **Tests:** Backend 599, shared 31, web 7, mobile 23 passed. Browser 30 viewport checks and 6 admin routes. Two 200-message checks including disconnect recovery.
+- **Security & License Check:** Both audits returned zero. Package deprecations remain separate. No license clearance claimed.
+- **AI Errors / Hallucinations Found:** Prior validation used an outdated base. Integration exposed missing imports, unused state and stale hook dependencies. Corrected and reran checks.
+- **Commit:** Integration of 42eeb994 into fix/294-platform-audit-and-regressions
+- **PR:** #295

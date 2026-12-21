@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { AuthResponseData, AuthTokens, AuthUserData } from '@circle/types';
 import { clearAuthStorage, getStoredTokens, getStoredUser, saveTokens, saveUser } from '../lib/auth-storage';
 import { getCurrentUserApi, logoutApi } from '../lib/auth';
+import { revokeWebPushOnLogout } from '../lib/web-push';
 import { useCircleStore } from './circle.store';
 
 interface AuthState {
@@ -48,6 +49,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: async () => {
     set({ isLoading: true });
     try {
+      await revokeWebPushOnLogout();
       await logoutApi();
     } finally {
       clearAuthStorage();

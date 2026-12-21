@@ -1,6 +1,6 @@
 {
   "name": "circle-monorepo",
-  "version": "0.1.0",
+  "version": "1.1.2",
   "private": true,
   "description": "CIRCLE — Social Platform for Group Connectivity & Collaboration",
   "workspaces": [

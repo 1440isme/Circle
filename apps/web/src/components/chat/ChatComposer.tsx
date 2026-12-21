@@ -342,48 +342,50 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         setComposerNotice(t.chat.fileSizeLimit);
         return;
       }
-      setIsSubmitting(true);
+      const cleanMime = (mimeType || 'audio/webm').split(';')[0]?.trim() || 'audio/webm';
+      const ext = cleanMime.includes('mp4') || cleanMime.includes('m4a')
+        ? 'm4a'
+        : cleanMime.includes('ogg')
+        ? 'ogg'
+        : cleanMime.includes('wav')
+        ? 'wav'
+        : 'webm';
+      const fileName = `voice_${Date.now()}.${ext}`;
+      const voiceFile = new File([blob], fileName, { type: cleanMime });
+      const previewUrl = URL.createObjectURL(blob);
+      const replyToId = replyingMessage?.id;
+
+      clearRecordedVoice();
+      onCancelReply();
+
       try {
-        const cleanMime = (mimeType || 'audio/webm').split(';')[0]?.trim() || 'audio/webm';
-        const ext = cleanMime.includes('mp4') || cleanMime.includes('m4a')
-          ? 'm4a'
-          : cleanMime.includes('ogg')
-          ? 'ogg'
-          : cleanMime.includes('wav')
-          ? 'wav'
-          : 'webm';
-        const fileName = `voice_${Date.now()}.${ext}`;
-        const voiceFile = new File([blob], fileName, { type: cleanMime });
-
-        const uploadRes = await uploadMedia({
-          folder: 'attachments',
-          circleId,
-          file: voiceFile,
-          fileName,
-        });
-
-        await onSendMessage({
+        await (onSendMessage as any)({
           type: MessageType.VOICE,
-          fileUrl: uploadRes.publicUrl,
           fileName,
           fileSize: voiceFile.size,
           audioDuration: Math.max(1, Math.round(durationSec)),
-          replyToId: replyingMessage?.id,
+          replyToId,
+          pendingUpload: {
+            previewUrl,
+            uploadFn: async () =>
+              (
+                await uploadMedia({
+                  folder: 'attachments',
+                  circleId,
+                  file: voiceFile,
+                  fileName,
+                })
+              ).publicUrl,
+          },
         });
-
-        clearRecordedVoice();
-        onCancelReply();
-      } catch (err: any) {
-        setComposerNotice(err?.message || t.chat.sendFailedAlert);
-      } finally {
-        setIsSubmitting(false);
+      } catch {
+        // Failed message remains in chat with red X + retry button
       }
     },
     [
       isSubmitting,
       isUploading,
       t.chat.fileSizeLimit,
-      t.chat.sendFailedAlert,
       uploadMedia,
       circleId,
       onSendMessage,
@@ -699,26 +701,42 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       }
 
       if (attachedFile) {
-        const uploadRes = await uploadMedia({
-          folder: 'attachments',
-          circleId,
-          file: attachedFile.file,
-          fileName: attachedFile.file.name,
-        });
+        const pendingAttachment = attachedFile;
+        const replyToId = replyingMessage?.id;
+        setAttachedFile(null);
+        setContent('');
+        onCancelReply();
+        reportTyping(false);
+        setShowEmojiPicker(false);
+        setMentionQuery(null);
+        setMentionStartIndex(null);
+        if (channelId) {
+          try {
+            localStorage.removeItem(`circle_draft_${channelId}`);
+          } catch {}
+        }
 
-        await onSendMessage({
+        await (onSendMessage as any)({
           content: trimmed || undefined,
           type: MessageType.FILE,
-          fileUrl: !attachedFile.isImage && !attachedFile.isVideo
-            ? `${uploadRes.publicUrl}${AS_FILE_FRAGMENT}`
-            : uploadRes.publicUrl,
-          fileName: attachedFile.file.name,
-          fileSize: attachedFile.file.size,
-          replyToId: replyingMessage?.id,
+          fileName: pendingAttachment.file.name,
+          fileSize: pendingAttachment.file.size,
+          replyToId,
+          pendingUpload: {
+            previewUrl: pendingAttachment.previewUrl,
+            appendAsFileFragment: !pendingAttachment.isImage && !pendingAttachment.isVideo,
+            uploadFn: async () =>
+              (
+                await uploadMedia({
+                  folder: 'attachments',
+                  circleId,
+                  file: pendingAttachment.file,
+                  fileName: pendingAttachment.file.name,
+                })
+              ).publicUrl,
+          },
         });
-
-        revokePreviewUrl(attachedFile.previewUrl);
-        setAttachedFile(null);
+        return;
       } else {
         await onSendMessage({
           content: trimmed,
@@ -792,7 +810,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
   };
 
   return (
-    <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 p-3 sm:pb-4 flex flex-col items-center bg-gradient-to-t from-white/98 dark:from-circle-dark-surface/98 via-white/80 dark:via-circle-dark-surface/80 to-transparent transition-colors">
+    <div className="pointer-events-none absolute bottom-0 left-0 right-0 z-20 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:pb-4 flex flex-col items-center bg-gradient-to-t from-white/98 dark:from-circle-dark-surface/98 via-white/80 dark:via-circle-dark-surface/80 to-transparent transition-colors">
       <div className="pointer-events-auto w-full max-w-3xl flex flex-col gap-2">
         {/* Hidden file inputs */}
         <input
@@ -1147,7 +1165,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           <>
         {/* Left Input Capsule: (+) icon, Image icon, Text field, and Sticker/Emoji on far right */}
         <div
-          className="flex-1 flex items-center gap-2 rounded-full border border-circle-hairline dark:border-circle-dark-hairline backdrop-blur-md bg-white/90 dark:bg-circle-dark-surface/90 px-3 py-1.5 min-h-[48px] transition-all shadow-2xs"
+          className="flex-1 min-w-0 flex items-center gap-1.5 sm:gap-2 rounded-full border border-circle-hairline dark:border-circle-dark-hairline backdrop-blur-md bg-white/90 dark:bg-circle-dark-surface/90 px-2.5 sm:px-3 py-1.5 min-h-[44px] sm:min-h-[48px] transition-all shadow-2xs"
         >
           {/* Action 1: (+) Outline Neutral Plus Button with Context Menu */}
           <div className="relative" ref={plusMenuRef}>

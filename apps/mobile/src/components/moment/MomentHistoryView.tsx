@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -34,6 +34,7 @@ import { MomentEntity } from '@circle/types';
 import { getCurrentMomentStreak, getMomentDayKey, parseMomentPhotoParts, getMomentOsmTileUrl, resolveMomentLocationData, isMomentVideoUrl } from '@circle/shared';
 import { resolveMobileMediaUrl } from '../../services/api';
 import { MomentVideoPlayer } from './MomentVideoPlayer';
+import { MobileTransferProgressBanner } from '../ui/MobileTransferProgressBanner';
 import { MobileConfirmModal } from '../ui/MobileConfirmModal';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
@@ -59,6 +60,7 @@ interface MomentHistoryViewProps {
   viewMode?: 'month' | 'map';
   onViewModeChange?: (mode: 'month' | 'map') => void;
   onSaveImage: (selection: MomentImageSelection) => Promise<MomentSaveResult>;
+  saveProgress?: number | null;
 }
 
 interface MomentLocation {
@@ -155,6 +157,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
   viewMode: controlledViewMode,
   onViewModeChange,
   onSaveImage,
+  saveProgress = null,
 }) => {
   const { colors, resolvedTheme, uiStyle } = useThemeStore();
   const { locale, t } = useLanguageStore();
@@ -956,11 +959,20 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                         ]}
                       >
                         {mainUrl ? (
-                          <RNImage
-                            source={{ uri: mainUrl }}
-                            style={[StyleSheet.absoluteFill, styles.dayPhotoImg]}
-                            resizeMode="cover"
-                          />
+                          latestPhoto && isMomentVideoUrl(mainUrl, latestPhoto.mediaType) ? (
+                            <MomentVideoPlayer
+                              uri={mainUrl}
+                              style={[StyleSheet.absoluteFill, styles.dayPhotoImg]}
+                              surfaceType="textureView"
+                              firstFrameOnly
+                            />
+                          ) : (
+                            <RNImage
+                              source={{ uri: mainUrl }}
+                              style={[StyleSheet.absoluteFill, styles.dayPhotoImg]}
+                              resizeMode="cover"
+                            />
+                          )
                         ) : (
                           <View style={[styles.dayPhotoImg, { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.wash }]}>
                             <ImageIcon size={16} color={colors.subtle} />
@@ -1184,6 +1196,14 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                 </TouchableOpacity>
               )}
             </View>
+          )}
+          {saveProgress !== null && (
+            <MobileTransferProgressBanner
+              mode="download"
+              progress={saveProgress}
+              overlayDark
+              style={{ marginHorizontal: 16, marginBottom: 8 }}
+            />
           )}
           {saveNotice && (
             <Text accessibilityRole="alert" style={[styles.saveNotice, { color: colors.text, backgroundColor: colors.surface }]}>

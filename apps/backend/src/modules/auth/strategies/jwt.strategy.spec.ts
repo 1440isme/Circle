@@ -1,6 +1,13 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { JwtStrategy, markUserRevoked, clearUserRevocation, getUserRevocationKey } from './jwt.strategy';
+import {
+  JwtStrategy,
+  markUserRevoked,
+  markSessionRevoked,
+  clearUserRevocation,
+  getUserRevocationKey,
+  getSessionRevocationKey,
+} from './jwt.strategy';
 
 describe('JwtStrategy (G1)', () => {
   let mockRedis: { get: jest.Mock; set: jest.Mock; del: jest.Mock };
@@ -108,5 +115,43 @@ describe('JwtStrategy (G1)', () => {
 
     await clearUserRevocation(mockRedis as any, 'user-9');
     expect(mockRedis.del).toHaveBeenCalledWith('user:revocation:user-9');
+  });
+
+  it('rejects a revoked session immediately even when DB account is active, without revoking sibling sessions', async () => {
+    await markSessionRevoked(mockRedis as any, 'sess-revoked');
+    expect(mockRedis.set).toHaveBeenCalledWith('session:revocation:sess-revoked', '1', 900);
+
+    const mockPrisma: any = {
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ suspendedAt: null, deletedAt: null }),
+      },
+    };
+    const strategyWithDb = new JwtStrategy(configService, mockRedis as any, mockPrisma);
+
+    mockRedis.get.mockImplementation(async (key: string) => {
+      if (key === getSessionRevocationKey('sess-revoked')) return '1';
+      return null;
+    });
+
+    // Revoked session MUST throw UnauthorizedException (never swallowed into DB fallback)
+    await expect(
+      strategyWithDb.validate({
+        sub: 'user-1',
+        email: 'u1@circle.app',
+        globalRole: 'USER',
+        jti: 'sess-revoked',
+      }),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(mockPrisma.user.findUnique).not.toHaveBeenCalled();
+
+    // Sibling active session for the same user MUST remain allowed
+    await expect(
+      strategyWithDb.validate({
+        sub: 'user-1',
+        email: 'u1@circle.app',
+        globalRole: 'USER',
+        jti: 'sess-active',
+      }),
+    ).resolves.toMatchObject({ id: 'user-1' });
   });
 });

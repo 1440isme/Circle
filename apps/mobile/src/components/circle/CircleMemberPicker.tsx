@@ -348,14 +348,7 @@ export function CircleMemberPicker({
             })}
           </View>
         </View>
-      ) : (
-        <View style={[styles.emptyFriendsBox, { backgroundColor: colors.wash }]}>
-          <Search size={18} color={colors.subtle} style={{ opacity: 0.5, marginBottom: 4 }} />
-          <Text style={[styles.emptyFriendsText, { color: colors.subtle }]}>
-            {t.circle.searchPrompt}
-          </Text>
-        </View>
-      )}
+      ) : null}
     </View>
   );
 }

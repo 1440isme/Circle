@@ -379,11 +379,11 @@ export class AdminService {
         : status === 'archived'
           ? { deletedAt: { not: null } }
           : {}),
-      ...(search ? { OR: [{ name: match }, { handle: match }] } : {}),
+      ...(search ? { OR: [{ name: match }] } : {}),
     };
     const rows = await this.prisma.circle.findMany({
       where,
-      select: { id: true, name: true, handle: true, deletedAt: true, createdAt: true, isPrivate: true, _count: { select: { members: true } } },
+      select: { id: true, name: true, deletedAt: true, createdAt: true, isPrivate: true, _count: { select: { members: true } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       skip,
       take: pageSize + 1,
@@ -393,7 +393,7 @@ export class AdminService {
 
   async circleDetails(id: string) {
     const circle = await this.prisma.circle.findUnique({ where: { id }, select: {
-      id: true, name: true, handle: true, deletedAt: true, createdAt: true, updatedAt: true, isPrivate: true,
+      id: true, name: true, deletedAt: true, createdAt: true, updatedAt: true, isPrivate: true,
       members: { where: { status: MemberStatus.ACTIVE }, take: 50, orderBy: { joinedAt: 'asc' }, select: { role: true, joinedAt: true, user: { select: { id: true, email: true, profile: { select: { displayName: true } } } } } },
     } });
     if (!circle) throw new NotFoundException();

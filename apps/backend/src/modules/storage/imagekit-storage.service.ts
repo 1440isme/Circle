@@ -558,11 +558,15 @@ export class ImageKitStorageService {
       if (!this.enabled) {
         for (const raw of momentUrls) resolved[raw] = raw;
       } else {
+        const cleanMomentUrls = [...new Set(momentUrls.map((u) => u.split('#')[0] ?? u).filter(Boolean))];
         const moments = await this.prisma.moment.findMany({
           where: {
             processingStatus: 'READY',
             deletedAt: null,
-            photoUrl: { in: momentUrls },
+            OR: [
+              { photoUrl: { in: momentUrls } },
+              ...cleanMomentUrls.map((u) => ({ photoUrl: { startsWith: `${u}#` } })),
+            ],
             visibilities: {
               some: options?.circleId
                 ? { circleId: options.circleId }
@@ -576,8 +580,13 @@ export class ImageKitStorageService {
           },
           select: { photoUrl: true },
         });
-        for (const m of moments) {
-          resolved[m.photoUrl] = mapMomentMedia(m.photoUrl, (u) => this.signPrivateMedia(u, variant));
+        const authorizedPhotoUrls = new Set(moments.map((m) => m.photoUrl));
+        const authorizedBases = new Set(moments.map((m) => m.photoUrl.split('#')[0] ?? m.photoUrl));
+        for (const raw of momentUrls) {
+          const base = raw.split('#')[0] ?? raw;
+          if (authorizedPhotoUrls.has(raw) || authorizedBases.has(base)) {
+            resolved[raw] = mapMomentMedia(raw, (u) => this.signPrivateMedia(u, variant));
+          }
         }
       }
     }

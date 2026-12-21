@@ -14,6 +14,7 @@ import { WebView } from 'react-native-webview';
 import { Text } from '../ui/UserTypography';
 import { Avatar } from '../ui/Avatar';
 import {
+  LayoutGrid,
   Calendar,
   Clock,
   MapPin,
@@ -920,7 +921,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
     <View style={styles.section}>
       <View style={styles.sectionHeaderRow}>
         <View style={styles.sectionTitleWithIcon}>
-          <Sparkles size={15} color={colors.text} />
+          <LayoutGrid size={15} color={colors.text} />
           <Text style={[styles.sectionTitle, { color: colors.text }]}>
             {t.nav.groupTools}
           </Text>

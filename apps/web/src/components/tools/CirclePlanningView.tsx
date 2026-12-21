@@ -2007,7 +2007,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                   {isCreatingTripFund ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <DollarSign className="h-4 w-4" />
+                    <Wallet className="h-4 w-4" strokeWidth={2} />
                   )}
                   {t.collab.createTripFund}
                 </button>

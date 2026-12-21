@@ -98,6 +98,14 @@ export class NotificationsController {
 export class DevicesController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
+  @Get('web-push-key')
+  getWebPushKey() {
+    return {
+      success: true,
+      data: this.notificationsService.getWebPushKey(),
+    };
+  }
+
   @Post('push-token')
   @HttpCode(HttpStatus.OK)
   async registerPushToken(

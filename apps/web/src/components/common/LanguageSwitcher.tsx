@@ -36,13 +36,22 @@ export const LanguageSwitcher: React.FC<{ compact?: boolean }> = ({ compact = fa
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 rounded-full border border-circle-hairline dark:border-circle-dark-hairline bg-white/92 dark:bg-circle-dark-surface/90 backdrop-blur-xl px-2.5 py-1 text-xs font-medium text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-canvas dark:hover:bg-circle-dark-elevated transition-colors shadow-sm focus:outline-none"
+        className="flex items-center gap-1.5 rounded-full border border-circle-hairline dark:border-circle-dark-hairline bg-white/92 dark:bg-circle-dark-surface/90 backdrop-blur-xl px-2.5 py-1.5 text-xs font-medium text-circle-charcoal dark:text-circle-dark-text hover:bg-circle-canvas dark:hover:bg-circle-dark-elevated transition-colors shadow-sm focus:outline-none whitespace-nowrap shrink-0"
         title={t.common.changeLanguageTitle}
         aria-label={t.common.changeLanguageTitle}
       >
-        <span className="text-sm leading-none">{currentLocale.flag}</span>
-        {!compact && <span className="font-medium text-circle-slate dark:text-circle-dark-muted">{currentLocale.label}</span>}
-        <ChevronDown className="h-3 w-3 text-circle-slate dark:text-circle-dark-muted" />
+        <Globe className="h-3.5 w-3.5 shrink-0 text-circle-slate dark:text-circle-dark-muted" />
+        {!compact && (
+          <>
+            <span className="sm:hidden font-semibold uppercase text-[11px] text-circle-charcoal dark:text-circle-dark-text">
+              {currentLocale.code}
+            </span>
+            <span className="hidden sm:inline font-medium text-circle-slate dark:text-circle-dark-muted">
+              {currentLocale.label}
+            </span>
+          </>
+        )}
+        <ChevronDown className="h-3 w-3 shrink-0 text-circle-slate dark:text-circle-dark-muted" />
       </button>
 
       {isOpen && (

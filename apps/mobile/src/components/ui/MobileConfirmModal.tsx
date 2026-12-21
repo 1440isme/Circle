@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Modal,
   View,
   TouchableOpacity,
   StyleSheet,
@@ -16,6 +15,7 @@ import { useLanguageStore } from '../../stores/language.store';
 import { Button } from '../common/Button';
 import { MobileIconButton } from '../common/MobileIconButton';
 import { webUserRadius } from './control-styles';
+import { MobilePortalModalHost } from '../../contexts/MobileSheetPortalContext';
 
 export interface MobileConfirmModalProps {
   visible: boolean;
@@ -50,100 +50,95 @@ export const MobileConfirmModal: React.FC<MobileConfirmModalProps> = ({
   const { colors } = useThemeStore();
   const { t } = useLanguageStore();
 
-  if (!visible) return null;
-
-  const handleConfirmPress = async () => {
-    if (isLoading || confirmDisabled) return;
-    if (variant === 'danger') {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    } else {
-      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    }
-    await onConfirm();
-  };
-
   const confirmColor = variant === 'danger' ? colors.danger : variant === 'warning' ? colors.warning : colors.primary;
   const Icon = variant === 'danger' ? Trash2 : variant === 'warning' ? AlertTriangle : Info;
 
-  return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="fade"
-      onRequestClose={isLoading ? undefined : onClose}
-    >
-      <View style={styles.overlay}>
-        <TouchableOpacity
-          style={styles.scrim}
-          activeOpacity={1}
-          onPress={isLoading ? undefined : onClose}
-        />
+  const handleConfirmPress = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+    void onConfirm();
+  };
 
-        <View
-          accessibilityViewIsModal
-          style={[
-            styles.card,
-            {
-              backgroundColor: colors.sheetBg,
-              borderColor: colors.hairline,
-              paddingBottom: Math.max(insets.bottom, 20),
-            },
-          ]}
-        >
-          {/* Header */}
-          <View style={styles.headerRow}>
-            <View style={styles.headerTitleWrap}>
-              {icon ?? (
-                <View style={[styles.iconTile, { backgroundColor: `${confirmColor}1A` }]}>
-                  <Icon size={20} color={confirmColor} />
-                </View>
-              )}
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.headerTitle, { color: colors.text }]}>
-                  {title}
-                </Text>
+  const overlayContent = visible ? (
+    <View style={[styles.overlay, StyleSheet.absoluteFill]}>
+      <TouchableOpacity
+        style={styles.scrim}
+        activeOpacity={1}
+        onPress={isLoading ? undefined : onClose}
+      />
+
+      <View
+        accessibilityViewIsModal
+        style={[
+          styles.card,
+          {
+            backgroundColor: colors.sheetBg,
+            borderColor: colors.hairline,
+            paddingBottom: Math.max(insets.bottom, 20),
+          },
+        ]}
+      >
+        {/* Header */}
+        <View style={styles.headerRow}>
+          <View style={styles.headerTitleWrap}>
+            {icon ?? (
+              <View style={[styles.iconTile, { backgroundColor: `${confirmColor}1A` }]}>
+                <Icon size={20} color={confirmColor} />
               </View>
-            </View>
-            <MobileIconButton
-              onPress={onClose}
-              disabled={isLoading}
-              accessibilityLabel={t.common.close}
-              icon={(color) => <X size={16} color={color} />}
-            />
-          </View>
-
-          {/* Description */}
-          {description ? (
-            <View style={styles.body}>
-              <Text style={[styles.descriptionText, { color: colors.subtle }]}>
-                {description}
+            )}
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.headerTitle, { color: colors.text }]}>
+                {title}
               </Text>
             </View>
-          ) : null}
-
-          {children as unknown as ViewProps['children']}
-
-          {/* Actions */}
-          <View style={styles.footer}>
-            <Button
-              variant="ghost"
-              size="sm"
-              title={cancelLabel || t.common.cancel}
-              disabled={isLoading}
-              onPress={onClose}
-            />
-            <Button
-              variant={variant}
-              size="sm"
-              title={confirmLabel || t.common.confirm}
-              disabled={confirmDisabled}
-              loading={isLoading}
-              onPress={handleConfirmPress}
-            />
           </View>
+          <MobileIconButton
+            onPress={onClose}
+            disabled={isLoading}
+            accessibilityLabel={t.common.close}
+            icon={(color) => <X size={16} color={color} />}
+          />
+        </View>
+
+        {/* Description */}
+        {description ? (
+          <View style={styles.body}>
+            <Text style={[styles.descriptionText, { color: colors.subtle }]}>
+              {description}
+            </Text>
+          </View>
+        ) : null}
+
+        {children as unknown as ViewProps['children']}
+
+        {/* Actions */}
+        <View style={styles.footer}>
+          <Button
+            variant="ghost"
+            size="sm"
+            title={cancelLabel || t.common.cancel}
+            disabled={isLoading}
+            onPress={onClose}
+          />
+          <Button
+            variant={variant}
+            size="sm"
+            title={confirmLabel || t.common.confirm}
+            disabled={confirmDisabled}
+            loading={isLoading}
+            onPress={handleConfirmPress}
+          />
         </View>
       </View>
-    </Modal>
+    </View>
+  ) : null;
+
+  return (
+    <MobilePortalModalHost
+      visible={visible}
+      onRequestClose={isLoading ? undefined : onClose}
+    >
+      {overlayContent}
+    </MobilePortalModalHost>
   );
 };
 

@@ -21,6 +21,8 @@ interface MobileChatLocationCardProps {
   address?: string;
   isSenderMe?: boolean;
   senderTextColor?: string;
+  accentColor?: string;
+  accentSoftBg?: string;
   onLongPress?: () => void;
 }
 
@@ -41,6 +43,7 @@ function getSlippyTileUrl(lat: number, lng: number, isDark: boolean): string {
 export const MobileChatLocationCard: React.FC<MobileChatLocationCardProps> = ({
   lat,
   lng,
+  accentColor,
   onLongPress,
 }) => {
   const { colors, resolvedTheme } = useThemeStore();
@@ -80,10 +83,10 @@ export const MobileChatLocationCard: React.FC<MobileChatLocationCardProps> = ({
           />
           {!hasMapbox && (
             <View style={styles.pinCenterWrap} pointerEvents="none">
-              <View style={[styles.pinBubble, { backgroundColor: colors.primary, shadowColor: '#000' }]}>
+              <View style={[styles.pinBubble, { backgroundColor: accentColor || colors.primary, shadowColor: '#000' }]}>
                 <Navigation
                   size={14}
-                  color={colors.onPrimary}
+                  color={accentColor ? MOBILE_PALETTE.white : colors.onPrimary}
                   style={{ transform: [{ rotate: '45deg' }] }}
                 />
               </View>
@@ -92,15 +95,15 @@ export const MobileChatLocationCard: React.FC<MobileChatLocationCardProps> = ({
         </>
       ) : (
         <View style={styles.pinCenterWrap}>
-          <View style={[styles.pinBubble, { backgroundColor: colors.primary, shadowColor: '#000' }]}>
+          <View style={[styles.pinBubble, { backgroundColor: accentColor || colors.primary, shadowColor: '#000' }]}>
             <Navigation
               size={15}
-              color={colors.onPrimary}
+              color={accentColor ? MOBILE_PALETTE.white : colors.onPrimary}
               style={{ transform: [{ rotate: '45deg' }] }}
             />
           </View>
-          <View style={[styles.coordPill, { borderColor: `${colors.sage}50` }]}>
-            <Text style={[styles.coordText, { color: colors.sage }]}>
+          <View style={[styles.coordPill, { borderColor: `${accentColor || colors.sage}50` }]}>
+            <Text style={[styles.coordText, { color: accentColor || colors.sage }]}>
               {lat.toFixed(4)}, {lng.toFixed(4)}
             </Text>
           </View>

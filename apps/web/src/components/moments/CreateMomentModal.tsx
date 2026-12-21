@@ -45,7 +45,7 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
   const activeCircle = useCircleStore((s) => s.activeCircle);
   const { data: myCircles = [] } = useMyCirclesQuery();
   const createMomentMutation = useCreateMomentMutation();
-  const { uploadMedia, isUploading } = useUploadMedia();
+  const { uploadMedia, isUploading, progress } = useUploadMedia();
 
   const effectiveCircle =
     myCircles.find((c) => c.id === circleId) || activeCircle;
@@ -919,7 +919,24 @@ export const CreateMomentModal: React.FC<CreateMomentModalProps> = ({
           )}
 
           {/* Bottom Floating Bar on Photo: Caption Input + Send Button Icon */}
-          <div className="absolute bottom-4 inset-x-4 z-20 pointer-events-auto">
+          <div className="absolute bottom-4 inset-x-4 z-20 pointer-events-auto space-y-2">
+            {(isUploading || isSubmitting || createMomentMutation.isPending) && (
+              <div className="rounded-2xl bg-black/75 border border-white/15 px-3.5 py-2 text-white backdrop-blur-md space-y-1">
+                <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+                  <span className="truncate text-circle-primary">
+                    {t.storage.uploading.replace('{percent}', String(progress))}
+                  </span>
+                  <span className="text-[11px] font-bold text-circle-primary shrink-0">{progress}%</span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                  <div
+                    className="h-full rounded-full bg-circle-primary transition-all duration-200"
+                    style={{ width: `${Math.max(5, Math.min(100, progress))}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-white/80">{t.storage.loadingStayNotice}</p>
+              </div>
+            )}
             <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full">
               {/* Caption Input Pill */}
               <div className="flex-1 bg-black/50 hover:bg-black/65 focus-within:bg-black/80 backdrop-blur-md rounded-full px-4 py-2.5 shadow-xl transition-all flex items-center gap-2 border border-white/10 focus-within:border-circle-primary">

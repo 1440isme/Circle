@@ -8,6 +8,7 @@ import { useLanguageStore } from '@/stores/language.store';
 
 export interface MomentPipViewProps {
   pipUrl: string;
+  fallbackUrl?: string | null;
   initialCornerIndex?: number;
   onSwap: () => void;
   onCornerChange?: (newCornerIndex: number) => void;
@@ -25,6 +26,7 @@ const DEFAULT_CORNERS: Record<number, string> = {
 
 export const MomentPipView: React.FC<MomentPipViewProps> = ({
   pipUrl,
+  fallbackUrl,
   initialCornerIndex = 0,
   onSwap,
   onCornerChange,
@@ -164,6 +166,11 @@ export const MomentPipView: React.FC<MomentPipViewProps> = ({
           alt={t.moments.swapPhotoTitle}
           className="w-full h-full object-cover pointer-events-none"
           loading="lazy"
+          onError={(e) => {
+            if (fallbackUrl && e.currentTarget.src !== fallbackUrl) {
+              e.currentTarget.src = fallbackUrl;
+            }
+          }}
         />
       )}
 

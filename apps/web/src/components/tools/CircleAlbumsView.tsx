@@ -40,7 +40,7 @@ import {
   MessageSquare,
   EyeOff,
 } from 'lucide-react';
-import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, mediaHubDateBounds, mediaHubKind, type MediaHubFileType, locales, getUiExt } from '@circle/shared';
+import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, mediaHubDateBounds, mediaHubKind, toThumbnailPreviewUrl, type MediaHubFileType, locales, getUiExt } from '@circle/shared';
 import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
 import { useRouter } from 'next/navigation';
 import { useLanguageStore } from '../../stores/language.store';
@@ -61,41 +61,67 @@ import {
 } from '../../hooks/use-circle-tools';
 import { useAuth } from '../../context/AuthContext';
 import { useUploadMedia } from '../../hooks/use-upload-media';
+import { useCircleAttachment } from '../../hooks/use-circle-attachment';
 import { ConfirmModal } from '../ui/ConfirmModal';
 
-function withGridImageTransform(url: string, width = 600, quality = 80): string {
+function withGridImageTransform(url: string): string {
   if (!url) return url;
-  if (url.includes('ik.imagekit.io')) {
-    if (url.includes('tr=') || url.includes('/tr:')) return url;
-    const sep = url.includes('?') ? '&' : '?';
-    return `${url}${sep}tr=w-${width},q-${quality},f-auto`;
-  }
-  return url;
+  return toThumbnailPreviewUrl(url, 'grid') ?? url;
 }
 
-function HubMediaThumbnail({ url, video, label, playLabel }: { url: string; video: boolean; label: string; playLabel: string }) {
+function HubMediaThumbnail({
+  url,
+  video,
+  label,
+  playLabel,
+  circleId,
+  userId,
+}: {
+  url: string;
+  video: boolean;
+  label: string;
+  playLabel: string;
+  circleId: string;
+  userId?: string;
+}) {
   const container = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const attachment = useCircleAttachment(url, userId, circleId, 'grid');
+  const resolvedUrl = attachment.url || url;
+  const transformedUrl = withGridImageTransform(resolvedUrl);
+  const [fallbackToRaw, setFallbackToRaw] = useState(false);
+
+  useEffect(() => {
+    setFallbackToRaw(false);
+  }, [resolvedUrl]);
+
   useEffect(() => {
     if (!video || !container.current) return;
     const observer = new IntersectionObserver(([entry]) => setVisible(Boolean(entry?.isIntersecting)), { rootMargin: '120px' });
     observer.observe(container.current);
     return () => observer.disconnect();
   }, [video]);
+
   if (!video) {
+    const imgSrc = fallbackToRaw ? resolvedUrl : transformedUrl;
     return (
       <NextImage unoptimized width={320} height={320}
-        src={withGridImageTransform(url)}
+        src={imgSrc}
         alt={label}
         loading="lazy"
         decoding="async"
+        onError={() => {
+          if (!fallbackToRaw && imgSrc !== resolvedUrl) {
+            setFallbackToRaw(true);
+          }
+        }}
         className="h-full w-full object-cover"
       />
     );
   }
   return (
     <div ref={container} className="relative h-full w-full" role="img" aria-label={playLabel}>
-      {visible && <video src={`${url}#t=0.1`} muted playsInline preload="metadata" className="h-full w-full object-cover" />}
+      {visible && <video src={`${resolvedUrl}#t=0.1`} muted playsInline preload="metadata" className="h-full w-full object-cover" />}
       <Play className="absolute left-1/2 top-1/2 h-6 w-6 -translate-x-1/2 -translate-y-1/2 text-white drop-shadow-md" />
     </div>
   );
@@ -783,8 +809,8 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
   const [failedUploadFiles, setFailedUploadFiles] = useState<File[]>([]);
   const [isUploadingBatch, setIsUploadingBatch] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number } | null>(null);
-  const [downloadProgress, setDownloadProgress] = useState<{ completed: number; total: number } | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<{ completed: number; total: number; percent: number } | null>(null);
+  const [downloadProgress, setDownloadProgress] = useState<{ completed: number; total: number; percent: number | null } | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [previewHubId, setPreviewHubId] = useState<string | null>(null);
@@ -1181,10 +1207,20 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
     setAlbumError(null);
     setIsUploadingBatch(true);
-    setUploadProgress({ completed: 0, total: filesToUpload.length });
+    setUploadProgress({ completed: 0, total: filesToUpload.length, percent: 0 });
 
     const failed: File[] = [];
     let completedCount = 0;
+    const perFilePct = new Array<number>(filesToUpload.length).fill(0);
+    const updateAggregateUpload = () => {
+      const sumPct = perFilePct.reduce((acc, v) => acc + v, 0);
+      const avgPct = Math.min(100, Math.round(sumPct / filesToUpload.length));
+      setUploadProgress({
+        completed: completedCount,
+        total: filesToUpload.length,
+        percent: avgPct,
+      });
+    };
     const poolLimit = 3;
     let cursor = 0;
 
@@ -1199,6 +1235,10 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
             folder: 'albums',
             circleId,
             file,
+            onProgress: (pct) => {
+              perFilePct[index] = pct;
+              updateAggregateUpload();
+            },
           });
           if (res?.publicUrl) {
             // Progressive commit: lưu ngay vào album để người dùng thấy ảnh xuất hiện tức thì
@@ -1217,8 +1257,9 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
           console.error('Error uploading photo:', file.name, err);
           failed.push(file);
         } finally {
+          perFilePct[index] = 100;
           completedCount++;
-          setUploadProgress({ completed: completedCount, total: filesToUpload.length });
+          updateAggregateUpload();
         }
       }
     };
@@ -1286,25 +1327,32 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
   ) => {
     if (photos.length === 0) return;
     setIsDownloading(true);
-    setDownloadProgress({ completed: 0, total: photos.length });
+    setDownloadProgress({ completed: 0, total: photos.length, percent: 0 });
     try {
       for (let i = 0; i < photos.length; i++) {
         const p = photos[i];
         try {
-          const res = await fetch(p.fileUrl);
-          const blob = await res.blob();
-          const blobUrl = window.URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = blobUrl;
-          a.download = p.fileName || `photo-${Date.now()}-${i + 1}.jpg`;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          window.URL.revokeObjectURL(blobUrl);
-        } catch {
-          window.open(p.fileUrl, '_blank');
+          await downloadFileToDevice(
+            p.fileUrl,
+            p.fileName || `photo-${Date.now()}-${i + 1}.jpg`,
+            (filePct) => {
+              const overall =
+                filePct === null
+                  ? null
+                  : Math.min(100, Math.round(((i + filePct / 100) / photos.length) * 100));
+              setDownloadProgress({
+                completed: i,
+                total: photos.length,
+                percent: overall,
+              });
+            },
+          );
         } finally {
-          setDownloadProgress({ completed: i + 1, total: photos.length });
+          setDownloadProgress({
+            completed: i + 1,
+            total: photos.length,
+            percent: Math.round(((i + 1) / photos.length) * 100),
+          });
         }
       }
     } finally {
@@ -1502,8 +1550,26 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     router.push(`/chat?${params.toString()}`);
   };
 
-  const handleDownloadFile = (url: string, fileName?: string | null) =>
-    downloadFileToDevice(url, fileName || url.split('/').pop() || 'download');
+  const handleDownloadFile = async (url: string, fileName?: string | null) => {
+    setIsDownloading(true);
+    setDownloadProgress({ completed: 0, total: 1, percent: 0 });
+    try {
+      await downloadFileToDevice(
+        url,
+        fileName || url.split('/').pop() || 'download',
+        (pct) => {
+          setDownloadProgress({
+            completed: pct === 100 ? 1 : 0,
+            total: 1,
+            percent: pct,
+          });
+        },
+      );
+    } finally {
+      setIsDownloading(false);
+      setDownloadProgress(null);
+    }
+  };
 
   const handleExecuteDeleteForMe = () => {
     if (!pendingDeleteForMeItem || !albumHiddenKey || !accountId) return;
@@ -1629,7 +1695,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       isOpen={Boolean(previewHubFile)}
       onClose={closeHubPreview}
       url={previewHubFile?.url ?? null}
-      fileName={previewHubFile?.fileName}
+      fileName={previewHubFile?.fileName || 'download'}
       mediaKind={previewHubFile?.mediaKind}
       fileSize={previewHubFile?.fileSize}
       senderName={previewHubFile?.senderName}
@@ -1671,11 +1737,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       )}
       onPrev={previewIndex > 0 ? () => handlePreviewStep(-1) : undefined}
       onNext={previewIndex >= 0 && previewIndex + 1 < previewItems.length ? () => handlePreviewStep(1) : undefined}
-      onDownload={async () => {
-        if (previewHubFile?.url) {
-          await downloadFileToDevice(previewHubFile.url, previewHubFile.fileName);
-        }
-      }}
     />
   );
 
@@ -1687,7 +1748,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       <div className="relative flex-1 flex flex-col h-full bg-circle-canvas dark:bg-circle-dark-surface overflow-hidden transition-colors">
         {/* Floating Pill Controls */}
         <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
-          <div className="w-full flex flex-wrap items-center justify-between gap-2">
+          <div className="w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
             <Pill
               className="pointer-events-auto"
               onClick={() => {
@@ -1803,29 +1864,58 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
           {/* Upload Progress Bar */}
           {uploadProgress && (
-            <div className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-circle-primary/10 border border-circle-primary/20 text-xs font-semibold text-circle-primary max-w-4xl w-full backdrop-blur-md">
-              <div className="flex items-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                <span>
-                  {locale === 'vi'
-                    ? `Đang xử lý tải lên (${uploadProgress.completed}/${uploadProgress.total} ảnh)...`
-                    : `Uploading photos (${uploadProgress.completed}/${uploadProgress.total})...`}
+            <div className="pointer-events-auto flex flex-col gap-1.5 px-4 py-2.5 rounded-2xl bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-primary/25 text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text max-w-4xl w-full backdrop-blur-md shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Loader2 className="h-4 w-4 animate-spin text-circle-primary shrink-0" />
+                  <span className="truncate text-circle-sage dark:text-circle-primary">
+                    {t.storage.uploading.replace('{percent}', String(uploadProgress.percent))} ({uploadProgress.completed}/{uploadProgress.total})
+                  </span>
+                </div>
+                <span className="text-[11px] font-bold text-circle-sage dark:text-circle-primary shrink-0">
+                  {uploadProgress.percent}%
                 </span>
               </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-circle-hairline dark:bg-circle-dark-hairline">
+                <div
+                  className="h-full rounded-full bg-circle-primary transition-all duration-200"
+                  style={{ width: `${Math.max(4, uploadProgress.percent)}%` }}
+                />
+              </div>
+              <p className="text-[11px] font-normal text-circle-slate dark:text-circle-dark-muted">
+                {t.storage.loadingStayNotice}
+              </p>
             </div>
           )}
 
           {/* Download / Save Progress Bar */}
           {downloadProgress && (
-            <div className="pointer-events-auto flex items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-circle-primary/10 border border-circle-primary/20 text-xs font-semibold text-circle-primary max-w-4xl w-full backdrop-blur-md">
-              <div className="flex items-center gap-2">
-                <Loader2 className="h-4 w-4 animate-spin shrink-0" />
-                <span>
-                  {locale === 'vi'
-                    ? `Đang lưu ảnh (${downloadProgress.completed}/${downloadProgress.total} ảnh)...`
-                    : `Saving photos (${downloadProgress.completed}/${downloadProgress.total})...`}
-                </span>
+            <div className="pointer-events-auto flex flex-col gap-1.5 px-4 py-2.5 rounded-2xl bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-primary/25 text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text max-w-4xl w-full backdrop-blur-md shadow-sm">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Loader2 className="h-4 w-4 animate-spin text-circle-primary shrink-0" />
+                  <span className="truncate text-circle-sage dark:text-circle-primary">
+                    {downloadProgress.percent !== null
+                      ? t.storage.downloadProgress.replace('{percent}', String(downloadProgress.percent))
+                      : t.storage.saving}
+                    {downloadProgress.total > 1 ? ` (${downloadProgress.completed}/${downloadProgress.total})` : ''}
+                  </span>
+                </div>
+                {downloadProgress.percent !== null && (
+                  <span className="text-[11px] font-bold text-circle-sage dark:text-circle-primary shrink-0">
+                    {downloadProgress.percent}%
+                  </span>
+                )}
               </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-circle-hairline dark:bg-circle-dark-hairline">
+                <div
+                  className={`h-full rounded-full bg-circle-primary transition-all duration-200 ${downloadProgress.percent === null ? 'w-1/2 animate-pulse' : ''}`}
+                  style={downloadProgress.percent !== null ? { width: `${Math.max(4, downloadProgress.percent)}%` } : undefined}
+                />
+              </div>
+              <p className="text-[11px] font-normal text-circle-slate dark:text-circle-dark-muted">
+                {t.storage.loadingStayNotice}
+              </p>
             </div>
           )}
 
@@ -1879,7 +1969,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
             </div>
           )}
 
-          {albumError && (
+        {albumError && (
             <div className="pointer-events-auto flex items-center justify-between gap-2 px-4 py-2 rounded-2xl bg-circle-danger/15 border border-circle-danger/30 text-xs font-medium text-circle-danger dark:text-circle-dark-danger max-w-4xl w-full backdrop-blur-md">
               <div className="flex items-center gap-2">
                 <AlertCircle className="h-3.5 w-3.5 shrink-0" />
@@ -1990,11 +2080,16 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                         className="group relative aspect-square rounded-2xl overflow-hidden bg-circle-wash dark:bg-circle-dark-wash cursor-pointer border border-circle-hairline/80 dark:border-circle-dark-hairline/80 shadow-2xs hover:shadow-md transition-all hover:border-circle-primary/50"
                       >
                         <NextImage unoptimized width={960} height={960}
-                          src={photo.fileUrl}
+                          src={withGridImageTransform(photo.fileUrl)}
                           alt={photo.caption || t.collab.albumPhotoFallback}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                           loading="lazy"
                           decoding="async"
+                          onError={(e) => {
+                            if (photo.fileUrl && e.currentTarget.src !== photo.fileUrl) {
+                              e.currentTarget.src = photo.fileUrl;
+                            }
+                          }}
                         />
                         {/* Top-left: Sender avatar */}
                         <div className="absolute top-1.5 left-1.5 z-10 flex items-center pointer-events-none">
@@ -2165,7 +2260,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     <div className="relative flex-1 flex flex-col h-full bg-circle-canvas dark:bg-circle-dark-surface overflow-hidden transition-colors">
       {/* Floating Pill Controls Bar */}
       <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
-        <div className="w-full flex flex-wrap items-center justify-between gap-2">
+        <div className="w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
           {/* Left: 3 Tab Buttons (File phương tiện, File liên kết, File) */}
           <PillGroup>
             <PillSegment
@@ -2201,7 +2296,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
           </PillGroup>
 
           {/* Right: Contextual Controls per active tab */}
-          <div className="pointer-events-auto flex flex-wrap items-center justify-end gap-2 ml-auto">
+          <div className="pointer-events-auto flex items-center justify-end gap-2 ml-auto min-w-0">
             {/* Search Input (Hidden on media tab per requirement) */}
             {activeTab !== 'media' && (
               <SearchInput
@@ -2210,7 +2305,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                 label={activeTab === 'links' ? t.collab.searchLinksPlaceholder : t.collab.searchFilesPlaceholder}
                 placeholder={activeTab === 'links' ? t.collab.searchLinksPlaceholder : t.collab.searchFilesPlaceholder}
                 clearLabel={t.common.clear}
-                className="w-48 sm:w-64 md:w-72 lg:w-80"
+                className="w-36 sm:w-44 lg:w-48 xl:w-56"
               />
             )}
 
@@ -2287,6 +2382,36 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
             >
               <X className="h-3.5 w-3.5" />
             </button>
+          </div>
+        )}
+
+        {downloadProgress && (
+          <div className="pointer-events-auto flex flex-col gap-1.5 px-4 py-2.5 rounded-2xl bg-white/95 dark:bg-circle-dark-surface/95 border border-circle-primary/25 text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text max-w-4xl w-full backdrop-blur-md shadow-sm">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Loader2 className="h-4 w-4 animate-spin text-circle-primary shrink-0" />
+                <span className="truncate text-circle-sage dark:text-circle-primary">
+                  {downloadProgress.percent !== null
+                    ? t.storage.downloadProgress.replace('{percent}', String(downloadProgress.percent))
+                    : t.storage.saving}
+                  {downloadProgress.total > 1 ? ` (${downloadProgress.completed}/${downloadProgress.total})` : ''}
+                </span>
+              </div>
+              {downloadProgress.percent !== null && (
+                <span className="text-[11px] font-bold text-circle-sage dark:text-circle-primary shrink-0">
+                  {downloadProgress.percent}%
+                </span>
+              )}
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-circle-hairline dark:bg-circle-dark-hairline">
+              <div
+                className={`h-full rounded-full bg-circle-primary transition-all duration-200 ${downloadProgress.percent === null ? 'w-1/2 animate-pulse' : ''}`}
+                style={downloadProgress.percent !== null ? { width: `${Math.max(4, downloadProgress.percent)}%` } : undefined}
+              />
+            </div>
+            <p className="text-[11px] font-normal text-circle-slate dark:text-circle-dark-muted">
+              {t.storage.loadingStayNotice}
+            </p>
           </div>
         )}
 
@@ -2410,14 +2535,18 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                         >
                           {coverPhoto && !isCoverBroken ? (
                             <NextImage unoptimized width={960} height={960}
-                              src={coverPhoto}
+                              src={withGridImageTransform(coverPhoto)}
                               alt={album.albumTitle}
                               className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                               loading="lazy"
                               decoding="async"
-                              onError={() =>
-                                setBrokenCovers((prev) => ({ ...prev, [album.id]: true }))
-                              }
+                              onError={(e) => {
+                                if (coverPhoto && e.currentTarget.src !== coverPhoto) {
+                                  e.currentTarget.src = coverPhoto;
+                                  return;
+                                }
+                                setBrokenCovers((prev) => ({ ...prev, [album.id]: true }));
+                              }}
                             />
                           ) : (
                             <div className="absolute inset-0 w-full h-full bg-circle-wash dark:bg-circle-dark-wash flex items-center justify-center text-circle-slate dark:text-circle-dark-muted opacity-40">
@@ -2532,9 +2661,14 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                         }`}
                       >
                         <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
-                          <HubMediaThumbnail url={item.fileUrl.split('#')[0] || item.fileUrl}
+                          <HubMediaThumbnail
+                            url={item.fileUrl.split('#')[0] || item.fileUrl}
                             video={(item.mediaKind || mediaHubKind(item.fileName, item.fileUrl)) === 'video'}
-                            label={item.caption || t.collab.albumPhotoFallback} playLabel={t.collab.mediaHubPlayVideo} />
+                            label={item.caption || t.collab.albumPhotoFallback}
+                            playLabel={t.collab.mediaHubPlayVideo}
+                            circleId={circleId}
+                            userId={user?.id}
+                          />
                           {/* Hover/Hold bottom strip: "Tạo bởi [Tên]" on left, date on right, same font */}
                           <div className="absolute inset-x-0 bottom-0 p-2.5 bg-gradient-to-t from-black/85 via-black/45 to-transparent opacity-0 group-hover:opacity-100 group-active:opacity-100 transition-opacity duration-200 flex items-center justify-between text-[10px] text-white/90">
                             <span className="truncate max-w-[62%] font-medium drop-shadow-xs">

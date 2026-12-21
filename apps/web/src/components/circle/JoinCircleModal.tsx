@@ -89,7 +89,7 @@ export const JoinCircleModal: React.FC = () => {
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm animate-fade-in"
     >
       <div
-        className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl glass-sheet p-6 sm:p-7 shadow-2xl transition-all"
+        className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-3xl glass-sheet p-6 sm:p-7 shadow-2xl transition-all"
         role="dialog"
         aria-modal="true"
         aria-labelledby="join-modal-title"
@@ -173,14 +173,14 @@ export const JoinCircleModal: React.FC = () => {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline">
+          <div className="flex flex-col-reverse sm:flex-row items-center justify-between gap-2.5 pt-3 border-t border-circle-hairline dark:border-circle-dark-hairline">
             <button
               type="button"
               onClick={() => {
                 handleClose();
                 setCreateModalOpen(true);
               }}
-              className="text-xs text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-primary font-medium hover:underline transition-colors"
+              className="text-center sm:text-left text-xs text-circle-slate dark:text-circle-dark-muted hover:text-circle-sage dark:hover:text-circle-primary font-medium hover:underline transition-colors"
             >
               {t.circle.dontHaveCircleYet}{' '}
               <span className="font-semibold text-circle-sage dark:text-circle-primary">
@@ -190,8 +190,8 @@ export const JoinCircleModal: React.FC = () => {
 
             <button
               type="submit"
-              disabled={joinCircleMutation.isPending || !inviteCode.trim()}
-              className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-full bg-circle-charcoal dark:bg-circle-dark-primary px-6 py-2.5 text-xs font-semibold text-white dark:text-circle-dark-canvas shadow-sm hover:bg-circle-charcoal/90 dark:hover:bg-circle-primary-hover transition-all disabled:opacity-50 disabled:pointer-events-none"
+              disabled={joinCircleMutation.isPending || inviteCode.trim().length < 4}
+              className="w-full sm:w-auto h-10 shrink-0 flex items-center justify-center gap-2 whitespace-nowrap rounded-full bg-circle-charcoal dark:bg-circle-dark-primary px-5 text-xs font-semibold text-white dark:text-circle-dark-canvas shadow-sm hover:bg-circle-charcoal/90 dark:hover:bg-circle-primary-hover transition-all disabled:opacity-50 disabled:pointer-events-none"
             >
               {joinCircleMutation.isPending && (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

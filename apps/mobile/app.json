@@ -2,7 +2,7 @@
   "expo": {
     "name": "CIRCLE",
     "slug": "iam1440",
-    "version": "0.1.0",
+    "version": "1.1.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -24,8 +24,15 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.circle.mobile",
+      "associatedDomains": [
+        "applinks:joincircle.live"
+      ],
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "UIBackgroundModes": [
+          "audio",
+          "voip"
+        ],
         "NSCameraUsageDescription": "Allow CIRCLE to capture photos and videos for Moments and group video calls.",
         "NSMicrophoneUsageDescription": "Allow CIRCLE to access your microphone for voice messages and group audio/video calls.",
         "NSLocationWhenInUseUsageDescription": "Allow CIRCLE to share your location and meeting points with your Circle.",
@@ -40,6 +47,23 @@
         "backgroundColor": "#10B981"
       },
       "package": "com.circle.mobile",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "joincircle.live",
+              "pathPrefix": "/join"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
+        }
+      ],
       "permissions": [
         "android.permission.CAMERA",
         "android.permission.RECORD_AUDIO",

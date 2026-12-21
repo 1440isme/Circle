@@ -44,6 +44,7 @@ import {
   FileText,
   Plus,
   X,
+  XCircle,
   Pin,
   Reply,
   Check,
@@ -67,6 +68,7 @@ import {
 } from 'expo-audio';
 import * as ImagePicker from 'expo-image-picker';
 import { File, Paths } from 'expo-file-system';
+import { createDownloadResumable } from 'expo-file-system/legacy';
 import { MobileInlineComposerBar } from '../common/MobileInlineComposerBar';
 import * as MediaLibrary from 'expo-media-library';
 import { hiddenMessagesStorageKey, useLocallyHiddenItems } from '../../hooks/use-locally-hidden-items';
@@ -96,8 +98,8 @@ import {
 } from '../../hooks/use-circle-queries';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
 import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
+import { MobileTransferProgressBanner } from '../ui/MobileTransferProgressBanner';
 import { useCircleAttachment } from '../../services/circle-attachment.service';
-import { uploadMobileMedia } from '../../services/storage-upload.service';
 import {
   subscribeSocketConnection,
   subscribeSocketReconnect,
@@ -107,7 +109,7 @@ import {
 import { getStorageItem, setStorageItem } from '../../services/storage';
 import { mobileApiRequest } from '../../services/api';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
-import { MessageType, CursorPaginatedMessages, ClearChatMode } from '@circle/types';
+import { MessageType, CursorPaginatedMessages, ClearChatMode, CircleNotificationSettings } from '@circle/types';
 import { parseMomentPhotos, MomentFeedPipView, formatMomentRelativeTime } from '../../components/moment/MomentsView';
 import { MomentVideoPlayer } from '../../components/moment/MomentVideoPlayer';
 import { PinnedMessagesModal } from './PinnedMessagesModal';
@@ -808,7 +810,12 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           senderAvatarUrl={senderAvatar}
           sentAt={msg.sentAt || msg.createdAt}
           senderTextColor={senderTextColor}
-          colors={colors}
+          colors={{
+            ...colors,
+            primary: otherAccentColor,
+            sage: otherAccentColor,
+            wash: otherReplyBg,
+          }}
           onViewOnCalendar={onViewOnCalendar}
         />
       </View>
@@ -825,6 +832,8 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           initialOptions={groupPollData.options}
           isSenderMe={false}
           senderTextColor={colors.text}
+          accentColor={otherAccentColor}
+          accentSoftBg={otherReplyBg}
         />
       </View>
     );
@@ -837,6 +846,8 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
           content={msg.content || ''}
           circleId={msg.circleId || circleId || ''}
           isSenderMe={isSenderMe}
+          accentColor={otherAccentColor}
+          accentSoftBg={otherReplyBg}
         />
       </View>
     );
@@ -848,7 +859,12 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
         <MobileChatPlanningCard
           payload={planningSheetData}
           circleId={msg.circleId || circleId || ''}
-          colors={colors}
+          colors={{
+            ...colors,
+            primary: otherAccentColor,
+            sage: otherAccentColor,
+            wash: otherReplyBg,
+          }}
           isDark={isDark}
           onPressSheet={handlePressPlanningSheet}
         />
@@ -1124,7 +1140,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                   </View>
                   {preview.thumbnailUrl && replyAttachment.url ? (
                     <RNImage
-                      source={{ uri: replyAttachment.url }}
+                      source={{ uri: parseMomentPhotos(replyAttachment.url).mainUrl }}
                       style={{ width: 14, height: 14, borderRadius: 3, marginRight: 4 }}
                     />
                   ) : preview.kind === 'location' ? (
@@ -1250,7 +1266,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                         borderRadius: 14,
                         backgroundColor: isSenderMe
                           ? 'rgba(0,0,0,0.12)'
-                          : colors.wash,
+                          : otherReplyBg,
                         borderWidth: StyleSheet.hairlineWidth,
                         borderColor: isSenderMe ? 'rgba(255,255,255,0.18)' : colors.hairline,
                         marginBottom: hasText ? 6 : 0,
@@ -1258,14 +1274,14 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                         maxWidth: 250,
                       }}
                     >
-                      <FileText size={22} color={isSenderMe ? senderTextColor : colors.sage} />
+                      <FileText size={22} color={isSenderMe ? senderTextColor : otherAccentColor} />
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <Text
                           numberOfLines={1}
                           style={{
                             fontSize: 13,
                             fontWeight: '700',
-                            color: isSenderMe ? senderTextColor : colors.text,
+                            color: isSenderMe ? senderTextColor : otherTextColor,
                           }}
                         >
                           {docName}
@@ -1274,7 +1290,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                           numberOfLines={1}
                           style={{
                             fontSize: 11,
-                            color: isSenderMe ? senderTextColor : colors.sage,
+                            color: isSenderMe ? senderTextColor : otherAccentColor,
                             opacity: 0.85,
                             marginTop: 2,
                           }}
@@ -1357,6 +1373,8 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     address={locData.address}
                     isSenderMe={isSenderMe}
                     senderTextColor={senderTextColor}
+                    accentColor={otherAccentColor}
+                    accentSoftBg={otherReplyBg}
                     onLongPress={() => {
                       triggerSelectionHaptic();
                       onLongPress();
@@ -1385,7 +1403,12 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     null
                   }
                   sentAt={msg.sentAt || msg.createdAt}
-                  colors={colors}
+                  colors={{
+                    ...colors,
+                    primary: otherAccentColor,
+                    sage: otherAccentColor,
+                    wash: otherReplyBg,
+                  }}
                   onViewOnCalendar={onViewOnCalendar}
                 />
               ) : Boolean(msg.content?.startsWith('[LIVE_WHEEL]:')) ? (
@@ -1393,6 +1416,8 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                   content={msg.content}
                   circleId={msg.circleId || circleId || ''}
                   isSenderMe={isSenderMe}
+                  accentColor={otherAccentColor}
+                  accentSoftBg={otherReplyBg}
                 />
               ) : callSummaryData ? (
                 <View style={styles.callSummaryCard}>
@@ -1405,7 +1430,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                             callSummaryData.durationSeconds && callSummaryData.durationSeconds > 0
                               ? isSenderMe
                                 ? 'rgba(0, 0, 0, 0.12)'
-                                : colors.wash
+                                : otherReplyBg
                               : isSenderMe
                               ? 'rgba(0, 0, 0, 0.12)'
                               : 'rgba(133, 77, 14, 0.15)',
@@ -1419,7 +1444,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                             callSummaryData.durationSeconds && callSummaryData.durationSeconds > 0
                               ? isSenderMe
                                 ? senderTextColor
-                                : colors.sage
+                                : otherAccentColor
                               : isSenderMe
                               ? senderTextColor
                               : MOBILE_PALETTE.warning
@@ -1432,7 +1457,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                             callSummaryData.durationSeconds && callSummaryData.durationSeconds > 0
                               ? isSenderMe
                                 ? senderTextColor
-                                : colors.sage
+                                : otherAccentColor
                               : isSenderMe
                               ? senderTextColor
                               : MOBILE_PALETTE.warning
@@ -1446,7 +1471,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                         numberOfLines={1}
                         style={[
                           styles.callNotificationTitle,
-                          { color: isSenderMe ? senderTextColor : colors.text },
+                          { color: isSenderMe ? senderTextColor : otherTextColor },
                         ]}
                       >
                         {callSummaryData.durationSeconds && callSummaryData.durationSeconds > 0
@@ -1495,25 +1520,25 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                           {
                             backgroundColor: isSenderMe
                               ? 'rgba(0, 0, 0, 0.12)'
-                              : colors.primary,
+                              : otherReplyBg,
                           },
                         ]}
                       >
                         {callSummaryData.callType === 'VIDEO' ? (
                           <Video
                             size={12}
-                            color={isSenderMe ? senderTextColor : colors.onPrimary}
+                            color={isSenderMe ? senderTextColor : otherAccentColor}
                           />
                         ) : (
                           <PhoneCall
                             size={12}
-                            color={isSenderMe ? senderTextColor : colors.onPrimary}
+                            color={isSenderMe ? senderTextColor : otherAccentColor}
                           />
                         )}
                         <Text
                           style={[
                             styles.callSummaryBtnText,
-                            { color: isSenderMe ? senderTextColor : colors.onPrimary },
+                            { color: isSenderMe ? senderTextColor : otherAccentColor },
                           ]}
                         >
                           {t.calls.callbackAction}
@@ -1659,7 +1684,10 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     style={styles.retryBtnRow}
                   >
-                    <AlertCircle size={12} color={colors.danger} />
+                    <XCircle size={13} color={colors.danger} />
+                    <Text style={[styles.retryBtnText, { color: colors.danger }]}>
+                      {t.common.retry}
+                    </Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -1738,7 +1766,10 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 style={styles.retryBtnRow}
               >
-                <AlertCircle size={12} color={colors.danger} />
+                <XCircle size={13} color={colors.danger} />
+                <Text style={[styles.retryBtnText, { color: colors.danger }]}>
+                  {t.common.retry}
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -1840,7 +1871,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
   const [messageInput, setMessageInput] = useState('');
   const [selectedAttachment, setSelectedAttachment] = useState<ComposerAttachment | null>(null);
-  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
+  const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
   const [isEditingSubmitting, setIsEditingSubmitting] = useState(false);
 
   // Voice message recording state (CHT-07) — metering ticks are isolated inside MobileVoiceRecorderBar
@@ -1860,6 +1891,11 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [, setConfirmRecallId] = useState<string | null>(null);
   const [clearChatError, setClearChatError] = useState<string | null>(null);
   const typingIndicatorEnabledRef = useRef<boolean>(true);
+  const storeTypingIndicator = useCircleStore((s) =>
+    circleId ? s.typingIndicatorByCircleId[circleId] : undefined,
+  );
+  const setCircleTypingIndicator = useCircleStore((s) => s.setCircleTypingIndicator);
+  const setCircleCallsMuted = useCircleStore((s) => s.setCircleCallsMuted);
 
   useEffect(() => {
     if (!circleId) {
@@ -1869,13 +1905,36 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     let active = true;
     getStorageItem(`circle_${circleId}_typing_indicator`)
       .then((v) => {
-        if (active) typingIndicatorEnabledRef.current = v !== 'false';
+        if (active && v !== null) {
+          const enabled = v !== 'false';
+          typingIndicatorEnabledRef.current = enabled;
+          setCircleTypingIndicator(circleId, enabled);
+        }
+      })
+      .catch(() => {});
+    getStorageItem(`circle_${circleId}_calls_muted`)
+      .then((v) => {
+        if (active && v !== null) {
+          setCircleCallsMuted(circleId, v === 'true');
+        }
+      })
+      .catch(() => {});
+    mobileApiRequest<CircleNotificationSettings>(`/notifications/circles/${circleId}/settings`)
+      .then(({ data }) => {
+        if (!active || !data) return;
+        const typingEnabled = data.showTypingIndicator !== false;
+        typingIndicatorEnabledRef.current = typingEnabled;
+        setCircleTypingIndicator(circleId, typingEnabled);
+        void setStorageItem(`circle_${circleId}_typing_indicator`, String(typingEnabled));
+        const callsMuted = Boolean(data.muteCalls);
+        setCircleCallsMuted(circleId, callsMuted);
+        void setStorageItem(`circle_${circleId}_calls_muted`, String(callsMuted));
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [circleId]);
+  }, [circleId, setCircleCallsMuted, setCircleTypingIndicator]);
 
   const showChatNotice = useCallback((message: string, variant: 'info' | 'error' = 'info') => {
     setChatNotice({ message, variant });
@@ -1914,14 +1973,22 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const handleDownloadImage = async (url: string) => {
     if (!url) return;
     triggerSelectionHaptic();
+    setDownloadProgress(0);
     try {
       const { status } = await MediaLibrary.requestPermissionsAsync(true);
       if (status === 'granted') {
         const ext = url.includes('.png') ? 'png' : 'jpg';
         const targetFile = new File(Paths.cache, `circle_img_${Date.now()}.${ext}`);
-        const downloaded = await File.downloadFileAsync(url, targetFile, { idempotent: true });
-        const localUri = downloaded.uri;
+        const resumable = createDownloadResumable(url, targetFile.uri, {}, (progress) => {
+          const expected = progress.totalBytesExpectedToWrite;
+          if (expected > 0) {
+            setDownloadProgress(Math.min(1, Math.max(0, progress.totalBytesWritten / expected)));
+          }
+        });
+        const downloaded = await resumable.downloadAsync();
+        const localUri = downloaded?.uri;
         if (localUri) {
+          setDownloadProgress(1);
           if (MediaLibrary.Asset && typeof MediaLibrary.Asset.create === 'function') {
             await MediaLibrary.Asset.create(localUri);
           } else if (typeof (MediaLibrary as any).createAssetAsync === 'function') {
@@ -1937,6 +2004,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       Linking.openURL(url).catch(() => showChatNotice(t.chat.fileLoadError, 'error'));
     } catch {
       Linking.openURL(url).catch(() => showChatNotice(t.chat.fileLoadError, 'error'));
+    } finally {
+      setDownloadProgress(null);
     }
   };
   const [isSocketConnected, setIsSocketConnected] = useState(true);
@@ -2216,41 +2285,40 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   });
   const displayedMessages = needsHistory && history.data ? history.data.messages : messages;
   const sendMessageMutation = useSendMessageMutation(currentChannelId);
+  const uploadInput = sendMessageMutation.variables;
+  const isUploadingMedia = sendMessageMutation.isPending
+    && typeof uploadInput === 'object' && Boolean(uploadInput?.pendingUpload);
 
   const handleUploadAndSendVoice = useCallback(async (uri: string, durationSec: number) => {
-    if (!currentChannelId || isUploadingMedia || sendMessageMutation.isPending) return;
+    if (!currentChannelId) return;
     const replyToId = replyingMessage?.id;
-    setIsUploadingMedia(true);
+    const fileName = `voice_${Date.now()}.m4a`;
     setReplyingMessage(null);
+    setRecordedVoice(null);
+    setVoiceMode('idle');
     triggerSendHaptic();
+    isNearBottomRef.current = true;
+    setTimeout(() => {
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }, 50);
     try {
-      const fileName = `voice_${Date.now()}.m4a`;
-      const uploaded = await uploadMobileMedia({
-        folder: 'attachments',
-        circleId,
-        uri,
-        fileName,
-        contentType: 'audio/mp4',
-      });
-      setIsUploadingMedia(false);
       await sendMessageMutation.mutateAsync({
         type: MessageType.VOICE,
-        fileUrl: uploaded.publicUrl,
         fileName,
         audioDuration: Math.max(1, Math.round(durationSec)),
         replyToId,
+        pendingUpload: {
+          folder: 'attachments',
+          circleId,
+          uri,
+          fileName,
+          contentType: 'audio/mp4',
+        },
       });
-      setRecordedVoice(null);
-      setVoiceMode('idle');
-      isNearBottomRef.current = true;
-      setTimeout(() => {
-        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
-      }, 50);
-    } catch (error) {
-      setIsUploadingMedia(false);
-      showChatNotice(error instanceof Error ? error.message : t.chat.sendFailedAlert, 'error');
+    } catch {
+      // Failed message remains in chat with red X + retry button
     }
-  }, [currentChannelId, isUploadingMedia, sendMessageMutation, replyingMessage?.id, circleId, showChatNotice, t.chat.sendFailedAlert]);
+  }, [currentChannelId, sendMessageMutation, replyingMessage?.id, circleId]);
 
   const handleStartVoiceRecording = useCallback(async () => {
     if (voiceMode !== 'idle' || isUploadingMedia || sendMessageMutation.isPending) return;
@@ -2299,6 +2367,14 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const pinnedCount = pinnedMessages.length.toLocaleString(locale);
   const edgePan = useEdgeSwipeDismiss({ onDismiss: onClose });
   const { typingUsers, reportTyping } = useMobileChannelTyping(currentChannelId);
+
+  useEffect(() => {
+    if (storeTypingIndicator === undefined) return;
+    typingIndicatorEnabledRef.current = storeTypingIndicator;
+    if (!storeTypingIndicator) {
+      reportTyping(false, user?.profile?.displayName || user?.email);
+    }
+  }, [storeTypingIndicator, reportTyping, user?.profile?.displayName, user?.email]);
 
   // Mark message as read when channel is viewed or new messages arrive
   useEffect(() => {
@@ -2919,21 +2995,20 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
     try {
       if (attachmentToUpload) {
-        setIsUploadingMedia(true);
-        const uploaded = await uploadMobileMedia({
-          folder: 'attachments',
-          circleId,
-          ...attachmentToUpload,
-        });
-        setIsUploadingMedia(false);
-
         await sendMessageMutation.mutateAsync({
           content: content || undefined,
           type: MessageType.FILE,
-          fileUrl: uploaded.publicUrl,
           fileName: attachmentToUpload.fileName,
           fileSize: attachmentToUpload.fileSize,
           replyToId,
+          pendingUpload: {
+            folder: 'attachments',
+            circleId,
+            uri: attachmentToUpload.uri,
+            fileName: attachmentToUpload.fileName ?? `attachment_${Date.now()}`,
+            contentType: attachmentToUpload.contentType,
+            fileSize: attachmentToUpload.fileSize,
+          },
         });
       } else {
         await sendMessageMutation.mutateAsync({
@@ -2942,11 +3017,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
           replyToId,
         });
       }
-    } catch (error) {
-      setIsUploadingMedia(false);
-      setSelectedAttachment((current) => current ?? attachmentToUpload);
-      setMessageInput((current) => current || content);
-      showChatNotice(error instanceof Error ? error.message : t.chat.sendFailedAlert, 'error');
+    } catch {
+      // Failed message remains in chat with red X + retry button
     }
   };
 
@@ -2955,14 +3027,18 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       await sendMessageMutation.mutateAsync({
         content: msg.content,
         type: msg.type || MessageType.TEXT,
-        fileUrl: msg.fileUrl,
+        fileUrl: msg.pendingUpload ? undefined : msg.fileUrl,
+        fileName: msg.fileName,
+        fileSize: msg.fileSize,
+        audioDuration: msg.audioDuration,
         replyToId: msg.replyToId,
         tempId: msg.tempId || msg.id,
+        pendingUpload: msg.pendingUpload,
       });
     } catch {
-      showChatNotice(t.chat.sendFailedAlert, 'error');
+      // Failed state remains visible in chat for further retry
     }
-  }, [sendMessageMutation, showChatNotice, t.chat.sendFailedAlert]);
+  }, [sendMessageMutation]);
 
   const handleSwipeReplyMessage = useCallback((msg: any) => {
     setReplyingMessage(msg);
@@ -3657,7 +3733,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     </View>
                     {preview.thumbnailUrl && composerReplyAttachment.url ? (
                       <RNImage
-                        source={{ uri: composerReplyAttachment.url }}
+                        source={{ uri: parseMomentPhotos(composerReplyAttachment.url).mainUrl }}
                         style={{ width: 24, height: 24, borderRadius: 5, marginRight: 5 }}
                       />
                     ) : preview.kind === 'location' ? (
@@ -4123,11 +4199,20 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       </View>
                     ) : (
                       <View style={{ marginTop: previewText ? 6 : 0 }}>
-                        <RNImage
-                          source={actionAttachment.url ? { uri: actionAttachment.url } : undefined}
-                          style={{ width: 220, height: 160, borderRadius: 12 }}
-                          resizeMode="cover"
-                        />
+                        {actionAttachment.url && isMomentVideoUrl(activeActionMessage.fileUrl) ? (
+                          <MomentVideoPlayer
+                            uri={parseMomentPhotos(actionAttachment.url).mainUrl}
+                            style={{ width: 220, height: 160, borderRadius: 12 }}
+                            surfaceType="textureView"
+                            firstFrameOnly
+                          />
+                        ) : (
+                          <RNImage
+                            source={actionAttachment.url ? { uri: parseMomentPhotos(actionAttachment.url).mainUrl } : undefined}
+                            style={{ width: 220, height: 160, borderRadius: 12 }}
+                            resizeMode="cover"
+                          />
+                        )}
                       </View>
                     )
                   )}
@@ -4288,14 +4373,13 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     </Text>
                   </TouchableOpacity>
 
-                  {/* Edit Action (Author only) */}
+                  {/* Edit Action (Author only, TEXT messages) */}
                   {Boolean(
                     (activeActionMessage.memberId === currentCircleMember?.id ||
                       activeActionMessage.sender?.userId === user?.id) &&
                       !activeActionMessage.deletedAt &&
-                      activeActionMessage.content &&
-                      !activeActionMessage.fileUrl &&
-                      !activeActionMessage.content.startsWith('['),
+                      activeActionMessage.type === MessageType.TEXT &&
+                      activeActionMessage.content,
                   ) && (
                     <TouchableOpacity
                       activeOpacity={0.7}
@@ -4398,6 +4482,11 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
             ) : undefined}
           >
             {!isFile && previewFileError && <Text accessibilityRole="alert" style={{ color: colors.danger }}>{previewFileError}</Text>}
+            {downloadProgress !== null && (
+              <View style={{ width: '100%', paddingHorizontal: 16, marginTop: 12 }}>
+                <MobileTransferProgressBanner mode="download" progress={downloadProgress} overlayDark />
+              </View>
+            )}
           </MobileMediaPreview>
         );
       })()}
@@ -4527,7 +4616,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         canRecallForEveryone={Boolean(
           targetDeleteMessage &&
           (targetDeleteMessage.memberId === currentCircleMember?.id ||
-            targetDeleteMessage.sender?.userId === user?.id) &&
+            targetDeleteMessage.sender?.userId === user?.id ||
+            currentCircleMember?.role === 'OWNER' ||
+            currentCircleMember?.role === 'ADMIN') &&
           !targetDeleteMessage.deletedAt
         )}
         onDeleteForMe={() => targetDeleteMessage && handleDeleteForMe(targetDeleteMessage.id)}

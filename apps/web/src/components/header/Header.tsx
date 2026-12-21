@@ -127,7 +127,7 @@ export const Header: React.FC = () => {
   return (
     <>
       {/* Floating Header Layer */}
-      <header className="pointer-events-none fixed top-0 left-0 right-0 z-40 flex items-center justify-between p-3 sm:p-3.5 w-full bg-transparent border-0 shadow-none transition-colors">
+      <header className="pointer-events-none fixed top-0 left-0 right-0 z-40 flex items-center justify-between px-3 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:p-3.5 w-full bg-transparent border-0 shadow-none transition-colors">
         {/* Top-Left: Floating Brand Capsule Pill + Mobile Sidebar Toggle */}
         <div className="pointer-events-auto flex items-center gap-2">
           <button
@@ -175,7 +175,9 @@ export const Header: React.FC = () => {
             >
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-circle-coral ring-2 ring-white dark:ring-circle-dark-surface" />
+                <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-circle-coral px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-circle-dark-surface">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
               )}
             </button>
 

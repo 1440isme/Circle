@@ -166,7 +166,7 @@ describe('Circle Membership Data Access Rules (10 Scenarios)', () => {
             momentId: 'moment-old',
             circleId,
             createdAt: createdBeforeJoin,
-            circle: { id: circleId, name: 'Group', handle: 'group' },
+            circle: { id: circleId, name: 'Group' },
           },
         ],
         reactions: [],
@@ -230,7 +230,6 @@ describe('Circle Membership Data Access Rules (10 Scenarios)', () => {
       prisma.circle.findFirst.mockResolvedValue({
         id: circleId,
         name: 'Group',
-        handle: 'group',
         isPrivate: false,
         members: [],
         channels: [],
@@ -240,7 +239,7 @@ describe('Circle Membership Data Access Rules (10 Scenarios)', () => {
       prisma.circleMember.findUnique.mockResolvedValue(inactiveMember);
       prisma.circleMember.findFirst.mockResolvedValue(null); // filtered by status: ACTIVE
 
-      await expect(circlesService.findByIdOrHandle(circleId, bobId)).rejects.toThrow(ForbiddenException);
+      await expect(circlesService.findById(circleId, bobId)).rejects.toThrow(ForbiddenException);
       await expect(chatService.getChannelMessages(bobId, channelId, { limit: 20 })).rejects.toThrow(ForbiddenException);
       await expect(momentsService.getByCircle(bobId, circleId)).rejects.toThrow(ForbiddenException);
       await expect(toolsService.getAlbums(circleId, bobId)).rejects.toThrow(ForbiddenException);
@@ -311,7 +310,6 @@ describe('Circle Membership Data Access Rules (10 Scenarios)', () => {
     prisma.circle.findFirst.mockResolvedValueOnce({
       id: circleId,
       name: 'Group',
-      handle: 'group',
       avatarUrl: null,
       inviteCode: 'CODE1234',
       isPrivate: false,

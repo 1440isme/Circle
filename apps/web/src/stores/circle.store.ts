@@ -30,7 +30,9 @@ interface CircleState {
   ) => void;
   targetCalendarDate: string | null;
   targetCalendarEventId: string | null;
+  calendarResetNonce: number;
   setTargetCalendarEvent: (dateStr: string | null, eventId?: string | null) => void;
+  resetCalendarView: () => void;
   targetLocationCoords: { lat: number; lng: number } | null;
   setTargetLocationCoords: (coords: { lat: number; lng: number } | null) => void;
   notificationPollId: string | null;
@@ -128,8 +130,15 @@ export const useCircleStore = create<CircleState>()(
     set({ isManageModalOpen: open, manageActiveTab: tab, isMobileDrawerOpen: false }),
   targetCalendarDate: null,
   targetCalendarEventId: null,
+  calendarResetNonce: 0,
   setTargetCalendarEvent: (dateStr, eventId = null) =>
     set({ targetCalendarDate: dateStr, targetCalendarEventId: eventId }),
+  resetCalendarView: () =>
+    set((state) => ({
+      targetCalendarDate: null,
+      targetCalendarEventId: null,
+      calendarResetNonce: state.calendarResetNonce + 1,
+    })),
   isSystemSettingsOpen: false,
   systemSettingsTab: 'appearance',
   focusedModerationCaseId: null,
@@ -148,7 +157,6 @@ export const useCircleStore = create<CircleState>()(
           ? ({
               id: state.activeCircle.id,
               name: state.activeCircle.name,
-              handle: state.activeCircle.handle,
               avatarUrl: state.activeCircle.avatarUrl,
               role: state.activeCircle.role,
               isPrivate: state.activeCircle.isPrivate,

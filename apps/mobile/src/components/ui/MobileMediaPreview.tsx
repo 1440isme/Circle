@@ -9,6 +9,7 @@ import { MomentVideoPlayer } from '../moment/MomentVideoPlayer';
 import { Text } from './UserTypography';
 import { MobilePreviewAttachment, MobilePreviewSave } from './MobilePreviewAttachment';
 import { SvgUri } from 'react-native-svg';
+import { MobileOverlayHost } from '../../contexts/MobileSheetPortalContext';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
@@ -171,7 +172,9 @@ export function MobileMediaPreview({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={closeDisabled ? () => {} : onClose}>
-      {preview}
+      <MobileOverlayHost isModal>
+        {preview}
+      </MobileOverlayHost>
     </Modal>
   );
 }

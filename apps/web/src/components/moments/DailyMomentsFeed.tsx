@@ -47,8 +47,16 @@ const CreateMomentModal = dynamic(
 
 function withMomentImageTransform(url: string | null | undefined, width: number, quality = 80): string {
   if (!url) return '';
+  if (url.startsWith('/api/v1/storage/')) return url;
   if (url.includes('ik.imagekit.io')) {
-    if (url.includes('tr=') || url.includes('/tr:')) return url;
+    if (
+      url.includes('ik-s=') ||
+      url.includes('ik-t=') ||
+      url.includes('tr=') ||
+      url.includes('/tr:')
+    ) {
+      return url;
+    }
     const sep = url.includes('?') ? '&' : '?';
     return `${url}${sep}tr=w-${width},q-${quality},f-auto`;
   }
@@ -564,6 +572,11 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                                 alt={moment.caption || t.moments.momentWidgetTitle}
                                 loading="lazy"
                                 decoding="async"
+                                onError={(e) => {
+                                  if (rawMain && e.currentTarget.src !== rawMain) {
+                                    e.currentTarget.src = rawMain;
+                                  }
+                                }}
                                 className="w-full h-full object-cover"
                               />
                             )
@@ -586,6 +599,7 @@ export const DailyMomentsFeed: React.FC<DailyMomentsFeedProps> = ({ circleId }) 
                             <MomentPipView
                               key={`${moment.id}-${isSwapped ? 'swapped' : 'normal'}`}
                               pipUrl={displayPip}
+                              fallbackUrl={rawPip}
                               initialCornerIndex={activeCornerIndex}
                               onSwap={() =>
                                 setSwappedMoments((prev) => ({

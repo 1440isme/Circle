@@ -10,6 +10,7 @@ describe('Notifications & Devices Controllers', () => {
       markAsRead: jest.fn().mockResolvedValue({ id: 'n1' }),
       markAllAsRead: jest.fn().mockResolvedValue({ count: 3 }),
       deleteNotification: jest.fn().mockResolvedValue({ deleted: true }),
+      getWebPushKey: jest.fn().mockReturnValue({ enabled: true, publicKey: 'pub-key' }),
       registerDeviceToken: jest.fn().mockResolvedValue({ id: 'dt1' }),
       revokeDeviceToken: jest.fn().mockResolvedValue({ revoked: true }),
     };
@@ -25,6 +26,7 @@ describe('Notifications & Devices Controllers', () => {
     expect((await notifCtrl.deleteNotification(user, 'n1')).success).toBe(true);
 
     const devCtrl = new DevicesController(svc);
+    expect(devCtrl.getWebPushKey()).toEqual({ success: true, data: { enabled: true, publicKey: 'pub-key' } });
     expect((await devCtrl.registerPushToken(user, {} as any, 'en')).success).toBe(true);
     expect((await devCtrl.revokePushToken(user, { deviceId: 'd1' } as any)).success).toBe(true);
   });

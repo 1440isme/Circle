@@ -73,38 +73,40 @@ export function WelcomeOnboardingHub() {
   }
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center px-4 py-8 sm:p-8 text-center animate-fadeIn select-none overflow-y-auto">
+    <div className="flex-1 w-full flex flex-col items-center justify-center px-4 py-8 sm:p-8 text-center animate-fadeIn select-none overflow-y-auto">
       <BrandLogo className="h-16 w-16 mb-6" />
       <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-circle-charcoal dark:text-circle-dark-text mb-3">
         {t.home.welcomeTitle.replace('{name}', displayName)}
       </h2>
-      <p className="text-sm sm:text-base text-circle-slate dark:text-circle-dark-muted mb-8 leading-relaxed max-w-md">
+      <p className="text-sm sm:text-base text-circle-slate dark:text-circle-dark-muted mb-8 leading-relaxed max-w-xl">
         {t.home.emptyCirclesDesc || t.home.welcomeSubtitle}
       </p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full max-w-md mx-auto">
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-lg mx-auto">
         <Button
           type="button"
           variant="primary"
+          size="md"
           onClick={() => setCreateModalOpen(true)}
-          className="w-full min-w-0"
+          className="w-full sm:w-auto sm:px-6 min-w-0"
         >
           <Plus className="h-4 w-4 shrink-0" />
-          <span className="truncate">{t.home.createCircleBtn}</span>
+          <span>{t.home.createCircleBtn}</span>
         </Button>
         <Button
           type="button"
           variant="secondary"
+          size="md"
           onClick={() => setJoinModalOpen(true)}
-          className="w-full min-w-0"
+          className="w-full sm:w-auto sm:px-6 min-w-0"
         >
           <Link2 className="h-4 w-4 shrink-0 text-circle-slate dark:text-circle-dark-muted" />
-          <span className="truncate">{t.home.joinWithCodeBtn}</span>
+          <span>{t.home.joinWithCodeBtn}</span>
         </Button>
       </div>
 
       {/* If user already belongs to circles, show clean circle cards list so they can easily enter one */}
       {circles.length > 0 && (
-        <div className="w-full max-w-sm mt-8 pt-6 border-t border-circle-hairline dark:border-circle-dark-hairline text-left">
+        <div className="w-full max-w-xl mt-8 pt-6 border-t border-circle-hairline dark:border-circle-dark-hairline text-left">
           <h3 className="text-xs font-bold uppercase tracking-wider text-circle-slate dark:text-circle-dark-muted mb-3">
             {t.nav.yourCircles} ({circles.length})
           </h3>
@@ -124,9 +126,6 @@ export function WelcomeOnboardingHub() {
                   <div className="truncate">
                     <div className="text-xs font-semibold text-circle-charcoal dark:text-circle-dark-text group-hover:text-circle-sage dark:group-hover:text-circle-primary truncate">
                       {c.name}
-                    </div>
-                    <div className="text-[10px] text-circle-slate dark:text-circle-dark-muted font-mono truncate">
-                      @{c.handle}
                     </div>
                   </div>
                 </div>

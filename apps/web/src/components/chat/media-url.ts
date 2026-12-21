@@ -24,7 +24,12 @@ export function getOptimizedMediaUrl(
 
     if (parsed.hostname === 'ik.imagekit.io') {
       // Do not mutate signed private URLs or already-transformed URLs
-      if (parsed.searchParams.has('ik-s') || parsed.searchParams.has('tr')) {
+      if (
+        parsed.searchParams.has('ik-s') ||
+        parsed.searchParams.has('ik-t') ||
+        parsed.searchParams.has('tr') ||
+        parsed.pathname.includes('/tr:')
+      ) {
         return url;
       }
       const parts = [`w-${width}`];

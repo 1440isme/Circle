@@ -158,6 +158,7 @@ export class NotificationEventsService {
               nickname: true,
               notificationLevel: true,
               mutedUntil: true,
+              muteCalls: true,
               user: { select: { email: true, profile: { select: { displayName: true, handle: true } } } },
             },
           },
@@ -180,6 +181,7 @@ export class NotificationEventsService {
       const batchInputs: CreateNotificationInput[] = [];
       for (const { member, names } of recipients) {
         if (notified?.has(member.userId) || (isChat && member.notificationLevel === 'NONE')) continue;
+        if (event.type === NotificationType.CALL_MISSED && member.muteCalls) continue;
         const mention = mentionsEveryone || names.some((name) => mentions.has(name));
         if (isChat && member.notificationLevel === 'MENTIONS' && !mention) continue;
         const metadata = {
@@ -190,7 +192,9 @@ export class NotificationEventsService {
           ...(event.memberName && { memberName: event.memberName }),
           mention,
         };
-        const { title, content } = getNotificationText(event.type, metadata, 'vi')!;
+        const text = getNotificationText(event.type, metadata, 'vi');
+        if (!text) continue;
+        const { title, content } = text;
         notified?.add(member.userId);
         batchInputs.push({
           userId: member.userId,

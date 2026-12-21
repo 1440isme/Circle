@@ -1,15 +1,12 @@
-import React, { useEffect, useRef } from 'react';
+import React from 'react';
 import {
   ActivityIndicator,
-  ScrollView,
   StyleSheet,
   TouchableOpacity,
   View,
-  useWindowDimensions,
 } from 'react-native';
-import { Check, ChevronRight, KeyRound, Plus, X } from 'lucide-react-native';
+import { Check, ChevronRight, KeyRound, Plus } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CircleListItem, useMyCirclesQuery } from '../../hooks/use-circle-queries';
 import { useCircleStore } from '../../stores/circle.store';
 import { useLanguageStore } from '../../stores/language.store';
@@ -17,13 +14,10 @@ import { useThemeStore } from '../../stores/theme.store';
 import { triggerSelectionHaptic } from '../../services/sound.service';
 import { Avatar } from '../ui/Avatar';
 import { Text } from '../ui/UserTypography';
-import { mobileIconButtonStyle, webUserRadius } from '../ui/control-styles';
-import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
+import { MobileCompactSheetModal } from '../common/MobileCompactSheetModal';
 
 export function CircleSwitcherModal() {
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const { height: screenHeight } = useWindowDimensions();
   const { colors } = useThemeStore();
   const t = useLanguageStore((state) => state.t);
   const visible = useCircleStore((state) => state.circlePickerVisible);
@@ -32,21 +26,20 @@ export function CircleSwitcherModal() {
   const setCreateModalVisible = useCircleStore((state) => state.setCreateModalVisible);
   const setJoinModalVisible = useCircleStore((state) => state.setJoinModalVisible);
   const activeCircleId = useCircleStore((state) => state.activeCircleId);
-  const pendingAction = useRef<(() => void) | null>(null);
   const { data: circles = [], isLoading, isError, refetch } = useMyCirclesQuery();
 
-  useEffect(() => {
-    if (!visible && pendingAction.current) {
-      const action = pendingAction.current;
-      pendingAction.current = null;
-      const timer = setTimeout(action, 220);
-      return () => clearTimeout(timer);
-    }
-  }, [visible]);
+  const handleClose = () => setVisible(false);
 
-  const runAfterClose = (action: () => void) => {
-    pendingAction.current = action;
+  const handleOpenCreate = () => {
+    triggerSelectionHaptic();
     setVisible(false);
+    setCreateModalVisible(true);
+  };
+
+  const handleOpenJoin = () => {
+    triggerSelectionHaptic();
+    setVisible(false);
+    setJoinModalVisible(true);
   };
 
   const handleSelectCircle = (circle: CircleListItem) => {
@@ -62,152 +55,138 @@ export function CircleSwitcherModal() {
   };
 
   return (
-    <MobileUtilitySheetModal
+    <MobileCompactSheetModal
       visible={visible}
-      onClose={() => setVisible(false)}
-      heightPreset="auto"
-      hideNavBar
-      scrollable={false}
+      onClose={handleClose}
+      title={t.nav.yourCircles}
     >
       <View
-        accessibilityViewIsModal
         style={[
-          styles.sheet,
+          styles.card,
           {
-            backgroundColor: colors.sheetBg,
-            paddingBottom: Math.max(insets.bottom, 16),
+            backgroundColor: colors.wash,
+            borderColor: colors.hairline,
           },
         ]}
       >
-          <View style={styles.header}>
-            <Text accessibilityRole="header" style={[styles.title, { color: colors.text }]}>
-              {t.nav.yourCircles}
-            </Text>
-            <TouchableOpacity
-              accessibilityRole="button"
-              accessibilityLabel={t.common.close}
-              onPress={() => setVisible(false)}
-              style={mobileIconButtonStyle(colors)}
-            >
-              <X size={18} color={colors.subtle} />
-            </TouchableOpacity>
+        {isLoading ? (
+          <View style={styles.status}>
+            <ActivityIndicator color={colors.primary} />
           </View>
-
-          <ScrollView
-            style={[styles.circleList, { maxHeight: screenHeight * 0.52 }]}
-            contentContainerStyle={styles.circleListContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
+        ) : isError && circles.length === 0 ? (
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel={t.common.retry}
+            onPress={() => void refetch()}
+            style={styles.status}
           >
-            {isLoading ? (
-              <ActivityIndicator color={colors.primary} style={styles.status} />
-            ) : isError && circles.length === 0 ? (
-              <TouchableOpacity
-                accessibilityRole="button"
-                accessibilityLabel={t.common.retry}
-                onPress={() => void refetch()}
-                style={styles.status}
-              >
-                <Text style={[styles.statusText, { color: colors.text }]}>{t.home.circlesLoadError}</Text>
-                <Text style={[styles.retryText, { color: colors.primary }]}>{t.common.retry}</Text>
-              </TouchableOpacity>
-            ) : circles.length === 0 ? (
-              <Text style={[styles.statusText, { color: colors.subtle }]}>
-                {t.home.emptyCirclesTitle}
-              </Text>
-            ) : (
-              circles.map((circle) => {
-                const selected = circle.id === activeCircleId;
-                return (
-                  <TouchableOpacity
-                    key={circle.id}
-                    activeOpacity={0.75}
-                    accessibilityRole="button"
-                    accessibilityLabel={circle.name}
-                    accessibilityState={{ selected }}
-                    onPress={() => handleSelectCircle(circle)}
-                    style={[
-                      styles.circleRow,
-                      selected && { backgroundColor: colors.wash },
-                    ]}
-                  >
-                    <Avatar name={circle.name} src={circle.avatarUrl} size={36} variant="circle" />
-                    <Text
-                      style={[styles.circleName, { color: colors.text }]}
-                      numberOfLines={1}
-                    >
-                      {circle.name}
-                    </Text>
-                    {selected ? (
-                      <Check size={18} color={colors.primary} />
-                    ) : (
-                      <ChevronRight size={17} color={colors.subtle} />
-                    )}
-                  </TouchableOpacity>
-                );
-              })
-            )}
-          </ScrollView>
-
-          <View style={[styles.actions, { borderTopColor: colors.hairline }]}>
-            <TouchableOpacity
-              activeOpacity={0.75}
-              accessibilityRole="button"
-              onPress={() => runAfterClose(() => setCreateModalVisible(true))}
-              style={styles.actionRow}
-            >
-              <Plus size={18} color={colors.primary} />
-              <Text style={[styles.actionLabel, { color: colors.text }]}>{t.home.createCircleBtn}</Text>
-              <ChevronRight size={17} color={colors.subtle} />
-            </TouchableOpacity>
-            <TouchableOpacity
-              activeOpacity={0.75}
-              accessibilityRole="button"
-              onPress={() => runAfterClose(() => setJoinModalVisible(true))}
-              style={styles.actionRow}
-            >
-              <KeyRound size={18} color={colors.text} />
-              <Text style={[styles.actionLabel, { color: colors.text }]}>{t.home.joinWithCodeBtn}</Text>
-              <ChevronRight size={17} color={colors.subtle} />
-            </TouchableOpacity>
+            <Text style={[styles.statusText, { color: colors.text }]}>{t.home.circlesLoadError}</Text>
+            <Text style={[styles.retryText, { color: colors.primary }]}>{t.common.retry}</Text>
+          </TouchableOpacity>
+        ) : circles.length === 0 ? (
+          <View style={styles.status}>
+            <Text style={[styles.statusText, { color: colors.subtle }]}>
+              {t.home.emptyCirclesTitle}
+            </Text>
           </View>
+        ) : (
+          circles.map((circle, index) => {
+            const selected = circle.id === activeCircleId;
+            const isLast = index === circles.length - 1;
+            return (
+              <TouchableOpacity
+                key={circle.id}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityLabel={circle.name}
+                accessibilityState={{ selected }}
+                onPress={() => handleSelectCircle(circle)}
+                style={[
+                  styles.circleRow,
+                  !isLast && {
+                    borderBottomWidth: StyleSheet.hairlineWidth,
+                    borderBottomColor: colors.hairline,
+                  },
+                ]}
+              >
+                <Avatar name={circle.name} src={circle.avatarUrl} size={36} variant="circle" />
+                <View style={styles.circleInfo}>
+                  <Text
+                    style={[
+                      styles.circleName,
+                      { color: colors.text },
+                      selected && styles.circleNameSelected,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {circle.name}
+                  </Text>
+                </View>
+                {selected ? (
+                  <Check size={18} color={colors.primary} />
+                ) : (
+                  <ChevronRight size={17} color={colors.subtle} />
+                )}
+              </TouchableOpacity>
+            );
+          })
+        )}
       </View>
-    </MobileUtilitySheetModal>
+
+      <View
+        style={[
+          styles.card,
+          {
+            backgroundColor: colors.wash,
+            borderColor: colors.hairline,
+          },
+        ]}
+      >
+        <TouchableOpacity
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          onPress={handleOpenCreate}
+          style={[
+            styles.actionRow,
+            {
+              borderBottomWidth: StyleSheet.hairlineWidth,
+              borderBottomColor: colors.hairline,
+            },
+          ]}
+        >
+          <Plus size={18} color={colors.primary} />
+          <Text style={[styles.actionLabel, { color: colors.text }]}>
+            {t.home.createCircleBtn}
+          </Text>
+          <ChevronRight size={17} color={colors.subtle} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          activeOpacity={0.75}
+          accessibilityRole="button"
+          onPress={handleOpenJoin}
+          style={styles.actionRow}
+        >
+          <KeyRound size={18} color={colors.text} />
+          <Text style={[styles.actionLabel, { color: colors.text }]}>
+            {t.home.joinWithCodeBtn}
+          </Text>
+          <ChevronRight size={17} color={colors.subtle} />
+        </TouchableOpacity>
+      </View>
+    </MobileCompactSheetModal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-  },
-  sheet: {
-    width: '100%',
-    maxWidth: 560,
-    alignSelf: 'center',
-    paddingTop: 8,
+  card: {
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',
-  },
-  header: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 20,
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  circleList: {
-    flexShrink: 1,
-  },
-  circleListContent: {
-    paddingHorizontal: 12,
-    paddingBottom: 8,
   },
   status: {
     minHeight: 72,
+    paddingHorizontal: 16,
+    paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
@@ -225,28 +204,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    paddingHorizontal: 10,
-    borderRadius: webUserRadius.button,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+  },
+  circleInfo: {
+    flex: 1,
+    minWidth: 0,
   },
   circleName: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 15,
+    fontWeight: '500',
   },
-  actions: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 20,
-    paddingTop: 8,
+  circleNameSelected: {
+    fontWeight: '700',
   },
   actionRow: {
-    minHeight: 48,
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    paddingHorizontal: 14,
   },
   actionLabel: {
     flex: 1,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '600',
   },
 });

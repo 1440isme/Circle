@@ -194,9 +194,10 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
   const { data: circleMembers = [] } = useCircleMembersQuery(circleId);
   const myMemberRole = circleMembers.find((m) => m.userId === user?.id)?.role;
   const isCircleAdmin = myMemberRole === 'OWNER' || myMemberRole === 'ADMIN';
-  const isHost = Boolean(!liveSession?.creatorId || liveSession.creatorId === user?.id);
+  const hostId = liveSession?.creatorId || liveSession?.spunBy?.userId;
+  const isHost = Boolean(hostId && user?.id && hostId === user.id);
   const allowMembersToEdit = Boolean(liveSession?.allowMembersToEdit);
-  const canEdit = isHost || isCircleAdmin || allowMembersToEdit;
+  const canEdit = Boolean(liveSession ? (isHost || isCircleAdmin || allowMembersToEdit) : isCircleAdmin);
 
   // Xử lý nút mũi tên góc trái rời phòng
   const handleArrowLeaveStage = () => {
@@ -283,7 +284,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
   // Auto-seed: Khởi tạo 1 vòng mặc định ngay khi tải trang nếu Circle chưa có vòng nào
   const autoSeedRef = useRef(false);
   useEffect(() => {
-    if (!isLoadingWheels && wheels.length === 0 && !autoSeedRef.current && !createWheelMutation.isPending) {
+    if (!isLoadingWheels && wheels.length === 0 && canEdit && !autoSeedRef.current && !createWheelMutation.isPending) {
       autoSeedRef.current = true;
       const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', '1');
       const sampleOptions = [
@@ -310,7 +311,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
         }
       );
     }
-  }, [isLoadingWheels, wheels.length, createWheelMutation, t.luckyWheel.wheelNumber]);
+  }, [isLoadingWheels, wheels.length, canEdit, createWheelMutation, t.luckyWheel.wheelNumber]);
 
   // Local state per wheel (textarea, rotation, isSpinning)
   interface WheelLocalState {
@@ -330,6 +331,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
     { wheelId: string; wheelTitle: string; result: string; resultIndex: number }[]
   >([]);
   const pendingResultsHistoryRef = useRef<string[] | null>(null);
+  const localSpinEndAtRef = useRef<number>(0);
 
   // Batch Results Modal (Cúp vàng chúc mừng chiến thắng)
   const [combinedResultsModal, setCombinedResultsModal] = useState<
@@ -342,20 +344,24 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
     setWheelsState((prev) => {
       const next = { ...prev };
+      const isStageSpinning = liveSession?.stageStatus === 'spinning' || activeSpinningBatchRef.current.size > 0;
       liveWheels.forEach((w) => {
         const text = (w.options || []).map((o) => o.optionLabel).join('\n');
+        const wheelSpinning = activeSpinningBatchRef.current.has(w.wheelId) || Boolean(next[w.wheelId]?.isSpinning) || isStageSpinning;
         if (!next[w.wheelId]) {
           next[w.wheelId] = {
             optionsText: text,
             rotation: 0,
             isSpinning: false,
-            lastResult: w.winningOption?.optionLabel || null,
+            lastResult: wheelSpinning ? null : (w.winningOption?.optionLabel || null),
           };
         } else {
           next[w.wheelId] = {
             ...next[w.wheelId]!,
             optionsText: text,
-            lastResult: w.winningOption?.optionLabel ?? next[w.wheelId]!.lastResult,
+            lastResult: wheelSpinning
+              ? next[w.wheelId]!.lastResult
+              : (w.winningOption?.optionLabel ?? next[w.wheelId]!.lastResult),
           };
         }
       });
@@ -369,7 +375,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
         setActiveTab(fallbackId);
       }
     }
-  }, [liveWheels, activeWheelId, activeTab]);
+  }, [liveWheels, activeWheelId, activeTab, liveSession?.stageStatus]);
 
   // Active Wheel entity
   const activeWheel = useMemo(
@@ -400,20 +406,22 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
   // Debounced auto-save timer
   const autoSaveTimerRef = useRef<NodeJS.Timeout | null>(null);
+
   const triggerAutoSave = useCallback(
     (wheelId: string, text: string) => {
+      if (!canEdit) return;
       if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
       autoSaveTimerRef.current = setTimeout(() => {
         const options = buildWheelOptionInputs(text);
         if (options.length >= 1) updateWheelMutation.mutate({ wheelId, input: { options } });
       }, 900);
     },
-    [updateWheelMutation]
+    [canEdit, updateWheelMutation]
   );
 
   // Add default wheel without popup
   const handleAddDefaultWheel = () => {
-    if (wheels.length >= 4 || isAnySpinning) return;
+    if (!canEdit || wheels.length >= 4 || isAnySpinning) return;
     const defaultTitle = t.luckyWheel.wheelNumber.replace('{number}', String(wheels.length + 1));
     createWheelMutation.mutate(
       {
@@ -429,7 +437,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
   // Textarea change handler for active wheel
   const handleOptionsChange = (newText: string) => {
-    if (!activeWheel || isAnySpinning) return;
+    if (!canEdit || !activeWheel || isAnySpinning) return;
     setWheelsState((prev) => ({
       ...prev,
       [activeWheel.wheelId]: {
@@ -442,14 +450,14 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
   // Shuffle options for active wheel
   const handleShuffle = () => {
-    if (!activeWheel || !activeLocalState || isAnySpinning) return;
+    if (!canEdit || !activeWheel || !activeLocalState || isAnySpinning) return;
     const shuffled = shuffleWheelOptionText(activeLocalState.optionsText);
     if (shuffled) handleOptionsChange(shuffled);
   };
 
   // Sort options A-Z (Alphabetical)
   const handleSortAZ = () => {
-    if (!activeWheel || !activeLocalState || isAnySpinning) return;
+    if (!canEdit || !activeWheel || !activeLocalState || isAnySpinning) return;
     const sorted = sortWheelOptionText(activeLocalState.optionsText);
     if (sorted) handleOptionsChange(sorted);
   };
@@ -457,7 +465,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
   // Save current options as initial baseline
   const [saveInitialFeedback, setSaveInitialFeedback] = useState(false);
   const handleSaveAsInitial = () => {
-    if (!activeWheel || !activeLocalState || isAnySpinning) return;
+    if (!canEdit || !activeWheel || !activeLocalState || isAnySpinning) return;
     const lines = activeLocalState.optionsText
       .split('\n')
       .map((l) => l.trim())
@@ -493,7 +501,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
   // Reset options to initial
   const handleReset = () => {
-    if (!activeWheel || isAnySpinning) return;
+    if (!canEdit || !activeWheel || isAnySpinning) return;
     const dbWheel = wheels.find((w) => w.id === activeWheel.wheelId);
     const initial = getValidOptionsList([
       savedInitialOptionsRef.current[activeWheel.wheelId],
@@ -553,6 +561,16 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [editingTitleText, setEditingTitleText] = useState('');
 
+  useEffect(() => {
+    if (!canEdit) {
+      if (isEditingTitle) setIsEditingTitle(false);
+      if (autoSaveTimerRef.current) {
+        clearTimeout(autoSaveTimerRef.current);
+        autoSaveTimerRef.current = null;
+      }
+    }
+  }, [canEdit, isEditingTitle]);
+
   const startEditTitle = () => {
     if (!activeWheel || isAnySpinning || !canEdit) return;
     setEditingTitleText(activeWheel.wheelTitle);
@@ -571,6 +589,13 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
     setIsEditingTitle(false);
   };
 
+  const wheelsStateRef = useRef(wheelsState);
+  wheelsStateRef.current = wheelsState;
+  const liveWheelsRef = useRef(liveWheels);
+  liveWheelsRef.current = liveWheels;
+  const durationMsRef = useRef(liveSession?.durationMs || 6000);
+  durationMsRef.current = liveSession?.durationMs || 6000;
+
   // Animate a single wheel rotation
   const animateWheelRotation = useCallback(
     (
@@ -579,13 +604,14 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
       totalCount: number,
       soundEnabled: boolean,
       wheelTitle: string,
-      resultLabel: string
+      resultLabel: string,
+      overrideDurationMs?: number,
     ) => {
       runWheelSpinAnimation({
-        currentRotation: wheelsState[wheelId]?.rotation || 0,
+        currentRotation: wheelsStateRef.current[wheelId]?.rotation || 0,
         targetIndex,
         totalCount,
-        durationMs: liveSession?.durationMs || 6000,
+        durationMs: overrideDurationMs ?? durationMsRef.current,
         soundEnabled,
         onFrame: (currRot) => setWheelsState((prev) => updateWheelLocalRotation(prev, wheelId, currRot, true)),
         onComplete: (finalRotation) => {
@@ -593,10 +619,14 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
           batchResultsAccumulatorRef.current.push({ wheelId, wheelTitle, result: resultLabel, resultIndex: targetIndex });
           activeSpinningBatchRef.current.delete(wheelId);
           if (activeSpinningBatchRef.current.size === 0) {
+            const currentLiveWheels = liveWheelsRef.current;
             const sortedBatch = [...batchResultsAccumulatorRef.current].sort(
-              (a, b) => liveWheels.findIndex((w) => w.wheelId === a.wheelId) - liveWheels.findIndex((w) => w.wheelId === b.wheelId)
+              (a, b) => currentLiveWheels.findIndex((w) => w.wheelId === a.wheelId) - currentLiveWheels.findIndex((w) => w.wheelId === b.wheelId)
             );
             setCombinedResultsModal(sortedBatch);
+            setLiveSession((prev) =>
+              prev && prev.stageStatus === 'spinning' ? { ...prev, stageStatus: 'idle' } : prev,
+            );
             // Ghi kết quả theo từng dòng (ưu tiên resultsHistory từ backend để đồng nhất Web & Mobile)
             if (Array.isArray(pendingResultsHistoryRef.current)) {
               setResultsText(pendingResultsHistoryRef.current.join('\n'));
@@ -610,11 +640,12 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
         },
       });
     },
-    [wheelsState, liveWheels, liveSession?.durationMs]
+    []
   );
 
-  // Spin a single wheel (cho phép quay độc lập từng vòng mà không khóa vòng khác)
+  // Spin a single wheel (theo phân quyền chỉnh sửa / chủ phòng)
   const handleSpinSingle = async (wheel: LiveWheelItem) => {
+    if (!canEdit) return;
     const localState = wheelsState[wheel.wheelId];
     if (localState?.isSpinning || submittingWheelRef.current.has(wheel.wheelId)) return;
 
@@ -639,7 +670,7 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
   // Spin ALL wheels simultaneously
   const handleSpinAll = async () => {
-    if (liveWheels.length === 0 || isAnySpinning || liveSpinMutation.isPending) return;
+    if (!canEdit || liveWheels.length === 0 || isAnySpinning || liveSpinMutation.isPending) return;
 
     const hasAnyOption = liveWheels.some((w) => w.options && w.options.length > 0);
     if (!hasAnyOption) {
@@ -699,7 +730,9 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
   // Đóng modal chúc mừng kết quả đồng bộ cho cả 2 bên (Web & Mobile)
   const handleDismissCombinedResultsModal = () => {
     setCombinedResultsModal(null);
-    dismissCelebrationMutation.mutateAsync().catch(() => {});
+    if (canEdit) {
+      dismissCelebrationMutation.mutateAsync().catch(() => {});
+    }
   };
 
   // Sort results A-Z
@@ -716,14 +749,20 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
 
   // Share results to chat
   const handleShareResultsToChat = () => {
-    if (resultLines.length === 0 || shareResultsMutation.isPending) return;
+    if (!canEdit || resultLines.length === 0 || shareResultsMutation.isPending) return;
+    const turnOffset = liveSession?.sentResultsCount || 0;
     shareResultsMutation.mutate(
       resultLines.map((line, idx) => ({
-        wheelTitle: (t.luckyWheel.turnNumber || 'Lần {number}').replace('{number}', String(idx + 1)),
+        wheelTitle: (t.luckyWheel.turnNumber || 'Lần {number}').replace(
+          '{number}',
+          String(turnOffset + idx + 1),
+        ),
         winner: line,
       })),
       {
         onSuccess: () => {
+          pendingResultsHistoryRef.current = null;
+          setResultsText('');
           setShareSuccess(true);
           setTimeout(() => setShareSuccess(false), 2500);
         },
@@ -759,10 +798,14 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
   // ĐÓNG PHÒNG QUAY & TỰ ĐỘNG GỬI KẾT QUẢ VÀO TIN NHẮN CHAT
   const executeCloseStage = async () => {
     try {
+      const turnOffset = liveSession?.sentResultsCount || 0;
       const formattedResults =
         resultLines.length > 0
           ? resultLines.map((line, idx) => ({
-              wheelTitle: t.luckyWheel.wheelNumber.replace('{number}', String(idx + 1)),
+              wheelTitle: (t.luckyWheel.turnNumber || 'Lần {number}').replace(
+                '{number}',
+                String(turnOffset + idx + 1),
+              ),
               winner: line,
             }))
           : undefined;
@@ -811,7 +854,17 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
       if (elapsed < 4 * 60 * 60 * 1000) {
         setLiveSession(initialActiveSession);
         if (Array.isArray(initialActiveSession.resultsHistory)) {
-          setResultsText(initialActiveSession.resultsHistory.join('\n'));
+          const isStillSpinning =
+            activeSpinningBatchRef.current.size > 0 ||
+            Date.now() < localSpinEndAtRef.current ||
+            (initialActiveSession.stageStatus === 'spinning' &&
+              elapsed < (initialActiveSession.durationMs || 6000));
+          if (isStillSpinning) {
+            pendingResultsHistoryRef.current = initialActiveSession.resultsHistory;
+            setResultsText(initialActiveSession.resultsHistory.slice(0, -1).join('\n'));
+          } else {
+            setResultsText(initialActiveSession.resultsHistory.join('\n'));
+          }
         }
         // KHÔNG gọi setIsVisible(true) ở đây để không tự ý đẩy người dùng vào vòng quay
       }
@@ -848,7 +901,16 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
       if (incoming.circleId === circleId) {
         setLiveSession(incoming);
         if (Array.isArray(incoming.resultsHistory)) {
-          setResultsText(incoming.resultsHistory.join('\n'));
+          const isStillSpinning =
+            activeSpinningBatchRef.current.size > 0 ||
+            Date.now() < localSpinEndAtRef.current ||
+            (incoming.stageStatus === 'spinning' &&
+              Date.now() < incoming.startedAt + (incoming.durationMs || 6000));
+          if (isStillSpinning) {
+            pendingResultsHistoryRef.current = incoming.resultsHistory;
+          } else {
+            setResultsText(incoming.resultsHistory.join('\n'));
+          }
         }
         void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
 
@@ -885,6 +947,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
             : [];
 
         if (wheelsToSpin.length > 0) {
+          localSpinEndAtRef.current = Date.now() + (incoming.durationMs || 6000);
+          batchResultsAccumulatorRef.current = [];
           wheelsToSpin.forEach((w) => activeSpinningBatchRef.current.add(w.wheelId));
 
           wheelsToSpin.forEach((w) => {
@@ -907,12 +971,49 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
     const handleOpenFromChat = (e: any) => {
       if (e.detail?.circleId === circleId) {
         setIsVisible(true);
-        if (e.detail?.session) {
-          setLiveSession(e.detail.session);
-          const history = e.detail.session.resultsHistory;
-          setResultsText(Array.isArray(history) ? history.join('\n') : '');
-        }
         setCombinedResultsModal(null);
+        const joinedSession = e.detail?.session as LiveWheelSession | undefined;
+        if (joinedSession) {
+          setLiveSession(joinedSession);
+          const history = joinedSession.resultsHistory;
+          const totalDuration = joinedSession.durationMs || 6000;
+          const remainingMs = joinedSession.startedAt + totalDuration - Date.now();
+          const isStillSpinning =
+            joinedSession.stageStatus === 'spinning' && remainingMs > 200;
+
+          if (isStillSpinning) {
+            pendingResultsHistoryRef.current = Array.isArray(history) ? history : null;
+            setResultsText(Array.isArray(history) ? history.slice(0, -1).join('\n') : '');
+            const isSingle = Boolean(joinedSession.wheelId);
+            const wheelsToSpin =
+              joinedSession.wheels && joinedSession.wheels.length > 0
+                ? joinedSession.wheels.filter((w) => {
+                    if (isSingle) return w.wheelId === joinedSession.wheelId;
+                    return w.winningIndex >= 0 && w.winningOption;
+                  })
+                : [];
+            if (wheelsToSpin.length > 0) {
+              batchResultsAccumulatorRef.current = [];
+              wheelsToSpin.forEach((w) => activeSpinningBatchRef.current.add(w.wheelId));
+              wheelsToSpin.forEach((w) => {
+                const count = Math.max(w.options.length, 1);
+                const winIdx = w.winningIndex;
+                const winLabel = w.winningOption?.optionLabel || w.options[winIdx]?.optionLabel || '';
+                animateWheelRotation(
+                  w.wheelId,
+                  winIdx,
+                  count,
+                  soundEnabled,
+                  w.wheelTitle || 'Vòng quay',
+                  winLabel,
+                  Math.max(remainingMs, 500),
+                );
+              });
+            }
+          } else {
+            setResultsText(Array.isArray(history) ? history.join('\n') : '');
+          }
+        }
       }
     };
 
@@ -1107,12 +1208,13 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
               <span>{t.luckyWheel.addWheel}</span>
             </button>
 
-            {/* Spin All Pill Button (Tất cả thành viên đều có thể sử dụng chức năng quay) */}
+            {/* Spin All Pill Button (Chỉ thành viên có quyền chỉnh sửa mới được quay) */}
             {liveWheels.length > 0 && (
               <button
                 type="button"
                 onClick={handleSpinAll}
-                disabled={isAnySpinning || liveSpinMutation.isPending}
+                disabled={isAnySpinning || liveSpinMutation.isPending || !canEdit}
+                title={!canEdit ? (t.luckyWheel.viewOnlyDesc || 'Chỉ chủ phòng mới có quyền quay') : undefined}
                 className="inline-flex items-center gap-1.5 px-4 h-9 rounded-full backdrop-blur-xl bg-circle-primary hover:bg-circle-sage text-circle-charcoal font-bold text-xs sm:text-sm shadow-sm hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed transition-all active:scale-95 cursor-pointer shrink-0"
               >
                 <RotateCw className={`w-4 h-4 ${isAnySpinning ? 'animate-spin' : ''}`} />
@@ -1279,14 +1381,16 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                 <p className="text-xs text-circle-slate dark:text-circle-dark-muted max-w-sm mb-4">
                   {t.luckyWheel.emptyWheelsDesc}
                 </p>
-                <button
-                  type="button"
-                  onClick={handleAddDefaultWheel}
-                  className="inline-flex items-center gap-1.5 px-5 h-9 text-xs sm:text-sm font-bold rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal shadow-sm transition-all active:scale-95 cursor-pointer"
-                >
-                  <Plus className="w-4 h-4" />
-                  <span>{t.luckyWheel.createWheel}</span>
-                </button>
+                {canEdit && (
+                  <button
+                    type="button"
+                    onClick={handleAddDefaultWheel}
+                    className="inline-flex items-center gap-1.5 px-5 h-9 text-xs sm:text-sm font-bold rounded-full bg-circle-primary hover:bg-circle-sage text-circle-charcoal shadow-sm transition-all active:scale-95 cursor-pointer"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>{t.luckyWheel.createWheel}</span>
+                  </button>
+                )}
               </div>
             ) : (
               <div className="flex-1 w-full flex flex-col items-center justify-center min-h-0 overflow-y-auto py-2">
@@ -1321,9 +1425,9 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       options={parseOptions(wheelsState[liveWheels[0]!.wheelId]?.optionsText || '')}
                       rotation={wheelsState[liveWheels[0]!.wheelId]?.rotation || 0}
                       size={wheelSize}
-                      onClick={() => {
+                      onClick={canEdit ? () => {
                         void handleSpinSingle(liveWheels[0]!);
-                      }}
+                      } : undefined}
                     />
                   </div>
                 )}
@@ -1367,9 +1471,9 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                             options={parsed}
                             rotation={local?.rotation || 0}
                             size={wheelSize}
-                            onClick={() => {
+                            onClick={canEdit ? () => {
                               void handleSpinSingle(wheel);
-                            }}
+                            } : undefined}
                           />
                         </div>
                       );
@@ -1456,9 +1560,9 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                           options={parseOptions(wheelsState[liveWheels[2]!.wheelId]?.optionsText || '')}
                           rotation={wheelsState[liveWheels[2]!.wheelId]?.rotation || 0}
                           size={wheelSize}
-                          onClick={() => {
+                          onClick={canEdit ? () => {
                             void handleSpinSingle(liveWheels[2]!);
-                          }}
+                          } : undefined}
                         />
                       </div>
                     )}
@@ -1504,9 +1608,9 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                             options={parsed}
                             rotation={local?.rotation || 0}
                             size={wheelSize}
-                            onClick={() => {
+                            onClick={canEdit ? () => {
                               void handleSpinSingle(wheel);
-                            }}
+                            } : undefined}
                           />
                         </div>
                       );
@@ -1615,8 +1719,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       <span className="font-bold text-sm text-circle-charcoal dark:text-circle-dark-text truncate">
                         {t.luckyWheel.resultsHistoryTitle}
                       </span>
-                      <span className="text-xs text-circle-slate dark:text-circle-dark-muted font-semibold">
-                        ({resultLinesCount})
+                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-circle-wash dark:bg-circle-dark-elevated px-1.5 text-[11px] text-circle-slate dark:text-circle-dark-muted font-semibold tabular-nums">
+                        {resultLinesCount}
                       </span>
                     </div>
                   </div>
@@ -1652,9 +1756,9 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                     <button
                       type="button"
                       onClick={handleShareResultsToChat}
-                      disabled={resultLinesCount === 0 || shareResultsMutation.isPending}
-                      className="flex items-center justify-center py-2 px-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text disabled:opacity-40 transition-all active:scale-95 cursor-pointer"
-                      title={shareSuccess ? t.luckyWheel.shareResultsSuccess : t.luckyWheel.shareResultsToChat}
+                      disabled={resultLinesCount === 0 || shareResultsMutation.isPending || !canEdit}
+                      className="flex items-center justify-center py-2 px-2 rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-surface hover:bg-circle-wash dark:hover:bg-circle-dark-wash text-circle-charcoal dark:text-circle-dark-text disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-95 cursor-pointer"
+                      title={!canEdit ? (t.luckyWheel.viewOnlyDesc || t.luckyWheel.shareResultsToChat) : (shareSuccess ? t.luckyWheel.shareResultsSuccess : t.luckyWheel.shareResultsToChat)}
                       aria-label={t.luckyWheel.shareResultsToChat}
                     >
                       {shareSuccess ? (
@@ -1700,8 +1804,8 @@ export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) 
                       <span className="font-bold text-sm text-circle-charcoal dark:text-circle-dark-text truncate">
                         {getUiExt(locale).liveViewers2}
                       </span>
-                      <span className="text-xs text-circle-slate dark:text-circle-dark-muted font-semibold">
-                        ({participants.length})
+                      <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-circle-wash dark:bg-circle-dark-elevated px-1.5 text-[11px] text-circle-slate dark:text-circle-dark-muted font-semibold tabular-nums">
+                        {participants.length}
                       </span>
                     </div>
                   </div>
