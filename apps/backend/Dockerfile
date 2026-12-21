@@ -1,4 +1,4 @@
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 WORKDIR /app
 
 RUN apk add --no-cache openssl
@@ -22,7 +22,7 @@ RUN npm run build -w @circle/types \
   && npx prisma generate --schema=apps/backend/prisma/schema.prisma \
   && npm run build -w @circle/backend
 
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 WORKDIR /app
 ENV NODE_ENV=production
 

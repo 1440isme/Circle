@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import React, { useState, useMemo, useLayoutEffect, useRef } from 'react';
 import {
   X,
@@ -590,7 +591,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                                 className="w-full h-full object-cover"
                               />
                             ) : (
-                              <img
+                              <NextImage unoptimized width={960} height={960}
                                 src={mainUrl}
                                 alt=""
                                 className="w-full h-full object-cover"
@@ -803,7 +804,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
               <div className="h-[70px]">
                 {locInfo && (
                   <div className="w-full flex items-center gap-3 p-3 rounded-2xl bg-white/10 backdrop-blur-md border border-white/10 text-white">
-                    <img
+                    <NextImage unoptimized width={44} height={44}
                       src={locInfo.staticMapUrl}
                       alt=""
                       className="h-11 w-11 rounded-xl object-cover shrink-0 border border-white/20"
@@ -837,7 +838,7 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <img
+                <NextImage unoptimized width={960} height={960}
                   key={displayMain}
                   src={displayMain}
                   alt=""

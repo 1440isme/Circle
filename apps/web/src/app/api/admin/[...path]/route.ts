@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { ADMIN_COOKIE, adminBackend, isSameOrigin } from '@/lib/admin-server';
 
-async function forward(request: NextRequest, context: { params: { path: string[] } }) {
-  const [resource, id, action] = context.params.path;
-  const size = context.params.path.length;
+async function forward(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  const { path } = await context.params;
+  const [resource, id, action] = path;
+  const size = path.length;
   const method = request.method;
   const validId = Boolean(id && /^[a-z\d_-]{1,80}$/i.test(id));
   const allowed =
@@ -25,7 +26,7 @@ async function forward(request: NextRequest, context: { params: { path: string[]
   if (!token) return new NextResponse(null, { status: 401 });
 
   try {
-    const upstream = await adminBackend(token, context.params.path.join('/') + request.nextUrl.search, {
+    const upstream = await adminBackend(token, path.join('/') + request.nextUrl.search, {
       method,
       body: ['PATCH', 'POST'].includes(method) ? await request.text() : undefined,
     });

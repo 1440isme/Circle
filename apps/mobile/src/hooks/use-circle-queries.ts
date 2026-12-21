@@ -33,7 +33,6 @@ import {
   CreateCircleInput,
   UpdateCircleInput,
   JoinCircleInput,
-  CreateInviteInput,
   ReviewJoinRequestInput,
   AddMembersInput,
   createMomentApi,
@@ -197,7 +196,7 @@ export interface CircleListItem extends CircleEntity {
   role: MemberRole;
   nickname: string | null;
   memberCount: number;
-  channels: Array<{ id: string; name: string; type: string; topic: string | null }>;
+  channels: { id: string; name: string; type: string; topic: string | null }[];
 }
 
 export function useSelectableFriendsQuery() {
@@ -232,42 +231,34 @@ export function useMyCirclesQuery(options?: { enabled?: boolean }) {
 }
 
 export interface MobileHomeSummaryData {
-  upcomingEvents: Array<
-    CalendarEventEntity & {
+  upcomingEvents: (CalendarEventEntity & {
       circleId: string;
       circleName?: string;
       circleAvatarUrl?: string | null;
-    }
-  >;
-  openPolls: Array<
-    GroupPollEntity & {
+    })[];
+  openPolls: (GroupPollEntity & {
       circleId: string;
       circleName?: string;
       circleAvatarUrl?: string | null;
-    }
-  >;
-  activeCalls: Array<
-    CallSessionDetailEntity & {
+    })[];
+  activeCalls: (CallSessionDetailEntity & {
       circleId: string;
       circleName?: string;
       circleAvatarUrl?: string | null;
-    }
-  >;
-  activeWheels: Array<
-    LiveWheelSession & {
+    })[];
+  activeWheels: (LiveWheelSession & {
       circleId: string;
       circleName?: string;
       circleAvatarUrl?: string | null;
-    }
-  >;
-  activeLocations: Array<{
+    })[];
+  activeLocations: {
     id: string;
     circleId: string;
     circleName?: string;
     circleAvatarUrl?: string | null;
     activeCount: number;
     updatedAt: string;
-  }>;
+  }[];
   unreadNotificationCount?: number;
 }
 
@@ -1533,12 +1524,13 @@ export function useDeleteMomentMutation() {
  * Hook to manage real-time typing indicators in mobile channel chat.
  */
 export function useMobileChannelTyping(channelId: string | null) {
-  const [typingUsers, setTypingUsers] = useState<Array<{ userId: string; userName: string }>>([]);
+  const [typingUsers, setTypingUsers] = useState<{ userId: string; userName: string }[]>([]);
   const typingTimeoutsRef = useRef<Map<string, any>>(new Map());
   const myTypingTimerRef = useRef<any>(null);
 
   useEffect(() => {
     if (!channelId) return;
+    const typingTimeouts = typingTimeoutsRef.current;
     let unsubscribed = false;
     let attachedSocket: Awaited<ReturnType<typeof getMobileSocket>> = null;
     let attachedHandler: ((data: any) => void) | null = null;
@@ -1557,7 +1549,7 @@ export function useMobileChannelTyping(channelId: string | null) {
         const { userId, isTyping, userName } = data;
         const resolvedName =
           userName || useLanguageStore.getState().t.chat.defaultMemberName;
-        const timeouts = typingTimeoutsRef.current;
+        const timeouts = typingTimeouts;
 
         if (isTyping) {
           if (timeouts.has(userId)) {
@@ -1594,8 +1586,8 @@ export function useMobileChannelTyping(channelId: string | null) {
       if (attachedSocket && attachedHandler) {
         attachedSocket.off('chat:user-typing', attachedHandler);
       }
-      typingTimeoutsRef.current.forEach((t) => clearTimeout(t));
-      typingTimeoutsRef.current.clear();
+      typingTimeouts.forEach((t) => clearTimeout(t));
+      typingTimeouts.clear();
     };
   }, [channelId]);
 

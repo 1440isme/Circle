@@ -1,3 +1,4 @@
+import NextImage from 'next/image';
 import React, { useState } from 'react';
 
 /**
@@ -63,7 +64,7 @@ export const Emoji: React.FC<EmojiProps> = ({
         {emoji}
       </span>
       {imgState !== 'error' && (
-        <img
+        <NextImage unoptimized width={32} height={32}
           src={src}
           alt={emoji}
           draggable={false}

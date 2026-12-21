@@ -19,7 +19,6 @@ import {
   Check,
   HelpCircle,
   X,
-  ChevronRight,
   Sparkles,
   Bell,
 } from 'lucide-react-native';
@@ -38,7 +37,7 @@ import { useAuthStore } from '../../stores/auth.store';
 import { CalendarEventEntity, CalendarEventType, EventRsvpStatus } from '@circle/types';
 import { MOBILE_PALETTE } from '../../constants/theme';
 
-import { formatDateKey, locales, getUiExt } from '@circle/shared';
+import { formatDateKey, getUiExt } from '@circle/shared';
 
 import {
   MobileRsvpScopeModal,
@@ -82,7 +81,7 @@ export const MobileUpcomingEventsFeed: React.FC<MobileUpcomingEventsFeedProps> =
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [circleId]);
+  }, [circleId, locale, t.common.error]);
 
   useEffect(() => {
     void fetchUpcoming();

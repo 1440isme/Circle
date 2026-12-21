@@ -488,45 +488,13 @@ export class CirclesService {
     };
   }
 
-  /**
-   * GET /api/v1/circles/home-summary — Aggregated Home BFF endpoint (J2)
-   * Returns upcoming events (7 days), active polls, active call, active wheel, and unread count per Circle.
-   */
-  async getHomeSummary(userId: string, locale: Locale = 'vi'): Promise<{
-    success: boolean;
-    statusCode: number;
-    data: HomeSummaryResponse;
-    timestamp: string;
-  }> {
-    const circlesRes = await this.findUserCircles(userId, locale);
-    const circles = Array.isArray(circlesRes.data) ? circlesRes.data : [];
-    const circleIds = circles.map((c) => c.id);
+  // Only combine simultaneous reads for the same account and visible Circle set.
+  private readonly summaryReads = new Map<string, ReturnType<CirclesService['loadSummaryRows']>>();
 
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const sevenDaysEnd = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() + 6,
-      23,
-      59,
-      59,
-      999,
-    );
-
-    if (circleIds.length === 0) {
-      const totalUnreadCount = (await this.prisma.notification?.count?.({
-        where: { userId, isRead: false },
-      })) ?? 0;
-      return {
-        success: true,
-        statusCode: 200,
-        data: { circles: [], totalUnreadCount },
-        timestamp: now.toISOString(),
-      };
-    }
-
-    const [events, polls, activeCalls, activeLocationShares, unreadNotifications, totalUnreadExact] = await Promise.all([
+  private loadSummaryRows(
+    userId: string, circleIds: string[], now: Date, startOfToday: Date, sevenDaysEnd: Date,
+  ) {
+    return Promise.all([
       this.prisma.calendarEvent?.findMany?.({
         where: {
           circleId: { in: circleIds },
@@ -630,6 +598,63 @@ export class CirclesService {
         where: { userId, isRead: false },
       }) ?? Promise.resolve(0),
     ]);
+  }
+
+  private async readSummaryRows(
+    userId: string, circleIds: string[], now: Date, startOfToday: Date, sevenDaysEnd: Date,
+  ) {
+    const key = JSON.stringify([userId, circleIds, startOfToday]);
+    const pending = this.summaryReads.get(key);
+    if (pending) return pending;
+    const rows = this.loadSummaryRows(userId, circleIds, now, startOfToday, sevenDaysEnd);
+    this.summaryReads.set(key, rows);
+    try {
+      return await rows;
+    } finally {
+      this.summaryReads.delete(key);
+    }
+  }
+
+  /**
+   * GET /api/v1/circles/home-summary — Aggregated Home BFF endpoint (J2)
+   * Returns upcoming events (7 days), active polls, active call, active wheel, and unread count per Circle.
+   */
+  async getHomeSummary(userId: string, locale: Locale = 'vi'): Promise<{
+    success: boolean;
+    statusCode: number;
+    data: HomeSummaryResponse;
+    timestamp: string;
+  }> {
+    const circlesRes = await this.findUserCircles(userId, locale);
+    const circles = Array.isArray(circlesRes.data) ? circlesRes.data : [];
+    const circleIds = circles.map((c) => c.id);
+
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const sevenDaysEnd = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() + 6,
+      23,
+      59,
+      59,
+      999,
+    );
+
+    if (circleIds.length === 0) {
+      const totalUnreadCount = (await this.prisma.notification?.count?.({
+        where: { userId, isRead: false },
+      })) ?? 0;
+      return {
+        success: true,
+        statusCode: 200,
+        data: { circles: [], totalUnreadCount },
+        timestamp: now.toISOString(),
+      };
+    }
+
+    const [events, polls, activeCalls, activeLocationShares, unreadNotifications, totalUnreadExact] =
+      await this.readSummaryRows(userId, circleIds, now, startOfToday, sevenDaysEnd);
 
     const eventsByCircle = new Map<string, any[]>();
     for (const ev of events) {

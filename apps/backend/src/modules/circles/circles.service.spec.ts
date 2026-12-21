@@ -1408,11 +1408,21 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
         mockNotificationEvents as any,
         mockTools as any,
       );
-      mockRedis.get.mockResolvedValueOnce(JSON.stringify([
+      const cachedCircles = JSON.stringify([
         { id: 'c1', name: 'Alpha', handle: 'alpha', avatarUrl: null, themeColor: 'sage', role: MemberRole.OWNER, memberCount: 4, channels: [] },
-      ]));
+      ]);
 
-      const summary = await bffService.getHomeSummary('user-1');
+      mockRedis.get.mockResolvedValueOnce(cachedCircles).mockResolvedValueOnce(cachedCircles)
+        .mockResolvedValueOnce(cachedCircles).mockResolvedValueOnce(cachedCircles);
+      const [summary, sameAccount] = await Promise.all([
+        bffService.getHomeSummary('user-1'),
+        bffService.getHomeSummary('user-1'),
+        bffService.getHomeSummary('user-2'),
+      ]);
+      expect(sameAccount.data).toEqual(summary.data);
+      expect(bffPrisma.notification.count).toHaveBeenCalledTimes(2);
+      await bffService.getHomeSummary('user-1');
+      expect(bffPrisma.notification.count).toHaveBeenCalledTimes(3);
       expect(summary.success).toBe(true);
       expect(summary.data.totalUnreadCount).toBe(2);
       expect(summary.data.circles).toHaveLength(1);
