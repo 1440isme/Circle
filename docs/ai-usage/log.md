@@ -10850,3 +10850,23 @@
 - **AI Errors / Hallucinations Found:** Prior validation used an outdated base. Integration exposed missing imports, unused state and stale hook dependencies. Corrected and reran checks.
 - **Commit:** Integration of 42eeb994 into fix/294-platform-audit-and-regressions
 - **PR:** #295
+
+## AI-0339: Restore the security gate after the plist advisory
+
+- **Date:** 2026-12-22
+- **Developer:** BH-bonnie
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294
+- **Purpose:** Investigate Stage 5 failure on 6a6e1453, GitHub job 157479319419.
+- **Prompt Summary:** Confirm conflict resolution and address the failed audit before review.
+- **Files Affected:** package.json, package-lock.json and this log.
+- **AI-Generated Portion:** Targeted simple-plist override and lockfile update.
+- **Human Modifications:** Peer review pending.
+- **Verification Method:** npm audit with and without development packages, npm ci dry run, installed module verification and Expo config introspection.
+- **Official Source Checked:** npm registry metadata and GHSA-rwwr-mcmf-whxp reported by npm audit.
+- **Tests:** Zero findings in both scopes. XML and binary round trips and Expo iOS config introspection passed on Node 24.
+- **Security & License Check:** plist 5.0.1 replaces 3.1.1 under simple-plist. MIT license unchanged.
+- **AI Errors / Hallucinations Found:** Discarded an incomplete trial lockfile after verifying the dependency was absent. Checked the installed version before accepting the fix.
+- **Commit:** fix(deps): update plist under simple-plist (#294)
+- **PR:** #295
