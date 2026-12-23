@@ -145,7 +145,7 @@ patchFile('android/src/main/java/expo/modules/camera/ExpoCameraView.kt', [
 
 patchFile('ios/Current/CameraSessionManager.swift', [
   {
-    marker: '// Patched: 4:3 widest-FOV video format so 1x video matches 1x photo framing',
+    marker: '// Patched: 4:3 widest-FOV video format for single-sensor cameras',
     find: `    if delegate.mode == .video {
       if self.videoFileOutput == nil {
         self.setupMovieFileCapture(withSessionConfiguration: false)

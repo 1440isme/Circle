@@ -10810,3 +10810,29 @@
 - **PR:** Pending peer review
 
 ---
+
+## AI-0336: Fix EAS Android APK prebuild, DualCamera Kotlin patches, and WebRTC R8 ProGuard rule
+
+- **Date:** 2026-12-23 12:45:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity CLI
+- **Model:** Gemini
+- **Related Issue:** N/A (Release v1.1.2 APK build)
+- **Purpose:** Resolve Android EAS `preview` APK build failures across Prebuild, Gradle Kotlin compilation, and R8 minification so `CIRCLE-v1.1.2.apk` builds cleanly and attaches to GitHub Release `v1.1.2-ios`.
+- **Prompt Summary:** Build the Android APK via EAS for the existing v1.1.2 release, attach it to the GitHub Release, and ensure the repository homepage displays the latest release title rather than only a tag count.
+- **Files Affected:**
+  - `scripts/patch-expo-camera.mjs`
+  - `scripts/patch-expo-dual-camera.mjs`
+  - `apps/mobile/plugins/with-webrtc-proguard.js`
+  - `apps/mobile/app.json`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (idempotent marker fix, Kotlin CameraX/ExifInterface patch fix, Expo config plugin for R8 `-dontwarn` rule).
+- **Human Modifications:** Provided `EXPO_TOKEN` for EAS Release Manager authentication and directed release visibility/asset consolidation.
+- **Verification Method:** Local `npx expo prebuild --platform android --no-install` verification, full EAS Android `preview` build (`09e41c49-56e4-4fa1-93c6-f663f87ccc2c`) producing `CIRCLE-v1.1.2.apk`, `./scripts/check-agent-map.sh`, and `./scripts/check-secrets.sh`.
+- **Official Source Checked:** AndroidX CameraX `ConcurrentCamera.SingleCameraConfig`, Android `android.media.ExifInterface`, Expo Config Plugins `withDangerousMod`.
+- **Security & License Check:** No secrets or restricted licenses introduced; `EXPO_TOKEN` passed strictly via runtime environment variable.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** `fix/android-eas-apk-build`
+- **PR:** Pending peer review
+
+---
