@@ -28,9 +28,6 @@ import {
   Image as ImageIcon,
   Pin,
   Play,
-  Check,
-  HelpCircle,
-  X,
   Heart,
   Plus,
   Bell,
@@ -59,7 +56,6 @@ import {
   LiveLocationEntity,
   MessageEntity,
   MomentEntity,
-  PlanningSheetEntity,
 } from '@circle/types';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
@@ -149,15 +145,8 @@ function formatEventDetailRange(
     minute: '2-digit',
     hour12: false,
   });
-  const fullDateFmt = new Intl.DateTimeFormat(intlLocale, {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-  });
-  const shortDateFmt = new Intl.DateTimeFormat(intlLocale, {
-    day: '2-digit',
-    month: '2-digit',
-  });
+
+
 
   const startTimeText = timeFmt.format(start);
   const startDateText = `${start.getDate()}/${start.getMonth() + 1}/${start.getFullYear()}`;
@@ -369,7 +358,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
   // hub shares cache state instead of keeping parallel local copies, and realtime
   // events invalidate only the section they affect.
   const queryClient = useQueryClient();
-  const hubKey = (section: string) => ['circle-hub', circleId, section] as const;
+  const hubKey = React.useCallback((section: string) => ['circle-hub', circleId, section] as const, [circleId]);
 
   const {
     data: upcomingEvents = EMPTY_EVENTS,
@@ -619,7 +608,7 @@ export const CircleActivityHubView: React.FC<CircleActivityHubViewProps> = ({
       isMounted = false;
       detach?.();
     };
-  }, [circleId, queryClient]);
+  }, [circleId, hubKey, queryClient]);
 
   const handleRefresh = useCallback(async () => {
     void Haptics.selectionAsync();

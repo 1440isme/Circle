@@ -4,7 +4,6 @@ import {
   View,
   TouchableOpacity,
   StyleSheet,
-  Platform,
   Switch,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';

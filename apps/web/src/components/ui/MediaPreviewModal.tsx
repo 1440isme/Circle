@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -444,10 +445,10 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
         ) : (
           <>
             {kind === 'image' && url && (
-          <img
+          <NextImage unoptimized width={960} height={960}
             src={url}
             alt={fileName || 'Attachment'}
-            className="max-h-[82vh] max-w-full min-h-[320px] sm:min-h-[420px] object-contain rounded-2xl shadow-2xl select-none"
+            className="h-auto max-h-[82vh] max-w-full min-h-[320px] sm:min-h-[420px] object-contain rounded-2xl shadow-2xl select-none"
           />
         )}
 
@@ -457,7 +458,7 @@ export const MediaPreviewModal: React.FC<MediaPreviewModalProps> = ({
             controls
             autoPlay
             playsInline
-            className="max-h-[82vh] max-w-full rounded-2xl shadow-2xl bg-black"
+            className="h-auto max-h-[82vh] max-w-full rounded-2xl shadow-2xl bg-black"
           />
         )}
 

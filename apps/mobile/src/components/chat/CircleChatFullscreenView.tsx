@@ -19,14 +19,12 @@ import {
   useWindowDimensions,
   NativeSyntheticEvent,
   NativeScrollEvent,
-  BackHandler,
 } from 'react-native';
-import { Text, TextInput } from '../ui/UserTypography';
+import { Text } from '../ui/UserTypography';
 import { Avatar } from '../ui/Avatar';
 import { BlurView } from 'expo-blur';
 import { getDocumentAsync } from 'expo-document-picker';
 import * as Haptics from 'expo-haptics';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Flag,
@@ -34,60 +32,36 @@ import {
   Compass,
   Phone,
   Video,
-  Users,
-  MessageSquare,
   Camera,
-  Crown,
-  ShieldCheck,
-  Globe,
-  Lock,
   Share2,
   Send,
-  Radio,
   Image as ImageIcon,
   Calendar,
-  Map as MapIcon,
   MapPin,
-  Vote,
-  Sparkles,
-  Heart,
-  Flame,
-  ThumbsUp,
   Smile,
   Navigation,
-  Maximize2,
-  Edit2,
-  KeyRound,
   FileSpreadsheet,
   FileText,
   Plus,
-  UserPlus,
   X,
   XCircle,
   Pin,
   Reply,
   Check,
-  Clock,
   AlertCircle,
-  WifiOff,
   ArrowUpCircle,
   RefreshCw,
   ChevronRight,
   Mic,
   PhoneCall,
-  PhoneOff,
   Pencil,
   Trash2,
   Ban,
-  EyeOff,
-  Volume2,
-  VolumeX,
   Copy,
   Search,
   Hash,
   Download,
   Play,
-  Square,
 } from 'lucide-react-native';
 import {
   requestRecordingPermissionsAsync,
@@ -99,7 +73,6 @@ import { MobileInlineComposerBar } from '../common/MobileInlineComposerBar';
 import * as MediaLibrary from 'expo-media-library';
 import { hiddenMessagesStorageKey, useLocallyHiddenItems } from '../../hooks/use-locally-hidden-items';
 import { editMessageApi, clearChannelHistoryApi } from '../../services/chat.service';
-import { respondEventRsvpApi } from '../../services/circle-tools.service';
 import { copyTextSafe } from '../../utils/clipboard';
 import { webUserRadius } from '../ui/control-styles';
 import { useThemeStore, MessageBubbleThemes, MessageTheme } from '../../stores/theme.store';
@@ -108,18 +81,13 @@ import {
   triggerSendHaptic,
   triggerSelectionHaptic,
   triggerSuccessHaptic,
-  triggerMediumHaptic,
 } from '../../services/sound.service';
-
-const triggerLightHaptic = triggerSendHaptic;
-const triggerHapticFeedback = triggerSendHaptic;
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useCircleStore } from '../../stores/circle.store';
 import {
-  useCircleDetailQuery,
-  useCircleMembersQuery,
+
   useChannelMessagesQuery,
   useRecallCircleMessage,
   useSendMessageMutation,
@@ -127,19 +95,11 @@ import {
   usePinMessageMutation,
   usePinnedMessagesQuery,
   useMobileChannelTyping,
-  useMyCirclesQuery,
 } from '../../hooks/use-circle-queries';
-import {
-  useActiveCallQuery,
-  useInitiateCallMutation,
-  useJoinCallMutation,
-} from '../../hooks/use-call-queries';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
 import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
-import { savePreviewPhotos } from '../ui/MobilePreviewAttachment';
 import { MobileTransferProgressBanner } from '../ui/MobileTransferProgressBanner';
 import { useCircleAttachment } from '../../services/circle-attachment.service';
-import { uploadMobileMedia } from '../../services/storage-upload.service';
 import {
   subscribeSocketConnection,
   subscribeSocketReconnect,
@@ -149,31 +109,21 @@ import {
 import { getStorageItem, setStorageItem } from '../../services/storage';
 import { mobileApiRequest } from '../../services/api';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
-import { MessageType, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, EventRsvpStatus, CircleNotificationSettings } from '@circle/types';
-import { CircleManagementModal } from '../../components/circle/CircleManagementModal';
+import { MessageType, CursorPaginatedMessages, ClearChatMode, CircleNotificationSettings } from '@circle/types';
 import { parseMomentPhotos, MomentFeedPipView, formatMomentRelativeTime } from '../../components/moment/MomentsView';
 import { MomentVideoPlayer } from '../../components/moment/MomentVideoPlayer';
-import { CreateCircleModal } from '../../components/circle/CreateCircleModal';
-import { JoinCircleModal } from '../../components/circle/JoinCircleModal';
 import { PinnedMessagesModal } from './PinnedMessagesModal';
 import { MobileCalendarEventChatEmbed } from './MobileCalendarEventChatEmbed';
 import { SearchMessagesModal } from './SearchMessagesModal';
 import { Emoji } from '../../components/ui/Emoji';
 import { FullEmojiPickerModal } from '../../components/ui/FullEmojiPickerModal';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, isHiddenChatEmbedMessage, getPinnedMessagePreview, getRichReplyPreviewData, maxStorageBytesForContentType, isMomentVideoUrl, locales, getUiExt } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, isHiddenChatEmbedMessage, getPinnedMessagePreview, getRichReplyPreviewData, maxStorageBytesForContentType, isMomentVideoUrl, getUiExt } from '@circle/shared';
 import { MobileDeleteMessageModal } from './MobileDeleteMessageModal';
 import { MobileReactionListModal } from './MobileReactionListModal';
 import { MobileConfirmModal } from '../../components/ui/MobileConfirmModal';
 import { MobileVoiceMessagePlayer } from './MobileVoiceMessagePlayer';
 import { MobileVoiceRecorderBar } from './MobileVoiceRecorderBar';
 import { MobileMessageRow, MobileChatListItem } from './MobileMessageRow';
-import { MobileAlbumsView } from '../../components/tools/MobileAlbumsView';
-import { MobileCalendarView } from '../../components/tools/MobileCalendarView';
-import { MobileWheelView } from '../../components/tools/MobileWheelView';
-import { MobileAnonymousView } from '../../components/tools/MobileAnonymousView';
-import { MobilePlanningView } from '../../components/tools/MobilePlanningView';
-import { MobileLocationView } from '../../components/tools/MobileLocationView';
-import { MobilePollView } from '../../components/tools/MobilePollView';
 import { MobileChatPollCard } from './MobileChatPollCard';
 import { MobileChatLocationCard } from './MobileChatLocationCard';
 import { MobileChatPlanningCard } from './MobileChatPlanningCard';
@@ -184,6 +134,9 @@ import { MobileLiveWheelChatEmbed } from './MobileLiveWheelChatEmbed';
 import { MobileCreateEventModal } from './MobileCreateEventModal';
 import * as Location from 'expo-location';
 import { MOBILE_PALETTE } from '../../constants/theme';
+
+const triggerLightHaptic = triggerSendHaptic;
+const triggerHapticFeedback = triggerSendHaptic;
 
 type ComposerAttachment = {
   uri: string;
@@ -201,13 +154,7 @@ function isDocumentAttachment(url?: string | null, fileName?: string | null): bo
   );
 }
 
-function formatAttachmentDuration(durationMs?: number): string | null {
-  if (!durationMs || !Number.isFinite(durationMs) || durationMs <= 0) return null;
-  const totalSeconds = Math.round(durationMs / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${String(seconds).padStart(2, '0')}`;
-}
+
 
 function formatAttachmentSize(bytes?: number): string | null {
   if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return null;
@@ -216,7 +163,6 @@ function formatAttachmentSize(bytes?: number): string | null {
   return `${bytes} B`;
 }
 
-type WorkspaceTab = 'chat' | 'moments' | 'tools';
 
 interface MobileMessageCluster {
   senderUserId: string;
@@ -322,7 +268,7 @@ function buildMobileClusters(
   return clusters;
 }
 
-const QUICK_EMOJIS = ['👍', '❤️', '😂', '🔥', '🎉'];
+
 
 interface MomentReplyMetadata {
   type: string;
@@ -492,39 +438,8 @@ function MomentCardChatEmbed({
   );
 }
 
-interface MobileChatCalendarCardProps {
-  circleId: string;
-  data: any;
-  colors: any;
-  t?: any;
-  locale?: string;
-  senderDisplayName?: string;
-  senderAvatarUrl?: string | null;
-  sentAt?: string;
-  onViewOnCalendar?: (eventId?: string) => void;
-}
 
-function MobileChatCalendarCard({
-  circleId,
-  data,
-  colors,
-  senderDisplayName,
-  senderAvatarUrl,
-  sentAt,
-  onViewOnCalendar,
-}: MobileChatCalendarCardProps) {
-  return (
-    <MobileCalendarEventChatEmbed
-      circleId={circleId}
-      data={data}
-      colors={colors}
-      senderDisplayName={senderDisplayName}
-      senderAvatarUrl={senderAvatarUrl}
-      sentAt={sentAt}
-      onViewOnCalendar={onViewOnCalendar}
-    />
-  );
-}
+
 
 interface MobileSwipeMessageBubbleProps {
   circleId?: string;
@@ -1915,7 +1830,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const isDark = resolvedTheme === 'dark';
   const isGlass = uiStyle === 'glass';
   const glassTheme = getGlassTheme(isDark, uiStyle);
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const { height: screenHeight } = useWindowDimensions();
 
   const themeKey = ((currentCircleTheme as MessageTheme) || 'sage') as MessageTheme;
   const themeConfig = MessageBubbleThemes[themeKey] || MessageBubbleThemes.sage;
@@ -1956,8 +1871,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
   const [messageInput, setMessageInput] = useState('');
   const [selectedAttachment, setSelectedAttachment] = useState<ComposerAttachment | null>(null);
-  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
   const [isEditingSubmitting, setIsEditingSubmitting] = useState(false);
 
@@ -1975,7 +1888,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [chatNotice, setChatNotice] = useState<{ message: string; variant: 'info' | 'error' } | null>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false);
-  const [confirmRecallId, setConfirmRecallId] = useState<string | null>(null);
+  const [, setConfirmRecallId] = useState<string | null>(null);
   const [clearChatError, setClearChatError] = useState<string | null>(null);
   const typingIndicatorEnabledRef = useRef<boolean>(true);
   const storeTypingIndicator = useCircleStore((s) =>
@@ -2144,8 +2057,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
   const flatListRef = useRef<FlatList<MobileChatListItem>>(null);
 
-  const initiateCallMutation = useInitiateCallMutation();
-  const joinCallMutation = useJoinCallMutation();
+
+
   const initSoundSettings = useMobileSoundStore((s) => s.initSoundSettings);
 
   useEffect(() => {
@@ -2372,6 +2285,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   });
   const displayedMessages = needsHistory && history.data ? history.data.messages : messages;
   const sendMessageMutation = useSendMessageMutation(currentChannelId);
+  const uploadInput = sendMessageMutation.variables;
+  const isUploadingMedia = sendMessageMutation.isPending
+    && typeof uploadInput === 'object' && Boolean(uploadInput?.pendingUpload);
 
   const handleUploadAndSendVoice = useCallback(async (uri: string, durationSec: number) => {
     if (!currentChannelId) return;
@@ -2511,7 +2427,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         );
       }
     })();
-  }, [currentChannelId, circleId, messages, user?.id, queryClient]);
+  }, [currentChannelId, circleId, messages, user?.id, queryClient, user]);
 
   const handleToggleTimestamp = useCallback((msgId: string) => {
     setActiveTimestampMessageId((prev) => (prev === msgId ? null : msgId));
@@ -2548,10 +2464,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     });
   }, [t.chat.today, t.chat.yesterday, locale]);
 
-  interface MobileDateSection {
-    date: string;
-    clusters: MobileMessageCluster[];
-  }
 
   // Locally hidden messages ("Xóa phía tôi" - CHT-11)
   const hiddenMessagesKey = currentChannelId && user?.id ? hiddenMessagesStorageKey(currentChannelId, user.id) : null;
@@ -2900,7 +2812,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         }, 50);
       }
     }
-  }, [messages.length, lastMessageId, currentChannelId, user?.id]);
+  }, [messages.length, lastMessageId, currentChannelId, user?.id, messages]);
 
   const handlePickImage = async () => {
     try {

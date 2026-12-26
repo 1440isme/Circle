@@ -17,7 +17,7 @@
     "@expo/vector-icons": "^15.0.2",
     "@react-native-community/datetimepicker": "9.2.1",
     "@tanstack/react-query": "^5.104.0",
-    "expo": "~58.0.23",
+    "expo": "~58.1.4",
     "expo-audio": "~58.0.12",
     "expo-blob": "^58.0.3",
     "expo-blur": "~58.0.5",
@@ -36,7 +36,7 @@
     "expo-local-authentication": "~58.0.2",
     "expo-location": "~58.0.20",
     "expo-media-library": "~58.0.13",
-    "expo-modules-core": "~58.0.30",
+    "expo-modules-core": "~58.2.3",
     "expo-notifications": "~58.1.9",
     "expo-router": "~58.0.30",
     "expo-secure-store": "~58.0.2",
@@ -60,7 +60,7 @@
     "react-native-webview": "13.16.1",
     "react-native-worklets": "0.13.0",
     "socket.io-client": "^4.8.4",
-    "zod": "^3.23.8",
+    "zod": "^4.6.7",
     "zustand": "^4.5.2"
   },
   "devDependencies": {

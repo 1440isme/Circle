@@ -10810,3 +10810,63 @@
 - **PR:** Pending peer review
 
 ---
+
+## AI-0337: Verify local upgrades and close measured CIRCLE regressions
+
+- **Date:** 2026-12-22 00:30:47
+- **Developer:** CIRCLE project team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294 (parent epic #24)
+- **Purpose:** Resolve security audit findings and verify all three applications on a copy.
+- **Prompt Summary:** Upgrade locally after testing, address technical debt and update the report then publish only the fixes to a separate branch at the user’s request.
+- **Files Affected:** apps, root manifests, CI workflows (report files excluded from this branch)
+- **AI-Generated Portion:** Local fixes, test fixtures, workflow changes, measurements and report updates.
+- **Human Modifications:** Review pending.
+- **Verification Method:** Clean npm ci, Jest with PostgreSQL, TypeScript, ESLint, Expo exports, Chromium and Socket.IO.
+- **Official Source Checked:** npm registry metadata and installed package manifests.
+- **Tests:** Backend 570, shared 31, Web 7, mobile 23 passed. Final 2970 requests without errors.
+- **Security & License Check:** Both audits zero. Seven upstream package deprecation notices remain. No license clearance claimed.
+- **AI Errors / Hallucinations Found:** Corrected Expo Metro version mismatch and history response shape in reconnect test.
+- **Commit:** Original tested snapshot b8aa1e0d, repackaged with issue reference #294.
+- **PR:** See linked pull request in #294.
+
+## AI-0338: Integrate the current develop branch into the platform fixes
+
+- **Date:** 2026-12-22 01:05:51
+- **Developer:** BH-bonnie
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294, parent #24
+- **Purpose:** Reconcile PR #295 with develop at 42eeb994 and repeat verification.
+- **Prompt Summary:** Preserve the team’s newer work while resolving conflicts and validating the integrated changes.
+- **Files Affected:** CI, package manifests and lock, backend tests, web and mobile clients.
+- **AI-Generated Portion:** Merge resolutions, type and lint fixes, local test harness and PR evidence.
+- **Human Modifications:** Peer review pending.
+- **Verification Method:** Local PostgreSQL, Redis, Node 24, Chromium, Jest, TypeScript and ESLint.
+- **Official Source Checked:** Repository history, current PR template, npm registry.
+- **Tests:** Backend 599, shared 31, web 7, mobile 23 passed. Browser 30 viewport checks and 6 admin routes. Two 200-message checks including disconnect recovery.
+- **Security & License Check:** Both audits returned zero. Package deprecations remain separate. No license clearance claimed.
+- **AI Errors / Hallucinations Found:** Prior validation used an outdated base. Integration exposed missing imports, unused state and stale hook dependencies. Corrected and reran checks.
+- **Commit:** Integration of 42eeb994 into fix/294-platform-audit-and-regressions
+- **PR:** #295
+
+## AI-0339: Restore the security gate after the plist advisory
+
+- **Date:** 2026-12-22
+- **Developer:** BH-bonnie
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294
+- **Purpose:** Investigate Stage 5 failure on 6a6e1453, GitHub job 157479319419.
+- **Prompt Summary:** Confirm conflict resolution and address the failed audit before review.
+- **Files Affected:** package.json, package-lock.json and this log.
+- **AI-Generated Portion:** Targeted simple-plist override and lockfile update.
+- **Human Modifications:** Peer review pending.
+- **Verification Method:** npm audit with and without development packages, npm ci dry run, installed module verification and Expo config introspection.
+- **Official Source Checked:** npm registry metadata and GHSA-rwwr-mcmf-whxp reported by npm audit.
+- **Tests:** Zero findings in both scopes. XML and binary round trips and Expo iOS config introspection passed on Node 24.
+- **Security & License Check:** plist 5.0.1 replaces 3.1.1 under simple-plist. MIT license unchanged.
+- **AI Errors / Hallucinations Found:** Discarded an incomplete trial lockfile after verifying the dependency was absent. Checked the installed version before accepting the fix.
+- **Commit:** fix(deps): update plist under simple-plist (#294)
+- **PR:** #295

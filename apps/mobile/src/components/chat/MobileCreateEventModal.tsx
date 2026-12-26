@@ -1,17 +1,14 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  Modal,
   TouchableOpacity,
   TextInput,
   ScrollView,
-  KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
   Keyboard,
-  Alert,
   Switch,
 } from 'react-native';
 import { MobileUtilitySheetModal, useSheetKeyboardAutoScroll } from '../common/MobileUtilitySheetModal';
@@ -25,41 +22,25 @@ import {
 } from '../tools/MobileInlineDateTimePicker';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';
-import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   X,
-  Calendar,
-  CalendarDays,
-  Clock,
-  MapPin,
-  ChevronLeft,
   ChevronRight,
-  ChevronDown,
-  Check,
   AlertCircle,
-  Repeat,
-  Bell,
-  AlignLeft,
-  Sparkles,
 } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
-import { getGlassTheme } from '../../constants/glass-theme';
 import { createCalendarEventApi } from '../../services/circle-tools.service';
 import { CalendarEventEntity, CalendarEventType } from '@circle/types';
 import { MobileLocationSearchInput } from '../tools/MobileLocationSearchInput';
-import { MOBILE_PALETTE, CircleColors } from '../../constants/theme';
+import { MOBILE_PALETTE } from '../../constants/theme';
 
 import {
   createDefaultRecurrenceConfig,
   serializeRecurrence,
   RecurrenceConfig,
-  RecurrenceFrequency,
   getDefaultWeeklyDays,
-  getWeekdayNumber,
-  getNthOrderFromDate,
-  WEEKDAY_INFO, locales, getUiExt } from '@circle/shared';
+  WEEKDAY_INFO, getUiExt } from '@circle/shared';
 
 interface MobileCreateEventModalProps {
   visible: boolean;
@@ -86,31 +67,18 @@ const WHEEL_ITEM_HEIGHT = 38;
 const WHEEL_VISIBLE_HEIGHT = 228;
 const WHEEL_PADDING = (WHEEL_VISIBLE_HEIGHT - WHEEL_ITEM_HEIGHT) / 2;
 
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const MINUTES = Array.from({ length: 60 }, (_, i) => i);
 
-const START_YEAR = 1950;
-const END_YEAR = 2100;
-const YEARS = Array.from({ length: END_YEAR - START_YEAR + 1 }, (_, i) => START_YEAR + i);
-const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
-const MONTH_NAMES_EN = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
+
+
+
+
+
+
+
 
 const WEEKDAY_SHORT_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const WEEKDAY_SHORT_VI = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+
 
 export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   visible,
@@ -119,9 +87,9 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   initialDate,
   onEventCreated,
 }) => {
-  const { colors, resolvedTheme, uiStyle } = useThemeStore();
+  const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
-  const glassTheme = getGlassTheme(isDark, uiStyle);
+
   const insets = useSafeAreaInsets();
   const { t, locale } = useLanguageStore();
 
@@ -147,20 +115,20 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   >(null);
 
   // Month navigation in date picker
-  const [pickerMonthDate, setPickerMonthDate] = useState(() => new Date());
-  const pickerYear = pickerMonthDate.getFullYear();
-  const pickerMonth = pickerMonthDate.getMonth() + 1;
+  const [, setPickerMonthDate] = useState(() => new Date());
+
+
 
   // Month & Year Drum-roll picker state
-  const [isPickerMonthYearOpen, setIsPickerMonthYearOpen] = useState(false);
-  const pickerMonthScrollRef = useRef<any>(null);
-  const pickerYearScrollRef = useRef<any>(null);
+  const [, setIsPickerMonthYearOpen] = useState(false);
+
+
 
   // End repeat picker state
   const [isEndRepeatPickerOpen, setIsEndRepeatPickerOpen] = useState(false);
-  const [endRepeatPickerMonthDate, setEndRepeatPickerMonthDate] = useState(() => new Date());
-  const endRepeatPickerYear = endRepeatPickerMonthDate.getFullYear();
-  const endRepeatPickerMonth = endRepeatPickerMonthDate.getMonth() + 1;
+  const [, setEndRepeatPickerMonthDate] = useState(() => new Date());
+
+
 
   // Recurrence states
   const [recurrenceConfig, setRecurrenceConfig] = useState<RecurrenceConfig>(() =>
@@ -183,8 +151,8 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
 
   // Wheel scroll refs
-  const pickerHoursScrollRef = useRef<any>(null);
-  const pickerMinutesScrollRef = useRef<any>(null);
+
+
 
   // Reset form when modal opens
   useEffect(() => {
@@ -213,7 +181,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
       setRecurrenceConfig(createDefaultRecurrenceConfig(now));
       setFormError(null);
     }
-  }, [visible]);
+  }, [initialDate, visible]);
 
   const closeAllPickers = () => {
     setActivePickerTarget(null);
@@ -252,15 +220,9 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
     }
   };
 
-  const handlePickerPrev = () => {
-    void Haptics.selectionAsync();
-    setPickerMonthDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
-  };
 
-  const handlePickerNext = () => {
-    void Haptics.selectionAsync();
-    setPickerMonthDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
-  };
+
+
 
   const repeatOptions = useMemo(
     () => [

@@ -1,5 +1,6 @@
+import { useEventCallback } from '@/hooks/use-event-callback';
+import { useEffectEvent } from 'react';
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
-import { MobileDateTimePickerField } from '../common/MobileDateTimePickerField';
 import { MobilePollVoterStack, MobilePollVotersSheet } from './MobilePollVoters';
 import { MobilePill } from '../common/MobilePill';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
@@ -9,13 +10,9 @@ import {
   StyleSheet,
   TouchableOpacity,
   FlatList,
-  ScrollView,
   ActivityIndicator,
-  Modal,
-  KeyboardAvoidingView,
   Platform,
   RefreshControl,
-  Switch,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,8 +28,6 @@ import {
 } from 'lucide-react-native';
 import {
   getPollsApi,
-  createPollApi,
-  updatePollApi,
   addPollOptionApi,
   votePollApi,
   closePollApi,
@@ -43,8 +38,8 @@ import {
   enqueueOfflineMutation,
   isNetworkOrOfflineError,
 } from '../../services/offline-outbox';
-import { GroupPollEntity, MessageType, UpdatePollInput } from '@circle/types';
-import { formatPollDeadlineInput, getDefaultPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, parsePollDeadlineInput, locales, getUiExt } from '@circle/shared';
+import { GroupPollEntity, MessageType } from '@circle/types';
+import { formatPollDeadlineInput, getDefaultPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, getUiExt } from '@circle/shared';
 import { ColorTheme } from '../../constants/theme';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
@@ -605,18 +600,15 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
     return () => clearTimeout(timer);
   }, [polls, pollClock]);
 
-  const liveEditingPoll = editingPoll
-    ? polls.find((poll) => poll.id === editingPoll.poll.id) ?? editingPoll.poll
-    : null;
-  const editEnded = liveEditingPoll !== null && hasPollEnded(liveEditingPoll, Math.max(Date.now(), pollClock));
-  const [question, setQuestion] = useState('');
-  const [deadline, setDeadline] = useState('');
+
+
+  const [, setQuestion] = useState('');
+  const [, setDeadline] = useState('');
   const [votersPoll, setVotersPoll] = useState<GroupPollEntity | null>(null);
-  const [options, setOptions] = useState<string[]>(['', '']);
-  const [isMultipleChoice, setIsMultipleChoice] = useState(false);
-  const [isAnonymous, setIsAnonymous] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
-  const [isCreating, setIsCreating] = useState(false);
+  const [, setOptions] = useState<string[]>(['', '']);
+  const [, setIsMultipleChoice] = useState(false);
+  const [, setIsAnonymous] = useState(false);
+  const [, setFormError] = useState<string | null>(null);
 
   const showNotice = (message: string, type: 'success' | 'error' = 'error') => {
     if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
@@ -632,7 +624,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
     };
   }, []);
 
-  const loadPolls = async (silent = false) => {
+  const loadPolls = useEventCallback(async (silent = false) => {
     try {
       if (!silent) setIsLoading(true);
       const data = await getPollsApi(circleId);
@@ -642,17 +634,19 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
     } finally {
       if (!silent) setIsLoading(false);
     }
-  };
+  });
+
+  const onLoadPollsRequested = useEffectEvent((...args: Parameters<typeof loadPolls>) => loadPolls(...args));
 
   useEffect(() => {
     let isMounted = true;
     let sockInstance: any = null;
     const refresh = () => {
-      if (isMounted) void loadPolls(true);
+      if (isMounted) void onLoadPollsRequested(true);
     };
 
     setConfirmAction(null);
-    void loadPolls();
+    void onLoadPollsRequested();
 
     void getMobileSocket().then((sock) => {
       if (!isMounted || !sock) return;
@@ -705,111 +699,13 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
     setIsCreateModalOpen(true);
   };
 
-  const handleAddOptionField = () => {
-    if (options.length < 10) {
-      setOptions([...options, '']);
-    }
-  };
 
-  const handleRemoveOptionField = (idx: number) => {
-    if (options.length > 2) {
-      setOptions(options.filter((_, i) => i !== idx));
-    }
-  };
 
-  const handleOptionChange = (idx: number, val: string) => {
-    const updated = [...options];
-    updated[idx] = val;
-    setOptions(updated);
-    if (formError) setFormError(null);
-  };
 
-  const handleSavePoll = async () => {
-    if (isCreating) return;
-    if (liveEditingPoll && hasPollEnded(liveEditingPoll)) {
-      setFormError(t.collab.pollEditEnded);
-      setPollClock(Date.now());
-      return;
-    }
-    setFormError(null);
-    const validOptions = options.map((option) => option.trim()).filter(Boolean);
-    if (!editingPoll?.contentLocked) {
-      if (!question.trim()) {
-        setFormError(t.collab.pollValidationQuestion);
-        return;
-      }
-      if (validOptions.length < 2 || validOptions.length > 10 ||
-          new Set(validOptions.map((option) => option.toLowerCase())).size !== validOptions.length) {
-        setFormError(t.collab.pollDistinctOptions);
-        return;
-      }
-    }
 
-    const deadlineChanged = !editingPoll || deadline !== editingPoll.initialDeadline;
-    const parsedDeadline = deadlineChanged ? parsePollDeadlineInput(deadline) : null;
-    if (deadlineChanged && deadline.trim() && (!parsedDeadline || parsedDeadline <= new Date())) {
-      setFormError(t.collab.pollInvalidDeadline);
-      return;
-    }
-    if (!editingPoll && !channelId) {
-      setFormError(t.collab.pollChatUnavailable);
-      return;
-    }
-    try {
-      setIsCreating(true);
-      if (editingPoll) {
-        const input: UpdatePollInput = {};
-        if (!editingPoll.contentLocked) {
-          if (question.trim() !== editingPoll.poll.question) input.question = question.trim();
-          if (isMultipleChoice !== Boolean(editingPoll.poll.isMultipleChoice)) {
-            input.isMultipleChoice = isMultipleChoice;
-          }
-          const previousOptions = editingPoll.poll.options.map((option) => option.optionText);
-          if (validOptions.length !== previousOptions.length ||
-              validOptions.some((option, index) => option !== previousOptions[index])) {
-            input.options = validOptions;
-          }
-        }
-        if (deadlineChanged) input.deadline = parsedDeadline?.toISOString() ?? null;
-        if (Object.keys(input).length === 0) {
-          setIsCreateModalOpen(false);
-          return;
-        }
-        await updatePollApi(circleId, editingPoll.poll.id, input);
-      } else {
-        const createdPoll = await createPollApi(circleId, {
-          question: question.trim(),
-          options: validOptions,
-          deadline: parsedDeadline?.toISOString(),
-          isMultipleChoice,
-          isAnonymous,
-        });
-        setPolls((current) => [createdPoll, ...current.filter((poll) => poll.id !== createdPoll.id)]);
-        try {
-          await sendMessageMutation.mutateAsync({
-            content: `[GROUP_POLL]:${JSON.stringify({
-              pollId: createdPoll.id,
-              question: createdPoll.question,
-              options: createdPoll.options.map((option) => option.optionText),
-            })}`,
-            type: MessageType.TEXT,
-          });
-        } catch {
-          setIsCreateModalOpen(false);
-          showNotice(t.collab.pollCreatedChatShareFailed, 'error');
-          return;
-        }
-      }
-      setIsCreateModalOpen(false);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      showNotice(editingPoll ? t.collab.pollUpdatedSuccess : t.collab.pollCreatedSuccess, 'success');
-      void loadPolls(true);
-    } catch (err: any) {
-      setFormError(err?.message || (editingPoll ? t.collab.pollUpdateError : t.collab.createPollError));
-    } finally {
-      setIsCreating(false);
-    }
-  };
+
+
+
 
   const handleAddPollOption = useCallback(async (pollId: string, optionText: string) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -817,7 +713,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
     setPolls((current) => current.map((poll) => (poll.id === pollId ? updated : poll)));
     showNotice(t.collab.pollUpdatedSuccess, 'success');
     void loadPolls(true);
-  }, [circleId, t.collab.pollUpdatedSuccess]);
+  }, [circleId, loadPolls, t.collab.pollUpdatedSuccess]);
 
   const handleVote = useCallback(async (pollId: string, optionIds: string[]) => {
     try {
@@ -845,7 +741,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
     } finally {
       setIsVoting(false);
     }
-  }, [circleId, t.collab.pollVoteSubmitted, t.collab.votePollError]);
+  }, [circleId, loadPolls, t.collab.pollVoteSubmitted, t.collab.votePollError]);
 
   const handleToggleOption = useCallback((poll: GroupPollEntity, id: string) => {
     setBallots((current) => {
@@ -887,7 +783,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
     }
   }, [notificationPollId, polls]);
 
-  const handleConfirmPollAction = async () => {
+  const handleConfirmPollAction = useEventCallback(async () => {
     if (!confirmAction || isMutatingId) return;
     const { pollId, type } = confirmAction;
     try {
@@ -910,7 +806,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
     } finally {
       setIsMutatingId(null);
     }
-  };
+  });
 
   const renderPollItem = useCallback(
     ({ item: poll }: { item: GroupPollEntity }) => (
@@ -937,23 +833,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
           onShowVoters={(p) => setVotersPoll(p)}
       />
     ),
-    [
-      ballots,
-      pollClock,
-      isVoting,
-      confirmAction,
-      isMutatingId,
-      expandedDeadlinePollId,
-      dateLocale,
-      colors,
-      isDark,
-      styles,
-      handleToggleOption,
-      handleVote,
-      handleToggleConfirm,
-      handleCancelConfirm,
-      handleToggleDeadlineHistory,
-    ],
+    [ballots, pollClock, isVoting, confirmAction?.pollId, confirmAction?.type, isMutatingId, expandedDeadlinePollId, dateLocale, colors, isDark, styles, handleToggleOption, handleVote, handleAddPollOption, handleToggleConfirm, handleCancelConfirm, handleConfirmPollAction, handleToggleDeadlineHistory],
   );
 
   const keyExtractor = useCallback((item: GroupPollEntity) => item.id, []);

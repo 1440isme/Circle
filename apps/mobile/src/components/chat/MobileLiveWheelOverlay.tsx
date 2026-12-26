@@ -3,12 +3,10 @@ import {
   View,
   StyleSheet,
   TouchableOpacity,
-  TouchableWithoutFeedback,
   Modal,
   Animated,
   Easing,
   useWindowDimensions,
-  Platform,
   ActivityIndicator,
   ScrollView,
   DeviceEventEmitter,
@@ -24,10 +22,8 @@ import {
   Compass,
   X,
   Trophy,
-  Sparkles,
   ArrowLeft,
   Users,
-  Play,
   RotateCw,
   Trash2,
   MoreHorizontal,
@@ -38,11 +34,10 @@ import {
   Plus,
   Shuffle,
   ArrowDownAZ,
-  Check,
-  LogOut,
   BookmarkCheck,
   RotateCcw,
   Share2,
+  Check,
 } from 'lucide-react-native';
 import { LiveWheelSession, LiveWheelItem, LiveWheelParticipant } from '@circle/types';
 import {
@@ -66,15 +61,15 @@ import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useCircleStore } from '../../stores/circle.store';
 
-interface MobileLiveWheelOverlayProps {
-  circleId: string;
-}
-
 import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
-import { locales, getUiExt } from '@circle/shared';
+import {  getUiExt } from '@circle/shared';
+
+interface MobileLiveWheelOverlayProps {
+  circleId: string;
+}
 
 export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ circleId }) => {
   const insets = useSafeAreaInsets();
@@ -250,9 +245,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
     activeCircle && activeCircle.id === circleId && (activeCircle.role === 'OWNER' || activeCircle.role === 'ADMIN'),
   );
   const allowMembersToEdit = session?.allowMembersToEdit ?? false;
-  const isParticipant = Boolean(
-    session?.participants?.some((p) => p.userId === user?.id) || isHost,
-  );
+
   const canEdit = isHost || isCircleAdminOrOwner || allowMembersToEdit;
 
   // Refs đồng bộ tránh stale closure
@@ -574,7 +567,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
       cleanupSocket?.();
       sub.remove();
     };
-  }, [circleId, rotateAnims]);
+  }, [circleId, rotateAnims, user?.id]);
 
   // 3. Resume animation khi mở overlay lên lúc phòng đang quay (chỉ kích hoạt 1 lần cho mỗi phiên)
   const hasResumedSessionRef = useRef<string | null>(null);
@@ -1094,35 +1087,7 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
   };
 
   // 12. Lưu sửa đổi cho tab lựa chọn của vòng
-  const handleSaveWheelOptions = async (wheelId: string) => {
-    if (!canEdit) return;
-    const text = wheelEditingState[wheelId] || '';
-    const title = wheelTitleEditingState[wheelId];
-    const lines = text
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l.length > 0);
 
-    if (lines.length < 2) {
-      Alert.alert(t.common.notice, t.luckyWheel.minOptionsWarning);
-      return;
-    }
-
-    try {
-      await updateWheelApi(circleId, wheelId, {
-        title: title || undefined,
-        options: lines.map((l, idx) => ({
-          optionLabel: l,
-          color: PASTEL_WHEEL_COLORS[idx % PASTEL_WHEEL_COLORS.length]!,
-        })),
-      });
-      const updated = await getActiveLiveWheelApi(circleId);
-      if (updated) setSession(updated);
-      Alert.alert(t.common.notice, getUiExt(locale).optionsSaved);
-    } catch (err: any) {
-      Alert.alert(t.common.error, err?.message || (getUiExt(locale).couldNotSaveOptions));
-    }
-  };
 
   const handleShuffleWheel = (wheelId: string) => {
     if (!canEdit || isSpinning) return;

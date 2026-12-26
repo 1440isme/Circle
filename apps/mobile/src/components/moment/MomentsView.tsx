@@ -1,3 +1,5 @@
+import { useEventCallback } from '@/hooks/use-event-callback';
+import { useEffectEvent } from 'react';
 import { MobileReportDialog } from '../moderation/MobileReportDialog';
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import {
@@ -16,7 +18,6 @@ import {
   NativeScrollEvent,
   Animated,
   Easing,
-  PanResponder,
   Keyboard,
 } from 'react-native';
 import { Avatar } from '../ui/Avatar';
@@ -46,20 +47,12 @@ import { createDownloadResumable, downloadAsync, EncodingType, readAsStringAsync
 import * as MediaLibrary from 'expo-media-library/legacy';
 import { captureRef } from 'react-native-view-shot';
 
-class DualMomentExportError extends Error {}
-
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-const PROGRESS_STROKE_WIDTH = 3;
-const PROGRESS_RADIUS = (SHUTTER_RING_SIZE - PROGRESS_STROKE_WIDTH) / 2;
-const PROGRESS_CIRCUMFERENCE = 2 * Math.PI * PROGRESS_RADIUS;
-
 import {
   Flag,
   Camera,
   RefreshCw,
   Zap,
   ZapOff,
-  Home,
   Send,
   Image as ImageIcon,
   ChevronDown,
@@ -120,6 +113,13 @@ import { MomentVideoPlayer } from './MomentVideoPlayer';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
+class DualMomentExportError extends Error {}
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const PROGRESS_STROKE_WIDTH = 3;
+const PROGRESS_RADIUS = (SHUTTER_RING_SIZE - PROGRESS_STROKE_WIDTH) / 2;
+const PROGRESS_CIRCUMFERENCE = 2 * Math.PI * PROGRESS_RADIUS;
+
 const isExpoGo =
   Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
   (Constants as any).appOwnership === 'expo';
@@ -151,7 +151,6 @@ let useSafeDualCameraReady: () => {
 
 if (!isExpoGo) {
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
     const dualCam = require('expo-dual-camera');
     DualCameraFrontView = dualCam?.DualCameraFrontView;
     DualCameraBackView = dualCam?.DualCameraBackView;
@@ -1023,7 +1022,6 @@ export function MomentsView({
   const momentDraftId = useRef<string | null>(null);
   const draftUploads = useRef<Partial<Record<"main" | "pip", Awaited<ReturnType<typeof uploadMobileMedia>>>>>({});
   const [isSendingMoment, setIsSendingMoment] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [saveProgress, setSaveProgress] = useState<number | null>(null);
   const [outgoingDraft, setOutgoingDraft] = useState<MomentDraftPreview | null>(null);
   const saveInProgress = useRef(false);
@@ -1068,7 +1066,6 @@ export function MomentsView({
   const [permission, requestPermission] = useCameraPermissions();
 
   // Video recording & mode states
-  const [captureMode, setCaptureMode] = useState<'picture' | 'video'>('picture');
   const [isRecordingVideo, setIsRecordingVideo] = useState<boolean>(false);
   const recordingProgressAnim = useRef(new Animated.Value(0)).current;
   const recordingRef = useRef<{
@@ -1314,7 +1311,7 @@ export function MomentsView({
     isMainCameraReady &&
     flashMode &&
     cameraFacing === 'back' &&
-    (captureMode === 'video' || isRecordingVideo);
+    isRecordingVideo;
 
   useEffect(() => {
     if (!shouldBackTorchBeOn) {
@@ -1326,7 +1323,7 @@ export function MomentsView({
       setIsTorchArmed(true);
     }, 80);
     return () => clearTimeout(timer);
-  }, [shouldBackTorchBeOn, captureMode, cameraFacing, cameraSession]);
+  }, [shouldBackTorchBeOn, cameraFacing, cameraSession]);
   const [isCameraHandoffPending, setIsCameraHandoffPending] = useState<boolean>(false);
   const cameraHandoffTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isHardwareConcurrentSupported, setIsHardwareConcurrentSupported] = useState<boolean>(false);
@@ -1385,9 +1382,7 @@ export function MomentsView({
   // Cam trÆ°á»›c: DÆ°á»›i 1x (< 0.04) lÃ  gÃ³c rá»™ng toÃ n cáº£m biáº¿n (dáº¡ng khung icon), 0.06 tÆ°Æ¡ng á»©ng chuáº©n 1.0x (Ä‘á»¡ gáº§n, tá»± nhiÃªn), phÃ³ng Ä‘áº¡i lÃªn tá»›i 5x (0.85)
   // Cam sau: 0.00 tÆ°Æ¡ng á»©ng 0.5x (siÃªu rá»™ng), 0.12 tÆ°Æ¡ng á»©ng 1.0x, 0.95 tÆ°Æ¡ng á»©ng 5.0x
   const FRONT_1X_ZOOM = Math.log(1.25) / Math.log(5);
-  const FRONT_2X_ZOOM = Math.log(2.5) / Math.log(5);
   const BACK_1X_ZOOM = Math.log10(2);
-  const BACK_2X_ZOOM = Math.log10(4);
   const [cameraZoom, setCameraZoom] = useState<number>(FRONT_1X_ZOOM);
   const cameraZoomRef = useRef<number>(FRONT_1X_ZOOM);
   cameraZoomRef.current = cameraZoom;
@@ -1589,10 +1584,12 @@ export function MomentsView({
     return promise;
   };
 
+  const onFetchCurrentLocationSilentlyRequested = useEffectEvent((...args: Parameters<typeof fetchCurrentLocationSilently>) => fetchCurrentLocationSilently(...args));
+
   useEffect(() => {
     if (capturedPhotoUrl) {
       capturedLocationRef.current = null;
-      void fetchCurrentLocationSilently();
+      void onFetchCurrentLocationSilentlyRequested();
     } else {
       momentSendInProgress.current = false;
       momentDraftId.current = null;
@@ -1613,22 +1610,6 @@ export function MomentsView({
   }, [capturedPhotoUrl, capturedMediaType, dualPipPhotoUrl, prepareSquarePhoto, resetSquarePhotos]);
 
   // TÃ­nh toÃ¡n 4 gÃ³c trong pháº¡m vi khung áº£nh momentFrameSize
-  const getPipCornerCoords = (cornerIdx: number) => {
-    const margin = 14;
-    const maxOffset = Math.max(momentFrameSize - PIP_SIZE - margin, margin);
-    switch (cornerIdx % 4) {
-      case 0:
-        return { x: margin, y: margin }; // GÃ³c trÃªn - trÃ¡i
-      case 1:
-        return { x: maxOffset, y: margin }; // GÃ³c trÃªn - pháº£i
-      case 2:
-        return { x: maxOffset, y: maxOffset }; // GÃ³c dÆ°á»›i - pháº£i
-      case 3:
-        return { x: margin, y: maxOffset }; // GÃ³c dÆ°á»›i - trÃ¡i
-      default:
-        return { x: margin, y: margin };
-    }
-  };
 
   const handlePipTapSwap = useCallback(() => {
     triggerSelectionHaptic();
@@ -1648,7 +1629,7 @@ export function MomentsView({
         return next;
       });
     }
-  }, []);
+  }, [BACK_1X_ZOOM, FRONT_1X_ZOOM]);
 
   const handleLivePipDragStart = useCallback(() => {
     acquireHorizontalLock('pip');
@@ -1738,7 +1719,6 @@ export function MomentsView({
     ),
   );
 
-  const disabledPipGesture = useMemo(() => Gesture.Pan().enabled(false), []);
 
   const [isTakingPhoto, setIsTakingPhoto] = useState<boolean>(false);
   const [isScreenFlashing, setIsScreenFlashing] = useState<boolean>(false);
@@ -1755,7 +1735,7 @@ export function MomentsView({
       setFullEmojiTargetMomentId(null);
       setReportMomentId(undefined);
     }
-  }, [isActive, clearHorizontalLocks]);
+  }, [isActive, clearHorizontalLocks, quickCaptureOnly]);
 
   const [captionText, setCaptionText] = useState<string>('');
   const [replyingToAuthor, setReplyingToAuthor] = useState<string | null>(null);
@@ -1765,7 +1745,7 @@ export function MomentsView({
     ? Math.max(30, 80 - (replyingToAuthor.length + 11))
     : 80;
 
-  const handleCaptionChange = (val: string) => {
+  const handleCaptionChange = useEventCallback((val: string) => {
     let sanitized = val;
     const lines = val.split('\n');
     if (lines.length > 2) {
@@ -1775,7 +1755,7 @@ export function MomentsView({
       sanitized = sanitized.slice(0, maxCaptionLength);
     }
     setCaptionText(sanitized);
-  };
+  });
   const [swappedMoments, setSwappedMoments] = useState<Record<string, boolean>>({});
   // LÆ°u gÃ³c PIP ngÆ°á»i xem Ä‘Ã£ tá»± chá»‰nh cho tá»«ng khoáº£nh kháº¯c (momentId -> cornerIndex)
   const [viewerPipCorners, setViewerPipCorners] = useState<Record<string, number>>({});
@@ -1912,7 +1892,7 @@ export function MomentsView({
   const latestMomentIsVideo = isMomentVideoUrl(latestMomentPhoto, latestFeedMoment?.mediaType);
 
   // Real Camera Shutter Action (100% Realtime, Instant & KhÃ´ng bá»‹ giáº­t nháº£y cam)
-  const handleSnapPhoto = async () => {
+  const handleSnapPhoto = useEventCallback(async () => {
     if (!isActive || photoCaptureInProgress.current) return;
     photoCaptureInProgress.current = true;
     triggerMediumHaptic();
@@ -2021,9 +2001,9 @@ export function MomentsView({
       setIsTakingPhoto(false);
       setIsScreenFlashing(false);
     }
-  };
+  });
 
-  const handleStopRecording = () => {
+  const handleStopRecording = useEventCallback(() => {
     const recording = recordingRef.current;
     if (!recording || recording.stopping) return;
     recording.stopRequested = true;
@@ -2039,26 +2019,9 @@ export function MomentsView({
       recordingRef.current = null;
       setIsRecordingVideo(false);
     }
-  };
+  });
 
-  const switchToVideoMode = async () => {
-    if (recordingStateRef.current !== 'idle' || recordingRef.current || isDualMode) return;
-    const request = ++recordingRequestRef.current;
-    if (!permission?.granted) {
-      const result = await requestPermission();
-      if (request !== recordingRequestRef.current) return;
-      if (!result.granted) {
-        showStatusNotice(t.moments.cameraVideoPermissionMsg);
-        return;
-      }
-    }
-    if (request === recordingRequestRef.current && recordingStateRef.current === 'idle') {
-      triggerMediumHaptic();
-      setCaptureMode('video');
-    }
-  };
-
-  const startVideoRecording = async () => {
+  const startVideoRecording = useEventCallback(async () => {
     if (isDualMode) {
       triggerMediumHaptic();
       showStatusNotice(t.moments.dualRecordingUnavailable);
@@ -2116,9 +2079,9 @@ export function MomentsView({
       recordingProgressAnim.stopAnimation();
       recordingProgressAnim.setValue(0);
     }
-  };
+  });
 
-  const handleFlipCamera = () => {
+  const handleFlipCamera = useEventCallback(() => {
     setCameraFacing((prev) => {
       const next = prev === 'front' ? 'back' : 'front';
       const nextZoom = next === 'front' ? FRONT_1X_ZOOM : BACK_1X_ZOOM;
@@ -2127,13 +2090,13 @@ export function MomentsView({
       setCameraZoom(nextZoom);
       return next;
     });
-  };
+  });
 
   const handleToggleFlash = () => {
     setFlashMode((prev) => !prev);
   };
 
-  const handleToggleZoom = () => {
+  const handleToggleZoom = useEventCallback(() => {
     triggerSelectionHaptic();
     if (cameraFacing === 'front') {
       // Front camera: toggle only between 0.8x (widest full sensor) and 1x.
@@ -2150,9 +2113,9 @@ export function MomentsView({
         return nextZoom;
       });
     }
-  };
+  });
 
-  const handleToggleDualMode = () => {
+  const handleToggleDualMode = useEventCallback(() => {
     triggerSelectionHaptic();
     if (cameraHandoffTimerRef.current) {
       clearTimeout(cameraHandoffTimerRef.current);
@@ -2179,7 +2142,7 @@ export function MomentsView({
       cameraHandoffTimerRef.current = null;
       setIsCameraHandoffPending(false);
     }, 180);
-  };
+  });
 
   const handleRetake = () => {
     if (momentSendInProgress.current) return;
@@ -2196,7 +2159,7 @@ export function MomentsView({
     locationPromiseRef.current = null;
   };
 
-  const handleSendMoment = async () => {
+  const handleSendMoment = useEventCallback(async () => {
     if (!capturedPhotoUrl || targetCircleIds.length === 0 || momentSendInProgress.current) return;
     momentSendInProgress.current = true;
     setIsSendingMoment(true);
@@ -2229,19 +2192,10 @@ export function MomentsView({
           locationTimeout = setTimeout(() => resolve(null), 1500);
         }),
       ]) : Promise.resolve(locationAtSend);
-      let mainProgress = 0;
-      let pipProgress = pip ? 0 : 1;
-      const updateCombinedUploadProgress = () => {
-        setUploadProgress(pip ? (mainProgress + pipProgress) / 2 : mainProgress);
-      };
-      setUploadProgress(0);
       const uploadPart = async (part: 'main' | 'pip', uri: string, contentType: string, fileName?: string) => {
         const cached = draftUploads.current[part];
         if (cached) {
           if (__DEV__) uploadBreakdown[part] = { cached: true };
-          if (part === 'main') mainProgress = 1;
-          else pipProgress = 1;
-          updateCombinedUploadProgress();
           return cached;
         }
         const prepareStartedAt = performance.now();
@@ -2259,11 +2213,6 @@ export function MomentsView({
           momentDraftId: isVideo ? undefined : draftId,
           momentPart: isVideo ? undefined : part,
           onTiming,
-          onProgress: (p) => {
-            if (part === 'main') mainProgress = p;
-            else pipProgress = p;
-            updateCombinedUploadProgress();
-          },
         });
         draftUploads.current[part] = uploaded;
         return uploaded;
@@ -2340,9 +2289,9 @@ export function MomentsView({
     } finally {
       clearTimeout(locationTimeout);
       setIsSendingMoment(false);
-      setUploadProgress(null);
+
     }
-  };
+  });
 
 
   const handleSetScrollEnabled = useCallback((enabled: boolean) => {
@@ -2427,12 +2376,12 @@ export function MomentsView({
     setCurrentPageIndex(1);
   };
 
-  const scrollToCamera = () => {
+  const scrollToCamera = useEventCallback(() => {
     setIsFilterDropdownOpen(false);
     flatListRef.current?.scrollToIndex({ index: 0, animated: true });
     setCurrentPageIndex(0);
     if (!flatListRef.current) updateFeedFilterVisibility(false);
-  };
+  });
 
   const previewPhoto = capturedPhotoUrl || null;
   const visibleDraft = outgoingDraft?.circleId === circleId ? outgoingDraft : null;
@@ -3128,7 +3077,7 @@ export function MomentsView({
                 <>
                   {/* Top Overlay Controls inside Camera: Flash (Left), Zoom (Right) */}
                   <View style={styles.cameraInnerTopBar} pointerEvents="box-none">
-                    {!(captureMode === 'video' && cameraFacing === 'front') ? (
+                    {!(isRecordingVideo && cameraFacing === 'front') ? (
                       <TouchableOpacity
                         activeOpacity={0.8}
                         onPress={handleToggleFlash}
@@ -3346,7 +3295,7 @@ export function MomentsView({
                       style={[
                         styles.momentMainShutterInner,
                         {
-                          backgroundColor: isRecordingVideo || captureMode === 'video' ? colors.danger : colors.primary,
+                          backgroundColor: isRecordingVideo ? colors.danger : colors.primary,
                         },
                       ]}
                     >
@@ -3651,106 +3600,7 @@ export function MomentsView({
         onOpenReactionPicker={setQuickReactionTargetId}
       />
     );
-  }, [
-    windowWidth,
-    listHeight,
-    keyboardShiftAnim,
-    replyingToAuthor,
-    colors,
-    isDark,
-    momentFrameSize,
-    capturedPhotoUrl,
-    latestMomentPhoto,
-    latestMomentIsVideo,
-    isTakingPhoto,
-    isScreenFlashing,
-    capturedMediaType,
-    dualPipPhotoUrl,
-    livePipGesture,
-    livePipAnimatedStyle,
-    dualBackLayerAnimatedStyle,
-    dualFrontLayerAnimatedStyle,
-    isDualMode,
-    canUseNativeConcurrent,
-    isCheckingDualSupport,
-    isRetryingDual,
-    useSequentialDual,
-    handleDualFrontReady,
-    handleDualBackReady,
-    handleDualFrontError,
-    handleDualBackError,
-    acquireHorizontalLock,
-    releaseHorizontalLock,
-    cameraFacing,
-    cameraSession,
-    captureMode,
-    startVideoRecording,
-    switchToVideoMode,
-    user?.id,
-    members,
-    user?.profile?.displayName,
-    isActive,
-    currentPageIndex,
-    isGridViewActive,
-    swapping,
-    captionText,
-    isActionProcessing,
-    isSendingMoment,
-    handleSendMoment,
-    queuedMoment?.processingStatus,
-    retryMomentProcessing,
-    permission,
-    requestPermission,
-    cameraPinchGesture,
-    cameraZoom,
-    flashMode,
-    displayZoomText,
-    momentCardWidth,
-    isRecordingVideo,
-    selectedMemberId,
-    selectedFilterName,
-    renderLoadMoreMoments,
-    circleName,
-    showStatusNotice,
-    t.moments.dualRecordingUnavailable,
-    t.moments.emptyCircleTitle,
-    t.moments.noMomentsFromFilter,
-    t.moments.switchToMomentsTabHint,
-    locale,
-    swappedMoments,
-    viewerPipCorners,
-    activeReplyMomentId,
-    chatReplyText,
-    replyMomentMutation.isPending,
-    handleOpenActionMenuForMoment,
-    t.chat.moreActions,
-    hiddenArtworkId,
-    incomingFeed,
-    transition?.to,
-    targetArtworkOpacity,
-    markFeedArtworkLoaded,
-    registerFeedArtwork,
-    handleSetScrollEnabled,
-    handleCornerChange,
-    handleSwap,
-    handleOpenChatReply,
-    handleReplyWithPhoto,
-    handleSendChatReply,
-    handleCancelChatReply,
-    handleSelectReactors,
-    handleReactMoment,
-    setQuickReactionTargetId,
-    quickCaptureOnly,
-    availableCircles,
-    selectAllCircles,
-    selectedCircleIds,
-    targetCircleIds,
-    handleSelectAllCircles,
-    handleToggleCircleSelection,
-    t.moments.allCirclesShort,
-    t.moments.sendToAllCircles,
-    t.moments.sendToCircles,
-  ]);
+  }, [windowWidth, listHeight, momentCardWidth, colors, locale, user?.id, members, swappedMoments, viewerPipCorners, activeReplyMomentId, keyboardShiftAnim, chatReplyText, replyMomentMutation.isPending, handleOpenActionMenuForMoment, t.chat.moreActions, t.moments.replyToAuthorPrefix, t.moments.switchToMomentsTabHint, t.moments.cameraPermissionTitle, t.moments.cameraPermissionDesc, t.moments.grantCameraBtn, t.moments.addMessagePlaceholder, t.moments.retake, t.moments.retakePhoto, t.moments.sendToAllCircles, t.moments.sendToCircles, t.moments.sendToCircle, t.moments.allCirclesShort, t.moments.historyTitle, t.moments.videoRecordingError, t.moments.dualRecordingUnavailable, t.moments.processingFailed, t.moments.processing, t.moments.emptyCircleTitle, t.moments.noMomentsFromFilter, t.moments.allMoments, t.moments.addMoment, t.storage.uploadFailed, t.common.sending, t.common.retry, hiddenArtworkId, incomingFeed, markFeedArtworkLoaded, transition?.to, targetArtworkOpacity, registerFeedArtwork, handleSetScrollEnabled, handleCornerChange, handleSwap, handleOpenChatReply, handleReplyWithPhoto, handleSendChatReply, handleCancelChatReply, handleSelectReactors, handleReactMoment, replyingToAuthor, isDark, cameraPinchGesture, momentFrameSize, capturedPhotoUrl, capturedMediaType, dualPipPhotoUrl, livePipGesture, livePipAnimatedStyle, isActive, currentPageIndex, isGridViewActive, swapping, permission?.granted, isDualMode, useSequentialDual, isCheckingDualSupport, isRetryingDual, canUseNativeConcurrent, cameraFacing, dualBackLayerAnimatedStyle, cameraZoom, BACK_1X_ZOOM, flashMode, handleDualBackReady, handleDualBackError, dualFrontLayerAnimatedStyle, FRONT_1X_ZOOM, handleDualFrontReady, handleDualFrontError, cameraSession, isTorchArmed, isScreenFlashing, requestPermission, isTakingPhoto, isRecordingVideo, handleToggleZoom, displayZoomText, captionText, handleCaptionChange, maxCaptionLength, isSendingMoment, targetCircleIds.length, quickCaptureOnly, selectAllCircles, circleName, handleSendMoment, handleToggleDualMode, progressStrokeOffset, handleFlipCamera, availableCircles, handleSelectAllCircles, latestMomentPhoto, latestMomentIsVideo, handleStopRecording, showStatusNotice, startVideoRecording, handleSnapPhoto, selectedCircleIds, handleToggleCircleSelection, queuedMoment?.processingStatus, retryMomentProcessing, selectedMemberId, selectedFilterName, renderLoadMoreMoments, scrollToCamera, setSelectedMemberId]);
 
   return (
     <View

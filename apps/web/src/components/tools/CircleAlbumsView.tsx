@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import { SearchInput } from '../ui/TextInput';
 import { LoadingIndicator } from '../ui/LoadingIndicator';
 import { Avatar } from '../ui/Avatar';
@@ -104,7 +105,7 @@ function HubMediaThumbnail({
   if (!video) {
     const imgSrc = fallbackToRaw ? resolvedUrl : transformedUrl;
     return (
-      <img
+      <NextImage unoptimized width={320} height={320}
         src={imgSrc}
         alt={label}
         loading="lazy"
@@ -2078,7 +2079,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                         }}
                         className="group relative aspect-square rounded-2xl overflow-hidden bg-circle-wash dark:bg-circle-dark-wash cursor-pointer border border-circle-hairline/80 dark:border-circle-dark-hairline/80 shadow-2xs hover:shadow-md transition-all hover:border-circle-primary/50"
                       >
-                        <img
+                        <NextImage unoptimized width={960} height={960}
                           src={withGridImageTransform(photo.fileUrl)}
                           alt={photo.caption || t.collab.albumPhotoFallback}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -2533,7 +2534,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                           className="group shrink-0 w-44 sm:w-52 h-36 rounded-2xl border border-circle-hairline/80 dark:border-circle-dark-hairline/80 bg-white dark:bg-circle-dark-canvas overflow-hidden cursor-pointer shadow-2xs hover:shadow-md transition-all hover:border-circle-sage/50 relative flex flex-col justify-end p-3"
                         >
                           {coverPhoto && !isCoverBroken ? (
-                            <img
+                            <NextImage unoptimized width={960} height={960}
                               src={withGridImageTransform(coverPhoto)}
                               alt={album.albumTitle}
                               className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

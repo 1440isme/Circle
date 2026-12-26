@@ -310,6 +310,25 @@ export class ChatService {
   /**
    * GET /api/v1/channels/:channelId/messages — Cursor-based message pagination
    */
+  // Share the pending database read only. Authorization and formatting stay per request.
+  private readonly pendingPages = new Map<
+    string,
+    Promise<Prisma.MessageGetPayload<{ include: typeof MESSAGE_INCLUDE }>[]>
+  >();
+
+  private async readPage(key: string, query: Pick<Prisma.MessageFindManyArgs, 'where' | 'take' | 'skip' | 'cursor' | 'orderBy'>) {
+    const pending = this.pendingPages.get(key);
+    if (pending) return pending;
+
+    const page = Promise.resolve(this.prisma.message.findMany({ ...query, include: MESSAGE_INCLUDE }));
+    this.pendingPages.set(key, page);
+    try {
+      return await page;
+    } finally {
+      this.pendingPages.delete(key);
+    }
+  }
+
   async getChannelMessages(
     userId: string,
     channelId: string,
@@ -376,18 +395,17 @@ export class ChatService {
     }
 
     const order = cursor && direction === 'after' ? 'asc' : 'desc';
-    const rawMessages = await this.prisma.message.findMany({
+    const pageKey = JSON.stringify([channelId, member.clearedChatAt, limit, cursor, order]);
+    const page = await this.readPage(pageKey, {
       where: baseWhere,
       take: limit + 1,
       ...(cursor && { skip: 1, cursor: { id: cursor } }),
       orderBy: [{ sentAt: order }, { id: order }],
-      include,
     });
 
-    const hasMore = rawMessages.length > limit;
-    if (hasMore) {
-      rawMessages.pop();
-    }
+    const hasMore = page.length > limit;
+    // Each caller owns the array it reverses for display.
+    const rawMessages = page.slice(0, limit);
 
     const nextCursor = hasMore ? rawMessages.at(-1)?.id ?? null : null;
 

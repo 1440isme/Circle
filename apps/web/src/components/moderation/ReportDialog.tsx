@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -24,12 +25,12 @@ export function EvidenceText({ evidence }: { evidence: ReportEvidence }) {
       {evidence.content && <p className="whitespace-pre-wrap break-words">{evidence.content}</p>}
       {safeUrl && isImage && (
         <a href={safeUrl} target="_blank" rel="noreferrer" className="block w-fit">
-          <img
+          <NextImage unoptimized width={960} height={960}
             src={safeUrl}
             alt={evidence.fileName || t.attachment}
             loading="lazy"
             decoding="async"
-            className="max-h-56 w-auto rounded-xl border border-circle-hairline dark:border-circle-dark-hairline object-cover"
+            className="h-auto max-h-56 w-auto rounded-xl border border-circle-hairline dark:border-circle-dark-hairline object-cover"
           />
         </a>
       )}

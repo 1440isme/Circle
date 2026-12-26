@@ -14,7 +14,7 @@ import { getPollApi, votePollApi, addPollOptionApi } from '../../services/circle
 import { ApiError } from '../../services/api';
 import { getMobileSocket } from '../../services/socket';
 import { GroupPollEntity } from '@circle/types';
-import { formatCollabActivityLog, hasPollEnded, schedulePollDeadlineTick, locales, getUiExt } from '@circle/shared';
+import { formatCollabActivityLog, hasPollEnded, schedulePollDeadlineTick, getUiExt } from '@circle/shared';
 import { MobileChatActivityCard } from './MobileChatActivityCard';
 import { MobilePollVoterStack, MobilePollVotersSheet } from '../tools/MobilePollVoters';
 
@@ -117,7 +117,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
   }, [circleId, pollId, t.collab.loadPollsError]);
 
   const [pollClock, setPollClock] = useState(() => Date.now());
-  useEffect(() => schedulePollDeadlineTick(poll, () => setPollClock(Date.now())), [poll?.deadline, poll?.isClosed]);
+  useEffect(() => schedulePollDeadlineTick(poll, () => setPollClock(Date.now())), [poll]);
 
   const question = poll?.question || initialQuestion || t.collab.pollTitle;
   const isClosed = Boolean(poll && hasPollEnded(poll, pollClock));
@@ -153,7 +153,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
   const [isAddingOption, setIsAddingOption] = useState(false);
   const [newOptionText, setNewOptionText] = useState('');
   const [isAddingPending, setIsAddingPending] = useState(false);
-  const [changeLogs, setChangeLogs] = useState<Array<{ id: string; memberKey: string; text: string }>>([]);
+  const [changeLogs, setChangeLogs] = useState<{ id: string; memberKey: string; text: string }[]>([]);
   const prevVotesByMemberRef = useRef<Map<string, string> | null>(null);
   const ballot = (draftVotes ?? []).filter((id) => options.some((option) => option.id === id));
   const hasBallotChange =
@@ -196,7 +196,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
     });
 
     if (prevVotesByMemberRef.current !== null) {
-      const additions: Array<{ id: string; memberKey: string; text: string }> = [];
+      const additions: { id: string; memberKey: string; text: string }[] = [];
       currentByMember.forEach((entry, memberKey) => {
         const prevSummary = prevVotesByMemberRef.current?.get(memberKey);
         const nextSummary = entry.optionNames.join(', ');
@@ -213,7 +213,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
       }
     }
     prevVotesByMemberRef.current = nextSummaryMap;
-  }, [poll?.options, poll?.isAnonymous, user?.id, t.collab.meLabel, t.collab.memberDefault]);
+  }, [poll?.options, poll?.isAnonymous, user?.id, t.collab.meLabel, t.collab.memberDefault, locale]);
 
   // Per-action activity log recorded by the server (issue #148): one line
   // per action, in order. Falls back to logs derived from the current
@@ -252,7 +252,7 @@ export const MobileChatPollCard: React.FC<MobileChatPollCardProps> = ({
     });
 
     const changedKeys = new Set(changeLogs.map((c) => c.memberKey));
-    const logs: Array<{ id: string; text: string }> = [];
+    const logs: { id: string; text: string }[] = [];
     byMember.forEach((entry, memberKey) => {
       if (changedKeys.has(memberKey)) return;
       const summary = entry.optionNames.join(', ');

@@ -3,7 +3,6 @@ import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   TouchableOpacity,
-  StyleSheet,
   ScrollView,
   KeyboardAvoidingView,
   Platform,
@@ -64,8 +63,8 @@ export function PasswordRecoveryWizard({
   const pinInputRef = useRef<React.ElementRef<typeof TextInput>>(null);
 
   useEffect(() => {
-    if (initialEmail && !email) {
-      setEmail(initialEmail);
+    if (initialEmail) {
+      setEmail((current) => current || initialEmail);
     }
   }, [initialEmail]);
 

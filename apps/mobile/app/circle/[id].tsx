@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useEffectEvent } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View,
   StyleSheet,
@@ -10,8 +11,6 @@ import {
   Modal,
   LayoutAnimation,
   UIManager,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
   BackHandler,
 } from 'react-native';
 import PagerView, {
@@ -26,7 +25,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter, Stack } from 'expo-rou
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
-  Users,
   MessageSquare,
   Camera,
   Layers,
@@ -56,7 +54,6 @@ import {
 } from '../../src/hooks/use-call-queries';
 import { useEdgeSwipeDismiss } from '../../src/hooks/use-edge-swipe';
 import { triggerSelectionHaptic, triggerSuccessHaptic } from '../../src/services/sound.service';
-import { subscribeSocketConnection, getMobileSocket } from '../../src/services/socket';
 import { CallType, CallSessionDetailEntity, HomeSummaryResponse } from '@circle/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { mobileApiRequest } from '../../src/services/api';
@@ -363,9 +360,11 @@ function CircleWorkspaceScreenContent() {
     }
   }, [tool, handleSectionSelect]);
 
+  const onHandleStartCallRequested = useEffectEvent((...args: Parameters<typeof handleStartCall>) => handleStartCall(...args));
+
   useEffect(() => {
     if (openCall === 'audio' || openCall === 'video') {
-      void handleStartCall(openCall);
+      void onHandleStartCallRequested(openCall);
     }
   }, [openCall]);
 

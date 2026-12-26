@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Image as ImageIcon, RefreshCw, X, Download } from 'lucide-react';
@@ -219,7 +220,7 @@ export const MomentCardChatEmbed: React.FC<MomentCardChatEmbedProps> = ({
               className="w-full h-full object-cover rounded-[18px]"
             />
           ) : (
-            <img
+            <NextImage unoptimized width={960} height={960}
               src={displayMain}
               alt={caption || authorName}
               className="w-full h-full object-cover rounded-[18px]"
@@ -263,7 +264,7 @@ export const MomentCardChatEmbed: React.FC<MomentCardChatEmbedProps> = ({
             className={`absolute ${pipCornerClasses} z-20 w-[60px] h-[60px] rounded-[14px] border-2 border-circle-primary shadow-lg overflow-hidden bg-stone-900 transition-transform hover:scale-105 active:scale-95 group/pip`}
             title={t.moments.swapPhotoTitle}
           >
-            <img
+            <NextImage unoptimized width={960} height={960}
               src={displayPip}
               alt="PiP"
               className="w-full h-full object-cover"
@@ -349,7 +350,7 @@ export const MomentCardChatEmbed: React.FC<MomentCardChatEmbedProps> = ({
                   className="w-full h-full object-cover rounded-[28px]"
                 />
               ) : (
-                <img
+                <NextImage unoptimized width={960} height={960}
                   src={displayMain}
                   alt="Moment Preview"
                   className="w-full h-full object-cover rounded-[28px]"
@@ -364,7 +365,7 @@ export const MomentCardChatEmbed: React.FC<MomentCardChatEmbedProps> = ({
                   className={`absolute ${pipModalCornerClasses} z-20 w-[96px] h-[96px] rounded-[18px] border-2 border-circle-primary shadow-xl overflow-hidden bg-stone-900 transition-transform hover:scale-105 active:scale-95 group/pip`}
                   title={t.moments.swapPhotoTitle}
                 >
-                  <img
+                  <NextImage unoptimized width={960} height={960}
                     src={displayPip}
                     alt="PiP"
                     className="w-full h-full object-cover"

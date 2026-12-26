@@ -102,9 +102,7 @@ const NotificationRow = React.memo(function NotificationRow({
   onDelete: (item: NotificationEntity) => void;
   formatRelativeTime: (dateStr: string) => string;
 }) {
-  const { colors, resolvedTheme } = useThemeStore();
-  const isDark = resolvedTheme === 'dark';
-  const glassTheme = getGlassTheme(isDark);
+  const { colors } = useThemeStore();
   const locale = useLanguageStore((s) => s.locale);
   const rootT = useLanguageStore((s) => s.t);
 

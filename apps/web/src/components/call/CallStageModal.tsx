@@ -47,8 +47,8 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({
   const pipPlaceholderRef = useRef<Comment | null>(null);
 
   useEffect(() => {
+    const node = stageContentRef.current;
     return () => {
-      const node = stageContentRef.current;
       const placeholder = pipPlaceholderRef.current;
       if (node && placeholder?.parentNode) {
         placeholder.parentNode.insertBefore(node, placeholder);

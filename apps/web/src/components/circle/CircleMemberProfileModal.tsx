@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { Avatar } from '../ui/Avatar';
@@ -104,12 +105,12 @@ export const CircleMemberProfileModal: React.FC<CircleMemberProfileModalProps> =
           className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90 p-4"
           onClick={() => setPreviewAvatar(null)}
         >
-          <img
+          <NextImage unoptimized width={960} height={960}
             src={previewAvatar.url}
             alt={previewAvatar.name}
             loading="lazy"
             decoding="async"
-            className="max-h-[85vh] max-w-[90vw] rounded-xl object-contain"
+            className="h-auto max-h-[85vh] max-w-[90vw] rounded-xl object-contain"
           />
         </div>
       )}

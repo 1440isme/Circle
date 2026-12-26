@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import {
@@ -383,6 +384,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
     },
     [
       isSubmitting,
+      isUploading,
       t.chat.fileSizeLimit,
       uploadMedia,
       circleId,
@@ -897,7 +899,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           <div className="mb-2 flex items-center justify-between rounded-xl chat-composer-reply-banner px-3 py-1.5 text-xs border animate-in fade-in duration-150">
             <div className="flex items-center gap-2 truncate min-w-0 flex-1">
               {replyAttachment.url ? (
-                <img
+                <NextImage unoptimized width={24} height={24}
                   src={replyAttachment.url}
                   alt="preview"
                   loading="lazy"
@@ -971,7 +973,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         attachedFile.isImage || attachedFile.isVideo ? (
           <div className="mb-2 relative inline-block rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/80 dark:bg-circle-dark-canvas/80 overflow-hidden shadow-sm animate-in fade-in duration-100">
             {attachedFile.isImage ? (
-              <img
+              <NextImage unoptimized width={160} height={160}
                 src={attachedFile.previewUrl}
                 alt="preview"
                 loading="lazy"

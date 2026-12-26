@@ -75,12 +75,12 @@ function toLocalDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function buildNextSevenDays(locale: string): Array<{
+function buildNextSevenDays(locale: string): {
   key: string;
   weekdayLabel: string;
   dayNumber: string;
   isToday: boolean;
-}> {
+}[] {
   const intlLocale = locale === 'vi' ? 'vi-VN' : 'en-US';
   const weekdayFmt = new Intl.DateTimeFormat(intlLocale, { weekday: 'short' });
   const now = new Date();
@@ -171,22 +171,18 @@ export default function HomeScreen() {
   const upcomingEvents = useMemo(() => {
     const rawEvents = homeSummary?.upcomingEvents ?? [];
     if (rawEvents.length === 0) {
-      return [] as Array<
-        CalendarEventEntity & {
+      return [] as (CalendarEventEntity & {
           circleName?: string;
           circleAvatarUrl?: string | null;
           circleId: string;
-        }
-      >;
+        })[];
     }
 
-    const collected: Array<
-      CalendarEventEntity & {
+    const collected: (CalendarEventEntity & {
         circleName?: string;
         circleAvatarUrl?: string | null;
         circleId: string;
-      }
-    > = [];
+      })[] = [];
     const now = new Date();
     const nowMs = now.getTime();
     const sevenDayEnd = new Date(
