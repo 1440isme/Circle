@@ -107,9 +107,6 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       CIRCLE_E2E_ISOLATED: "1"
-      DATABASE_URL: postgresql://postgres:test-${{ github.run_id }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/circle_e2e
-      DIRECT_DATABASE_URL: postgresql://postgres:test-${{ github.run_id }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/circle_e2e
-      REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}
       APP_URL: http://localhost:3000
       API_URL: http://localhost:4000
       TURNSTILE_ENABLED: "false"
@@ -122,6 +119,15 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The job context is not available in job-level env, so service ports are resolved here.
+      - name: Point the stack at the disposable services
+        run: |
+          db="postgresql://postgres:test-${{ github.run_id }}@127.0.0.1:${{ job.services.postgres.ports[5432] }}/circle_e2e"
+          {
+            echo "DATABASE_URL=$db"
+            echo "DIRECT_DATABASE_URL=$db"
+            echo "REDIS_URL=redis://127.0.0.1:${{ job.services.redis.ports[6379] }}"
+          } >> "$GITHUB_ENV"
       - name: Generate credentials for this run
         run: |
           for name in CIRCLE_E2E_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET WEB_LOGIN_PROXY_SECRET; do

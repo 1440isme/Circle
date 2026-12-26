@@ -10887,7 +10887,7 @@
 - **Official Source Checked:** Repository source, use-case acceptance criteria and GitHub Actions configuration.
 - **Tests:** Acceptance 66/66, Jest 602/602, Playwright 34/34, type checks and web lint passed locally.
 - **Security & License Check:** Tokens issued before a credential change stay rejected. Rate limits stay enabled. Test credentials are generated per run. No dependencies added.
-- **AI Errors / Hallucinations Found:** Two overlapping local replays caused false failures. They were discarded and one clean replay was used.
+- **AI Errors / Hallucinations Found:** Two overlapping local replays caused false failures. They were discarded and one clean replay was used. The first CI version read service ports from the `job` context in job-level `env`, which GitHub rejects; the ports are now set in a step.
 - **Commit:** This branch
 - **PR:** Linked to #297
 
