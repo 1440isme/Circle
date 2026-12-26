@@ -159,13 +159,13 @@ import androidx.camera.core.UseCaseGroup`,
 
                 val backConfig = ConcurrentCamera.SingleCameraConfig(
                     backSelector,
-                    lifecycleOwner,
-                    backGroup
+                    backGroup,
+                    lifecycleOwner
                 )
                 val frontConfig = ConcurrentCamera.SingleCameraConfig(
                     frontSelector,
-                    lifecycleOwner,
-                    frontGroup
+                    frontGroup,
+                    lifecycleOwner
                 )
 
                 val concurrentCamera = provider.bindToLifecycle(listOf(backConfig, frontConfig))
@@ -261,7 +261,7 @@ import androidx.camera.core.UseCaseGroup`,
         )`,
   },
   {
-    marker: 'val exif = androidx.exifinterface.media.ExifInterface(file.absolutePath)',
+    marker: 'val exif = android.media.ExifInterface(file.absolutePath)',
     find: `                if (quality < 1.0) {
                     try {
                         val bitmap = BitmapFactory.decodeFile(file.absolutePath)
@@ -273,28 +273,28 @@ import androidx.camera.core.UseCaseGroup`,
                 }`,
     replace: `                if (quality < 1.0) {
                     try {
-                        val exif = androidx.exifinterface.media.ExifInterface(file.absolutePath)
+                        val exif = android.media.ExifInterface(file.absolutePath)
                         val orientation = exif.getAttributeInt(
-                            androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
-                            androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
+                            android.media.ExifInterface.TAG_ORIENTATION,
+                            android.media.ExifInterface.ORIENTATION_NORMAL
                         )
                         val rawBitmap = BitmapFactory.decodeFile(file.absolutePath)
                         if (rawBitmap != null) {
                             val matrix = android.graphics.Matrix()
                             when (orientation) {
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_TRANSPOSE -> {
+                                android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+                                android.media.ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+                                android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+                                android.media.ExifInterface.ORIENTATION_TRANSPOSE -> {
                                     matrix.setRotate(90f)
                                     matrix.postScale(-1f, 1f)
                                 }
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_TRANSVERSE -> {
+                                android.media.ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+                                android.media.ExifInterface.ORIENTATION_TRANSVERSE -> {
                                     matrix.setRotate(270f)
                                     matrix.postScale(-1f, 1f)
                                 }
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(270f)
+                                android.media.ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(270f)
                             }
                             val finalBitmap = if (!matrix.isIdentity) {
                                 android.graphics.Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true)
