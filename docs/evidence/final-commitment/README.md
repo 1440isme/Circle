@@ -1,7 +1,7 @@
-# BẢN CAM KẾT SẢN PHẨM CUỐI CÙNG & BỘ METRIC ĐÁNH GIÁ
-## Thư mục Lưu trữ Bản Cam kết Nghiệm thu — CIRCLE
+# Product commitment evidence
 
-Thư mục này lưu trữ bản cam kết chính thức giữa Nhóm sinh viên thực hiện và Giảng viên hướng dẫn:
-- Cam kết 100% tính năng hoạt động thực tế (không dùng mock data hay video quay sẵn).
-- Bộ 8 chỉ số đo lường định lượng theo chuẩn Level 5 của Rubric.
-- Báo cáo chi tiết: [`docs/submission-hcmute/04-ban-cam-ket-san-pham-va-bo-metric-danh-gia.md`](../submission-hcmute/04-ban-cam-ket-san-pham-va-bo-metric-danh-gia.md).
+**Status (2026-12-26): no signed copy on file.**
+
+The commitment text and the 25 metrics are in [`04-ban-cam-ket-san-pham-va-bo-metric-danh-gia.md`](../../submission-hcmute/04-ban-cam-ket-san-pham-va-bo-metric-danh-gia.md).
+That file entered Git on 2026-11-18, after the 50% milestone (about 2026-10-22). If an earlier signed copy exists, ask the
+supervisor for it and keep the scan outside this public repository when it contains personal data.

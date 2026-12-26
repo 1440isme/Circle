@@ -1,0 +1,42 @@
+@startuml circle-workspace-usecase
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam nodesep 22
+skinparam ranksep 75
+
+actor "Circle Member" as Member
+
+rectangle "Hệ thống CIRCLE — Giao tiếp & Công cụ cộng tác nhóm" {
+  package "Giao tiếp & Chia sẻ Realtime" {
+    usecase "UC15: Đăng và xem khoảnh khắc" as UC15
+    usecase "UC16: Xem & tương tác khoảnh khắc" as UC16
+    usecase "UC17: Nhắn tin nhóm đa phương tiện" as UC17
+    usecase "UC18: Quản lý & tra cứu tin nhắn" as UC18
+    usecase "UC19: Gọi thoại / video nhóm" as UC19
+  }
+
+  package "Công cụ cộng tác nhóm" {
+    usecase "UC20: Quản lý kho lưu trữ" as UC20
+    usecase "UC21: Tạo và tham gia bình chọn" as UC21
+    usecase "UC22: Tạo và tham gia vòng quay" as UC22
+    usecase "UC23: Quản lý Lịch sự kiện & RSVP" as UC23
+    usecase "UC24: Quản lý bảng kế hoạch" as UC24
+    usecase "UC25: Chia sẻ vị trí trực tiếp" as UC25
+    usecase "UC26: Gửi bài viết ẩn danh" as UC26
+  }
+}
+
+Member -- UC15
+Member -- UC16
+Member -- UC17
+Member -- UC18
+Member -- UC19
+Member -- UC20
+Member -- UC21
+Member -- UC22
+Member -- UC23
+Member -- UC24
+Member -- UC25
+Member -- UC26
+@enduml
