@@ -53,7 +53,7 @@ All five required weekly progress reports for the W01–W05 checkpoint are prese
 | **TC2.5** | ≥4 test layers, core coverage ≥70%, 100% CI pass, 0 Critical bugs | Baseline: 370/370 backend Jest tests passing, **51.83% statements / 53.45% lines**; raising to ≥70% + Playwright E2E in `#23` | IN PROGRESS (`#23`) |
 | **TC2.6** | ≥6 CI/CD stages, green ≥90%, ≥10 auto-deploys, HTTPS VPS + monitoring | CI gates active; full CI/CD + k6 benchmark + Traefik VPS deployment in `#24` | IN PROGRESS (`#24`) |
 | **TC2.7** | ≥10 real users, TCR ≥90%, SUS ≥80, before/after iteration | Planned & structured in [11-bao-cao-thuc-nghiem-nguoi-dung-sus-va-cai-tien.md](../../submission-hcmute/11-bao-cao-thuc-nghiem-nguoi-dung-sus-va-cai-tien.md); execution in `#25` | PENDING (`#25`) |
-| **TC3–TC5** | Defense rehearsal, thesis formatting, similarity ≤20%, Q&A readiness | [Bao-cao-TLCN.md](../../thesis/Bao-cao-TLCN.md) & [docs/submission-hcmute/README.md](../../submission-hcmute/README.md); final defense prep in `#25` | IN PROGRESS (`#25`) |
+| **TC3–TC5** | Defense rehearsal, thesis formatting, similarity ≤20%, Q&A readiness | [Thesis report](../../thesis/BaoCao-TLCN-CIRCLE.docx) & [docs/submission-hcmute/README.md](../../submission-hcmute/README.md); final defense prep in `#25` | IN PROGRESS (`#25`) |
 
 ---
 
