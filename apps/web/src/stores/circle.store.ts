@@ -116,7 +116,8 @@ export const useCircleStore = create<CircleState>()(
         activeCircleId: mergedCircle.id,
         activeCircleView: state.activeCircleId === mergedCircle.id ? state.activeCircleView : 'chat',
         activeChannelId: defaultChannelId,
-        isMobileDrawerOpen: false,
+        // A data refresh of the same Circle must not close a drawer the member just opened.
+        isMobileDrawerOpen: state.activeCircleId === mergedCircle.id && state.isMobileDrawerOpen,
       };
     });
   },
