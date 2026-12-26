@@ -10880,12 +10880,12 @@
 - **Related Issue:** #297
 - **Purpose:** Stop the API from rejecting new sessions after activation or a password change, and run the acceptance and browser suites in CI.
 - **Prompt Summary:** Complete the verifiable Level 5 gaps; add Playwright to CI; publish the result for peer review.
-- **Files Affected:** apps/backend/src/modules/auth, .github/workflows/ci-cd.yml, .github/workflows/uptime.yml, tests/api, tests/e2e, playwright.config.ts, apps/web/src/lib/socket.ts, apps/web/tailwind.config.ts, package.json, package-lock.json
+- **Files Affected:** apps/backend/src/modules/auth, .github/workflows/ci-cd.yml, .github/workflows/uptime.yml, tests/api, tests/e2e, playwright.config.ts, apps/web/src/lib/socket.ts, apps/web/src/stores/circle.store.ts, apps/web/tailwind.config.ts, package.json, package-lock.json
 - **AI-Generated Portion:** Millisecond issue-time claim, separate credential-change marker, regression tests, acceptance script, CI stage and uptime probe.
 - **Human Modifications:** Pending peer review.
 - **Verification Method:** Isolated services at e3602e52. Reproduced the failure before the fix, then replayed the CI stage locally.
 - **Official Source Checked:** Repository source, use-case acceptance criteria and GitHub Actions configuration.
-- **Tests:** Acceptance 66/66, Jest 602/602, Playwright 34/34, type checks and web lint passed locally. After the css-select change: npm audit 0 in both scopes, clean install, mobile type check, Android bundle export and identical react-native-svg style output.
+- **Tests:** Acceptance 66/66, Jest 602/602, Playwright 34/34, type checks and web lint passed locally. After the css-select change: npm audit 0 in both scopes, clean install, mobile type check, Android bundle export and identical react-native-svg style output. The mobile drawer defect found by a later CI run was reproduced deterministically before the fix; afterwards Playwright passed 34/34 plus 15/15 repeats.
 - **Security & License Check:** Tokens issued before a credential change stay rejected. Rate limits stay enabled. Test credentials are generated per run. No direct dependencies added. css-select is overridden from 5.2.2 to 7.0.0 to clear the domutils advisory; the replaced packages use BSD-2-Clause, MIT or ISC licences.
 - **AI Errors / Hallucinations Found:** Two overlapping local replays caused false failures. They were discarded and one clean replay was used. The first CI version read service ports from the `job` context in job-level `env`, which GitHub rejects; the ports are now set in a step. The first advisory fix paired domutils 4 with css-select 5, which passed the audit but failed at runtime because `isTag` was removed; css-select 7 replaced it.
 - **Commit:** This branch
