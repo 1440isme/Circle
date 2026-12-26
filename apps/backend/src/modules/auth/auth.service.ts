@@ -35,7 +35,7 @@ import {
   AttestationService,
   type MobileAttestationInput,
 } from './attestation/attestation.service';
-import { markSessionRevoked, markUserRevoked } from './strategies/jwt.strategy';
+import { markCredentialsChanged, markSessionRevoked } from './strategies/jwt.strategy';
 
 @Injectable()
 export class AuthService {
@@ -146,7 +146,7 @@ export class AuthService {
 
     const sessionId = crypto.randomUUID();
     const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(payload, {
+      this.jwtService.signAsync({ ...payload, issuedAtMs: Date.now() }, {
         secret: accessSecret,
         expiresIn: accessExpiresIn,
         jwtid: sessionId,
@@ -466,7 +466,7 @@ export class AuthService {
     // Clean up Redis keys and invalidate prior access tokens
     await this.redis.del(otpKey);
     await this.redis.del(attemptKey);
-    await markUserRevoked(this.redis, user.id, Date.now());
+    await markCredentialsChanged(this.redis, user.id);
 
     // Activate user in DB
     const updatedUser = await this.prisma.user.update({
@@ -655,7 +655,7 @@ export class AuthService {
     // Clean up Redis keys and invalidate prior access tokens
     await this.redis.del(otpKey);
     await this.redis.del(attemptKey);
-    await markUserRevoked(this.redis, user.id, Date.now());
+    await markCredentialsChanged(this.redis, user.id);
 
     return {
       message: t.auth.passwordResetSuccess,
@@ -825,7 +825,7 @@ return 'ok'`;
       });
     });
 
-    await markUserRevoked(this.redis, userId, Date.now());
+    await markCredentialsChanged(this.redis, userId);
 
     return {
       message: t.auth.setPasswordSuccess,
@@ -896,7 +896,7 @@ return 'ok'`;
       });
     });
 
-    await markUserRevoked(this.redis, userId, Date.now());
+    await markCredentialsChanged(this.redis, userId);
 
     return {
       message: t.auth.changePasswordSuccess,

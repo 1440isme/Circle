@@ -1,62 +1,26 @@
 import { test, expect } from '@playwright/test';
+import { openChat, login, actors } from './workspace';
 
-test.describe('CIRCLE Core End-to-End Workflow', () => {
-  const testEmail = `tester_${Date.now()}@circle.local`;
-  const testPassword = 'Password123@!';
-  const testCircleName = `Test Circle ${Date.now()}`;
+test('Logs in, selects the fixture Circle and posts a message to its channel', async ({ page }) => {
+  await openChat(page, 'core');
+  const composer = page.locator('main textarea').last();
+  const message = 'Kiểm thử luồng chính ' + Date.now();
+  await composer.fill(message);
+  const sent = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/messages'));
+  await composer.press('Enter');
+  expect((await sent).ok()).toBeTruthy();
+  await expect(composer).toHaveValue('');
+  await expect(page.locator('main .overflow-y-auto.pb-28').getByText(message, {exact:true})).toBeVisible();
+  await page.reload();
+  await expect(page.locator('main .overflow-y-auto.pb-28').getByText(message, {exact:true})).toBeVisible();
+});
 
-  test('User can register, login, view feed, create circle, and interact with chat', async ({ page }) => {
-    // 1. Visit Home / Login Page
-    await page.goto('/');
-
-    // Check if redirected to login or authenticated home
-    const isLoginPage = page.url().includes('/login') || (await page.locator('input[type="email"]').isVisible());
-
-    if (isLoginPage) {
-      // 2. Perform Login with demo / test credentials
-      await page.fill('input[type="email"]', 'testuser@circle.local');
-      await page.fill('input[type="password"]', 'Password123@!');
-      await page.click('button[type="submit"]');
-
-      // Verify redirection to home stream
-      await expect(page).toHaveURL(/.*(\/|$)/);
-    }
-
-    // 3. Verify Header and Presence Rail rendered
-    await expect(page.locator('header')).toBeVisible();
-
-    // 4. Create or Select Circle
-    const circleItem = page.locator('aside').getByRole('button').first();
-    if (await circleItem.isVisible()) {
-      await circleItem.click();
-    }
-
-    // 5. Verify Chat Composer & Message Stream
-    const chatInput = page.locator('textarea[placeholder*="#"]');
-    if (await chatInput.isVisible()) {
-      await chatInput.fill('Xin chào từ kịch bản kiểm thử Playwright tự động!');
-      await chatInput.press('Enter');
-    }
-  });
-
-  test('User can open Profile and switch between View, Avatar and Edit modes', async ({ page }) => {
-    await page.goto('/');
-
-    // Open User Profile Modal from Header
-    const profileBtn = page.locator('header button[title*="Hồ sơ"], header button:has(div:has-text("B"))').first();
-    if (await profileBtn.isVisible()) {
-      await profileBtn.click();
-
-      // Verify Profile Modal is displayed
-      const modal = page.locator('div[role="dialog"], div.fixed.inset-0');
-      await expect(modal).toBeVisible();
-
-      // Switch to Edit Mode
-      const editBtn = page.locator('button:has-text("Chỉnh sửa hồ sơ")');
-      if (await editBtn.isVisible()) {
-        await editBtn.click();
-        await expect(page.locator('input[placeholder*="Trương Công Bình"]')).toBeVisible();
-      }
-    }
-  });
+test('Opens the profile, checks avatar controls and enters edit mode', async ({ page }) => {
+  await login(page, 'profile');
+  await page.locator('header').getByRole('button', {name:actors[0].name}).click();
+  await page.getByRole('button', {name:'Hồ sơ cá nhân'}).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByTitle('Đổi ảnh đại diện').first()).toBeVisible();
+  await dialog.getByRole('button',{name:'Chỉnh sửa hồ sơ'}).click();
+  await expect(dialog.getByText('Lưu thay đổi')).toBeVisible();
 });

@@ -10870,3 +10870,25 @@
 - **AI Errors / Hallucinations Found:** Discarded an incomplete trial lockfile after verifying the dependency was absent. Checked the installed version before accepting the fix.
 - **Commit:** fix(deps): update plist under simple-plist (#294)
 - **PR:** #295
+
+## AI-0353: Accept sessions issued after credential changes and run E2E in CI
+
+- **Date:** 2026-12-26
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Claude Code
+- **Model:** Claude Opus 5.6
+- **Related Issue:** #297
+- **Purpose:** Stop the API from rejecting new sessions after activation or a password change, and run the acceptance and browser suites in CI.
+- **Prompt Summary:** Complete the verifiable Level 5 gaps; add Playwright to CI; publish the result for peer review.
+- **Files Affected:** apps/backend/src/modules/auth, .github/workflows/ci-cd.yml, .github/workflows/uptime.yml, tests/api, tests/e2e, playwright.config.ts, apps/web/src/lib/socket.ts, apps/web/tailwind.config.ts
+- **AI-Generated Portion:** Millisecond issue-time claim, separate credential-change marker, regression tests, acceptance script, CI stage and uptime probe.
+- **Human Modifications:** Pending peer review.
+- **Verification Method:** Isolated services at e3602e52. Reproduced the failure before the fix, then replayed the CI stage locally.
+- **Official Source Checked:** Repository source, use-case acceptance criteria and GitHub Actions configuration.
+- **Tests:** Acceptance 66/66, Jest 602/602, Playwright 34/34, type checks and web lint passed locally.
+- **Security & License Check:** Tokens issued before a credential change stay rejected. Rate limits stay enabled. Test credentials are generated per run. No dependencies added.
+- **AI Errors / Hallucinations Found:** Two overlapping local replays caused false failures. They were discarded and one clean replay was used.
+- **Commit:** This branch
+- **PR:** Linked to #297
+
+---
