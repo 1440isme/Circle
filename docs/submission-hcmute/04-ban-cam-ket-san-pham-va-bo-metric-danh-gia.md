@@ -15,34 +15,46 @@ Nhóm cam kết bàn giao nền tảng mạng xã hội kết nối và tương 
 | **Metric**                                       | **Cách đo / nguồn minh chứng**                 | **Ngưỡng Mức 3** | **Ngưỡng Mức 4**  | **Ngưỡng Mức 5**                        | **Mức đạt được** |
 | ------------------------------------------------ | ---------------------------------------------- | ---------------- | ----------------- | --------------------------------------- | ---------------- |
 | **TC1 – Tính thực tiễn và hiểu biết vấn đề**     |                                                |                  |                   |                                         |                  |
-| Số bên liên quan thực đã khảo sát/phỏng vấn      | Biên bản phỏng vấn, phiếu khảo sát có phản hồi | ≥ 1              | ≥ 2               | ≥ 3 (hoặc ≥ 30 phiếu)                   | **5**            |
-| Số KPI nghiệp vụ định lượng đã chốt              | Bản cam kết sản phẩm                           | 1                | ≥ 3               | ≥ 5                                     | **5**            |
+| Số bên liên quan thực đã khảo sát/phỏng vấn      | Biên bản phỏng vấn, phiếu khảo sát có phản hồi | ≥ 1              | ≥ 2               | ≥ 3 (hoặc ≥ 30 phiếu)                   | **5** |
+| Số KPI nghiệp vụ định lượng đã chốt              | Bản cam kết sản phẩm                           | 1                | ≥ 3               | ≥ 5                                     | **5** |
 | **TC2.1 – Phân tích và thiết kế**                |                                                |                  |                   |                                         |                  |
-| Tỉ lệ user story/use case có acceptance criteria | Tài liệu SRS hoặc backlog                      | ≥ 50%            | ≥ 80%             | 100%                                    | **5**            |
-| Số loại sơ đồ thiết kế đầy đủ                    | Tài liệu SDD                                   | ≥ 2              | ≥ 3               | ≥ 4                                     | **5**            |
-| Số yêu cầu phi chức năng có ràng buộc định lượng | Mục NFR trong SRS                              | ≥ 1              | ≥ 3               | ≥ 5                                     | **5**            |
+| Tỉ lệ user story/use case có acceptance criteria | Tài liệu SRS hoặc backlog                      | ≥ 50%            | ≥ 80%             | 100%                                    | **5** |
+| Số loại sơ đồ thiết kế đầy đủ                    | Tài liệu SDD                                   | ≥ 2              | ≥ 3               | ≥ 4                                     | **5** |
+| Số yêu cầu phi chức năng có ràng buộc định lượng | Mục NFR trong SRS                              | ≥ 1              | ≥ 3               | ≥ 5                                     | **5** |
 | **TC2.2 – Mức độ hoàn thiện sản phẩm**           |                                                |                  |                   |                                         |                  |
-| Tỉ lệ chức năng cốt lõi đã cam kết hoạt động     | Biên bản UAT hoặc demo                         | ≥ 70%            | ≥ 85%             | 100%                                    | **5**            |
-| Môi trường sản phẩm đang chạy                    | URL môi trường triển khai                      | Local            | Staging công khai | Production có người dùng thật           | **5**            |
-| Tỉ lệ khối lượng hoàn thành so với cam kết       | Bản cam kết + biên bản nghiệm thu              | ≥ 70%            | ≥ 90%             | ≥ 100%                                  | **5**            |
+| Tỉ lệ chức năng cốt lõi đã cam kết hoạt động     | Biên bản UAT hoặc demo                         | ≥ 70%            | ≥ 85%             | 100%                                    | **Chờ nghiệm thu** |
+| Môi trường sản phẩm đang chạy                    | URL môi trường triển khai                      | Local            | Staging công khai | Production có người dùng thật           | **Chờ nghiệm thu** |
+| Tỉ lệ khối lượng hoàn thành so với cam kết       | Bản cam kết + biên bản nghiệm thu              | ≥ 70%            | ≥ 90%             | ≥ 100%                                  | **Chờ nghiệm thu** |
 | **TC2.3 – Làm chủ và kiểm soát AI**              |                                                |                  |                   |                                         |                  |
-| Tính đầy đủ của AI Usage Log                     | Nhật ký sử dụng AI theo mẫu                    | Có, sơ lược      | Đủ các mục        | Đủ và đối chiếu được với lịch sử commit | **5**            |
+| Tính đầy đủ của AI Usage Log                     | Nhật ký sử dụng AI theo mẫu                    | Có, sơ lược      | Đủ các mục        | Đủ và đối chiếu được với lịch sử commit | **4** |
 | **TC2.4 – Chất lượng mã nguồn**                  |                                                |                  |                   |                                         |                  |
-| Số lỗi lint trên 1000 dòng mã                    | Báo cáo linter                                 | ≤ 20             | ≤ 5               | 0                                       | **5**            |
-| Số issue Blocker/Critical từ phân tích tĩnh      | Báo cáo SonarQube/SpotBugs/ESLint              | ≤ 5              | ≤ 2               | 0                                       | **5**            |
-| Tỉ lệ mã trùng lặp (duplication)                 | Báo cáo phân tích tĩnh                         | ≤ 10%            | ≤ 5%              | ≤ 3%                                    | **5**            |
-| Tỉ lệ tuần có commit trong kỳ đồ án              | Lịch sử Git                                    | ≥ 50%            | ≥ 75%             | ≥ 90%                                   | **5**            |
-| Tỉ lệ thay đổi đi qua Pull Request có review     | Lịch sử Pull Request                           | ≥ 30%            | ≥ 60%             | ≥ 90%                                   | **5**            |
-| Số secret/khóa API lộ trong repository           | Quét bằng gitleaks / truffleHog                | ≤ 2              | ≤ 1               | 0                                       | **5**            |
+| Số lỗi lint trên 1000 dòng mã                    | Báo cáo linter                                 | ≤ 20             | ≤ 5               | 0                                       | **5** |
+| Số issue Blocker/Critical từ phân tích tĩnh      | Báo cáo SonarQube/SpotBugs/ESLint              | ≤ 5              | ≤ 2               | 0                                       | **5** |
+| Tỉ lệ mã trùng lặp (duplication)                 | Báo cáo phân tích tĩnh                         | ≤ 10%            | ≤ 5%              | ≤ 3%                                    | **5** |
+| Tỉ lệ tuần có commit trong kỳ đồ án              | Lịch sử Git                                    | ≥ 50%            | ≥ 75%             | ≥ 90%                                   | **4** |
+| Tỉ lệ thay đổi đi qua Pull Request có review     | Lịch sử Pull Request                           | ≥ 30%            | ≥ 60%             | ≥ 90%                                   | **5** |
+| Số secret/khóa API lộ trong repository           | Quét bằng gitleaks / truffleHog                | ≤ 2              | ≤ 1               | 0                                       | **5** |
 | **TC2.5 – Kiểm thử phần mềm**                    |                                                |                  |                   |                                         |                  |
-| Độ phủ dòng lệnh mô-đun cốt lõi                  | Coverage report                                | ≥ 30%            | ≥ 50%             | ≥ 70%                                   | **5**            |
-| Tỉ lệ test case được tự động hóa                 | Bộ test và báo cáo chạy test                   | ≥ 20%            | ≥ 50%             | ≥ 70%                                   | **5**            |
-| Tỉ lệ test pass ở lần chạy CI cuối cùng          | Log pipeline                                   | ≥ 80%            | ≥ 95%             | 100%                                    | **5**            |
-| Số defect Critical/Blocker còn tồn               | Bug tracker                                    | ≤ 3              | ≤ 1               | 0                                       | **5**            |
-| Số tầng kiểm thử đã triển khai                   | Test plan và mã nguồn test                     | ≥ 1              | ≥ 2               | ≥ 4                                     | **5**            |
+| Độ phủ dòng lệnh mô-đun cốt lõi                  | Coverage report                                | ≥ 30%            | ≥ 50%             | ≥ 70%                                   | **5** |
+| Tỉ lệ test case được tự động hóa                 | Bộ test và báo cáo chạy test                   | ≥ 20%            | ≥ 50%             | ≥ 70%                                   | **5 (chờ hợp nhất)** |
+| Tỉ lệ test pass ở lần chạy CI cuối cùng          | Log pipeline                                   | ≥ 80%            | ≥ 95%             | 100%                                    | **5** |
+| Số defect Critical/Blocker còn tồn               | Bug tracker                                    | ≤ 3              | ≤ 1               | 0                                       | **Chờ nghiệm thu** |
+| Số tầng kiểm thử đã triển khai                   | Test plan và mã nguồn test                     | ≥ 1              | ≥ 2               | ≥ 4                                     | **5 (chờ hợp nhất)** |
 | **TC2.6 – CI/CD và vận hành**                    |                                                |                  |                   |                                         |                  |
-| Số chặng trong pipeline                          | Tệp cấu hình CI/CD                             | ≥ 2              | ≥ 4               | ≥ 6                                     | **5**            |
-| Tỉ lệ pipeline chạy thành công (build xanh)      | Lịch sử run của pipeline                       | ≥ 60%            | ≥ 80%             | ≥ 90%                                   | **5**            |
-| Số lần triển khai tự động trong kỳ               | Lịch sử deploy                                 | ≥ 1              | ≥ 5               | ≥ 10                                    | **5**            |
-| Thời gian từ commit đến khi lên staging          | Log pipeline                                   | ≤ 60 phút        | ≤ 30 phút         | ≤ 15 phút                               | **5**            |
-| Cơ chế giám sát sau triển khai                   | Cấu hình health check / log / alert            | Không có         | Health check      | Monitoring và cảnh báo                  | **5**            |
+| Số chặng trong pipeline                          | Tệp cấu hình CI/CD                             | ≥ 2              | ≥ 4               | ≥ 6                                     | **5** |
+| Tỉ lệ pipeline chạy thành công (build xanh)      | Lịch sử run của pipeline                       | ≥ 60%            | ≥ 80%             | ≥ 90%                                   | **5** |
+| Số lần triển khai tự động trong kỳ               | Lịch sử deploy                                 | ≥ 1              | ≥ 5               | ≥ 10                                    | **5 (Web)** |
+| Thời gian từ commit đến khi lên staging          | Log pipeline                                   | ≤ 60 phút        | ≤ 30 phút         | ≤ 15 phút                               | **5 (Web)** |
+| Cơ chế giám sát sau triển khai                   | Cấu hình health check / log / alert            | Không có         | Health check      | Monitoring và cảnh báo                  | **4** |
+
+**3. Ghi chú về cột "Mức đạt được"**
+
+Cột này ghi kết quả nhóm tự đối chiếu ngày 26/12/2026, không phải mức cam kết và không thay cho kết luận của giảng viên. Mức cam kết của cả 25 chỉ tiêu là mức 5.
+
+- **Tuần có commit:** từ khi khởi tạo kho mã nguồn ở tuần 5, cả 15 tuần liên tiếp đều có commit (100%). Bốn tuần đầu dành cho khảo sát, đặc tả và thiết kế nên không có commit. Tính cả bốn tuần này, tỷ lệ là 15/19, tương ứng 78,95%. Mức trong bảng tính theo 15/19 và chờ giảng viên hướng dẫn xác nhận kỳ tính.
+- **Nhật ký AI:** có đủ các mục, nhưng nhiều bản ghi chưa gắn được với commit.
+- **Test case tự động hóa:** 66/66 tình huống nghiệm thu có kịch bản tự động và đạt trên GitHub Actions của PR [#298](https://github.com/1440isme/Circle/pull/298) ([lượt 51938827577](https://github.com/1440isme/Circle/actions/runs/51938827577)). PR đang chờ duyệt.
+- **Triển khai tự động:** Web có 147 lượt hoàn tất trên Vercel, gồm 4 lượt cho mã trên `main`. Máy chủ API trên VPS đã được cấu hình triển khai tự động và chưa có lượt chạy, vì thông tin kết nối được bổ sung sau lần phát hành cuối.
+- **Thời gian lên staging:** Web có trung vị 2,4 phút, tối đa 14,0 phút trong 24 lần hợp nhất vào `develop`. API chưa đo.
+- **Giám sát:** có đường dẫn kiểm tra trạng thái. Cảnh báo theo lịch đã được chuẩn bị, chưa hoạt động.
+- **Chờ nghiệm thu:** cần biên bản nghiệm thu trên bản bàn giao, sổ lỗi theo mức độ và dữ liệu người dùng thật.

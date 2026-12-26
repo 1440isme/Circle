@@ -118,7 +118,7 @@ describe('StorageController', () => {
 
   it('serves raw local media with HEAD, Range, invalid Range, and attachment disposition', async () => {
     storageService.getLocalFile.mockReturnValueOnce(null);
-    await expect(ctrl.getRawMedia({ params: { 0: 'missing' } } as any, {} as any)).rejects.toThrow(NotFoundException);
+    await expect(ctrl.getRawMedia({ params: { key: 'missing' } } as any, {} as any)).rejects.toThrow(NotFoundException);
 
     const tmpFile = path.join(os.tmpdir(), `circle-storage-test-${Date.now()}.txt`);
     fs.writeFileSync(tmpFile, '0123456789');
@@ -126,14 +126,14 @@ describe('StorageController', () => {
       // Invalid range -> 416
       storageService.getLocalFile.mockReturnValueOnce({ path: tmpFile, size: 10, contentType: 'application/pdf' });
       const res416: any = { setHeader: jest.fn(), status: jest.fn(), end: jest.fn() };
-      await ctrl.getRawMedia({ params: { 0: 'doc.pdf' }, headers: { range: 'bytes=50-60' }, method: 'GET' } as any, res416);
+      await ctrl.getRawMedia({ params: { key: 'doc.pdf' }, headers: { range: 'bytes=50-60' }, method: 'GET' } as any, res416);
       expect(res416.status).toHaveBeenCalledWith(416);
       expect(res416.setHeader).toHaveBeenCalledWith('Content-Disposition', 'attachment');
 
       // HEAD with valid range -> 206
       storageService.getLocalFile.mockReturnValueOnce({ path: tmpFile, size: 10, contentType: 'image/png' });
       const resHead: any = { setHeader: jest.fn(), status: jest.fn(), end: jest.fn() };
-      await ctrl.getRawMedia({ params: { 0: 'a.png' }, headers: { range: 'bytes=0-3' }, method: 'HEAD' } as any, resHead);
+      await ctrl.getRawMedia({ params: { key: 'a.png' }, headers: { range: 'bytes=0-3' }, method: 'HEAD' } as any, resHead);
       expect(resHead.status).toHaveBeenCalledWith(206);
       expect(resHead.setHeader).toHaveBeenCalledWith('Content-Length', 4);
 
@@ -144,7 +144,7 @@ describe('StorageController', () => {
       sink.on('data', (c) => chunks.push(c));
       (sink as any).setHeader = jest.fn();
       (sink as any).status = jest.fn();
-      await ctrl.getRawMedia({ params: { 0: 'a.png' }, headers: { range: 'bytes=-4' }, method: 'GET' } as any, sink as any);
+      await ctrl.getRawMedia({ params: { key: 'a.png' }, headers: { range: 'bytes=-4' }, method: 'GET' } as any, sink as any);
       expect(Buffer.concat(chunks).toString()).toBe('6789');
     } finally {
       fs.rmSync(tmpFile, { force: true });

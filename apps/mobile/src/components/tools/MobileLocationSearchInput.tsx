@@ -9,7 +9,7 @@ import {
 import { Text, TextInput } from '../ui/UserTypography';
 import { MapPin, X, Search } from 'lucide-react-native';
 import * as Haptics from 'expo-haptics';
-import { searchLocationsUnified, sanitizeLocationQuery, UnifiedLocationItem, locales, getUiExt } from '@circle/shared';
+import { searchLocationsUnified, sanitizeLocationQuery, UnifiedLocationItem, getUiExt } from '@circle/shared';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 

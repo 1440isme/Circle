@@ -10811,7 +10811,376 @@
 
 ---
 
-## AI-0336: Fix EAS Android APK prebuild, DualCamera Kotlin patches, and WebRTC R8 ProGuard rule
+## AI-0336: Prepare the CIRCLE semester report and reproduce release measurements
+
+- **Date:** 2026-12-21 23:02:41
+- **Developer:** CIRCLE project team (individual requester not identified)
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** Semester submission, no issue provided
+- **Purpose:** Draft the Vietnamese academic report and validate software evidence.
+- **Prompt Summary:** Use the supplied faculty template, write original chapters in the voice of submissions 01 and 02, exclude the earlier manuscript, and expand technical verification.
+- **Files Affected:** docs/thesis/BaoCao-TLCN-CIRCLE.docx, docs/thesis/MinhChung-KiemThu-CIRCLE.zip, agentic/memory/2026-12-21.md
+- **AI-Generated Portion:** Report text, diagrams, local measurement harness and proposed notification retry patch.
+- **Human Modifications:** Review, signatures and original participant records pending.
+- **Verification Method:** Word pagination, GitHub Actions logs and HTML coverage, SonarCloud, local a70d2edf copy with isolated PostgreSQL and Redis.
+- **Official Source Checked:** HCM-UTE brand, NestJS, Prisma, PostgreSQL, Socket.IO, W3C and RFC 8656.
+- **Tests:** 596 passed and 1 failed with integration enabled, 597 passed on the patched copy. Shared 31, mobile 23, web 5 passed. Two socket clients confirmed 200 messages.
+- **Security & License Check:** No credentials included. No project dependencies added. School logo sourced from the official site for academic identification.
+- **AI Errors / Hallucinations Found:** Initial load script exceeded the request limit and assumed JSON on an empty response. Spaced request groups, handled empty responses and verified counts.
+- **Commit:** Pending
+- **PR:** Pending
+
+## AI-0337: Verify local upgrades and close measured CIRCLE regressions
+
+- **Date:** 2026-12-22 00:30:47
+- **Developer:** CIRCLE project team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294 (parent epic #24)
+- **Purpose:** Resolve security audit findings and verify all three applications on a copy.
+- **Prompt Summary:** Upgrade locally after testing, address technical debt and update the report then publish only the fixes to a separate branch at the user’s request.
+- **Files Affected:** apps, root manifests, CI workflows (report files excluded from this branch)
+- **AI-Generated Portion:** Local fixes, test fixtures, workflow changes, measurements and report updates.
+- **Human Modifications:** Review pending.
+- **Verification Method:** Clean npm ci, Jest with PostgreSQL, TypeScript, ESLint, Expo exports, Chromium and Socket.IO.
+- **Official Source Checked:** npm registry metadata and installed package manifests.
+- **Tests:** Backend 570, shared 31, Web 7, mobile 23 passed. Final 2970 requests without errors.
+- **Security & License Check:** Both audits zero. Seven upstream package deprecation notices remain. No license clearance claimed.
+- **AI Errors / Hallucinations Found:** Corrected Expo Metro version mismatch and history response shape in reconnect test.
+- **Commit:** Original tested snapshot b8aa1e0d, repackaged with issue reference #294.
+- **PR:** See linked pull request in #294.
+
+## AI-0338: Integrate the current develop branch into the platform fixes
+
+- **Date:** 2026-12-22 01:05:51
+- **Developer:** BH-bonnie
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294, parent #24
+- **Purpose:** Reconcile PR #295 with develop at 42eeb994 and repeat verification.
+- **Prompt Summary:** Preserve the team’s newer work while resolving conflicts and validating the integrated changes.
+- **Files Affected:** CI, package manifests and lock, backend tests, web and mobile clients.
+- **AI-Generated Portion:** Merge resolutions, type and lint fixes, local test harness and PR evidence.
+- **Human Modifications:** Peer review pending.
+- **Verification Method:** Local PostgreSQL, Redis, Node 24, Chromium, Jest, TypeScript and ESLint.
+- **Official Source Checked:** Repository history, current PR template, npm registry.
+- **Tests:** Backend 599, shared 31, web 7, mobile 23 passed. Browser 30 viewport checks and 6 admin routes. Two 200-message checks including disconnect recovery.
+- **Security & License Check:** Both audits returned zero. Package deprecations remain separate. No license clearance claimed.
+- **AI Errors / Hallucinations Found:** Prior validation used an outdated base. Integration exposed missing imports, unused state and stale hook dependencies. Corrected and reran checks.
+- **Commit:** Integration of 42eeb994 into fix/294-platform-audit-and-regressions
+- **PR:** #295
+
+## AI-0339: Restore the security gate after the plist advisory
+
+- **Date:** 2026-12-22
+- **Developer:** BH-bonnie
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294
+- **Purpose:** Investigate Stage 5 failure on 6a6e1453, GitHub job 157479319419.
+- **Prompt Summary:** Confirm conflict resolution and address the failed audit before review.
+- **Files Affected:** package.json, package-lock.json and this log.
+- **AI-Generated Portion:** Targeted simple-plist override and lockfile update.
+- **Human Modifications:** Peer review pending.
+- **Verification Method:** npm audit with and without development packages, npm ci dry run, installed module verification and Expo config introspection.
+- **Official Source Checked:** npm registry metadata and GHSA-rwwr-mcmf-whxp reported by npm audit.
+- **Tests:** Zero findings in both scopes. XML and binary round trips and Expo iOS config introspection passed on Node 24.
+- **Security & License Check:** plist 5.0.1 replaces 3.1.1 under simple-plist. MIT license unchanged.
+- **AI Errors / Hallucinations Found:** Discarded an incomplete trial lockfile after verifying the dependency was absent. Checked the installed version before accepting the fix.
+- **Commit:** fix(deps): update plist under simple-plist (#294)
+- **PR:** #295
+
+## AI-0340: Prepare a two-round user study for 15 participants
+
+- **Date:** 2026-12-22 15:54:01
+- **Developer:** CIRCLE project team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #25
+- **Purpose:** Prepare the fieldwork kit after recruitment.
+- **Prompt Summary:** The team recruited 15 people for two rounds.
+- **Files Affected:** docs/thesis/CIRCLE-U15 and local distribution archive
+- **AI-Generated Portion:** Instructions, consent, task cards, SUS translation, workbook and optional form creation script.
+- **Human Modifications:** Scheduling and participant approvals pending.
+- **Verification Method:** Rev2 chapter 8 and appendix H, template checks, Word pagination and visual PDF inspection.
+- **Official Source Checked:** Local approved project materials and Rev2.
+- **Tests:** Six pages, workbook formula checks for paired, incomplete and empty records. Script syntax checked, not run against Google.
+- **Security & License Check:** No real participant data included. No external publication.
+- **AI Errors / Hallucinations Found:** Tight page spacing corrected. Synthetic checks ran after exporting the blank workbook.
+- **Commit:** Local only
+- **PR:** None
+
+## AI-0341: Revise participant forms for remote study
+
+- **Date:** 2026-12-22
+- **Developer:** CIRCLE team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #25
+- **Purpose:** Simplify participant instructions and collect profile fields in the survey.
+- **Prompt Summary:** Include participant background information and improve presentation.
+- **Files Affected:** docs/thesis/CIRCLE-U15 and local archive
+- **AI-Generated Portion:** Apps Script V2 and setup instructions
+- **Human Modifications:** Google account setup and distribution pending.
+- **Verification Method:** Node syntax and mocked form structure checks
+- **Official Source Checked:** Local survey and study plan
+- **Tests:** Four sections, 15 valid IDs, matched SUS scales, repeat runs and separate V1 identifiers.
+- **Security & License Check:** No email collection, no participant data, no publication.
+- **AI Errors / Hallucinations Found:** First version omitted profile collection in the form and grouped all instructions in its description.
+- **Commit:** Local only
+- **PR:** None
+
+### AI-0342 | CIRCLE U15 shared survey
+- Updated local V3 Apps Script, guide and ZIP. Verified routing, ten SUS items and rerun reuse in a Node mock. No live Google run or participant data.
+
+## AI-0343: Update CIRCLE report and audit evidence for Rev3
+
+- **Date:** 2026-12-22 18:07:38
+- **Developer:** CIRCLE project team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294 (technical evidence)
+- **Purpose:** Align the semester report with the verified release and pull request results.
+- **Prompt Summary:** Defer form work and continue the report.
+- **Files Affected:** docs/thesis/*Rev3.docx, *Rev3.pdf, *Rev3.zip
+- **AI-Generated Portion:** Revisions to bilingual abstracts, methods, evaluation, conclusions and appendices, selected CI evidence.
+- **Human Modifications:** Participant data and signed records pending.
+- **Verification Method:** Word pagination and export, PDF visual inspection, archive and CI log checks.
+- **Official Source Checked:** Teacher template, GitHub Actions 51008683127 and 51010767438, e3602e52.
+- **Tests:** Checked 78 pages, nine chapter and eleven appendix locations, ZIP integrity and job metadata.
+- **Security & License Check:** Filtered CI extracts. No participant data collected or external publication.
+- **AI Errors / Hallucinations Found:** Removed an unsupported inference about app counts and scoped earlier skipped tests to the release.
+- **Commit:** Local only
+- **PR:** None for report
+
+---
+
+## AI-0344: Cross-check CIRCLE Rev4 against Group 04 commitments
+
+- **Date:** 2026-12-22 18:18:59
+- **Developer:** CIRCLE project team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** Semester submission
+- **Purpose:** Distinguish target thresholds from results evidenced by the project.
+- **Prompt Summary:** Received the Group 04 commitment document during report preparation.
+- **Files Affected:** docs/thesis/BaoCao-TLCN-CIRCLE-Rev4.docx and PDF
+- **AI-Generated Portion:** Appendix A, score interpretation, scope and references.
+- **Human Modifications:** Signed records and acceptance evidence pending.
+- **Verification Method:** Matched 25 threshold fields in Word XML and reviewed PDF layout.
+- **Official Source Checked:** User-supplied Group 04 document and faculty report template.
+- **Tests:** 25/25 thresholds matched. Both DOCX archives passed integrity checks and retained 17 media files. PDF has 79 pages.
+- **Security & License Check:** Local document edits only. Source unchanged.
+- **AI Errors / Hallucinations Found:** Earlier summary conflated PR approval rate with the share of all changes reviewed.
+- **Commit:** Local only
+- **PR:** None
+
+---
+
+## AI-0345: Aggregate baseline survey and revise CIRCLE report
+
+- **Date:** 2026-12-22 19:02:40
+- **Developer:** CIRCLE project team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** Semester submission
+- **Purpose:** Report baseline survey findings separately from usability trials.
+- **Prompt Summary:** Incorporate the supplied response table.
+- **Files Affected:** docs/thesis/*Rev5.docx, *Rev5.pdf and *Rev5.csv
+- **AI-Generated Portion:** Aggregates, charts, abstracts, chapters 1 and 9, appendices A and D.
+- **Human Modifications:** Source responses supplied by the team.
+- **Verification Method:** Parsed multiline TSV, checked per-item denominators, archive integrity, PDF and chart references.
+- **Official Source Checked:** Group 04 commitment and supplied response table.
+- **Tests:** 30 responses, five items with 29 observations. Checked counts against source and reviewed rendered pages.
+- **Security & License Check:** No source email addresses or individual timestamps in outputs.
+- **AI Errors / Hallucinations Found:** Corrected D.2 caption style before final export.
+- **Commit:** Local only
+- **PR:** None
+
+---
+
+## AI-0346: Check CIRCLE completion claims against recorded evidence
+
+- **Date:** 2026-12-22 21:28:21
+- **Developer:** CIRCLE project team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294
+- **Purpose:** Separate proven results, gaps and unknowns.
+- **Prompt Summary:** Verify all claims before assigning work to the team.
+- **Files Affected:** docs/thesis/Doi-chieu-CIRCLE-Rev5.*
+- **AI-Generated Portion:** Evidence review and module coverage summary.
+- **Human Modifications:** None recorded.
+- **Verification Method:** Read Git history, CI, project files and public service endpoints.
+- **Official Source Checked:** CIRCLE release, PR 295 and Actions run 51010767438.
+- **Tests:** Recomputed coverage for 13 modules and checked archive integrity. No new acceptance test run.
+- **Security & License Check:** No participant data in generated archive.
+- **AI Errors / Hallucinations Found:** Prior checklist conflated missing evidence and unfinished work.
+- **Commit:** Local only
+- **PR:** None for the report
+
+---
+
+## AI-0347 : Expand the CIRCLE survey results in Rev6
+
+- **Date:** 2026-12-23 15:05:02
+- **Developer:** CIRCLE project team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** Semester submission
+- **Purpose:** Present all 18 survey items and connect findings to requirements.
+- **Prompt Summary:** Expand the survey section and evidence matrix.
+- **Files Affected:** docs/thesis/BaoCao-TLCN-CIRCLE-Rev6.docx and PDF
+- **AI-Generated Portion:** Chapter 1 narrative, eight appendix charts, matrix and updated health URL.
+- **Human Modifications:** Source responses supplied by the team.
+- **Verification Method:** Checked conditional counts, rendered pages, figure and table references.
+- **Official Source Checked:** Group survey, Rev5 and project EAS configuration.
+- **Tests:** Word archive intact, 85 PDF pages, no blank pages or broken reference messages detected.
+- **Security & License Check:** No survey email addresses in main document text or PDF.
+- **AI Errors / Hallucinations Found:** Corrected a blank page following the list of figures.
+- **Commit:** Local only
+- **PR:** None
+
+---
+
+## AI-0348 : Revise CIRCLE section 1.3
+
+- **Date:** 2026-12-23 15:12:33
+- **Developer:** CIRCLE project team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** Semester submission
+- **Purpose:** Present survey findings in Chapter 1.
+- **Prompt Summary:** Improve stakeholder needs in section 1.3.
+- **Files Affected:** docs/thesis/BaoCao-TLCN-CIRCLE-Rev7.docx and PDF
+- **AI-Generated Portion:** Section 1.3 and Table 1.2
+- **Human Modifications:** Team provided survey responses.
+- **Verification Method:** Recomputed each cross-tab by category and checked Word output.
+- **Official Source Checked:** Faculty template, team scope and baseline survey.
+- **Tests:** Matched all five rows to raw responses, reviewed print pages 1 to 4, checked archive and PDF.
+- **Security & License Check:** No source email addresses found in the document text.
+- **AI Errors / Hallucinations Found:** Rev6 focused on appendix detail and did not adequately separate surveyed groups from system roles in Chapter 1.
+- **Commit:** Local only
+- **PR:** None
+
+---
+
+## AI-0349: Review Rev7 against the faculty template and prepare Rev8
+
+- **Date:** 2026-12-23 15:32:29
+- **Developer:** CIRCLE project team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294 (evidence only)
+- **Purpose:** Check report structure and close supported documentation gaps.
+- **Prompt Summary:** Review all chapters, correct verifiable issues and identify outstanding primary evidence.
+- **Files Affected:** docs/thesis/*Rev8*
+- **AI-Generated Portion:** Report revision, references, verification tables, checklist and evidence index.
+- **Human Modifications:** Pending signed records and user trial data.
+- **Verification Method:** Word TOCs and rendering, PDF review, numbered references and GitHub release records.
+- **Official Source Checked:** Faculty template, rubric v2, PR 295, GitHub release and survey export.
+- **Tests:** 82 applicable headings in order, 25 figures and 53 numbered tables referenced, 16 references cited. Static report review only.
+- **Security & License Check:** No raw survey identities or credentials included in generated evidence index.
+- **AI Errors / Hallucinations Found:** Rev7 Word order placed subsection 7.3 before 7.1. Updated and verified.
+- **Commit:** Local only
+- **PR:** None for the report
+
+---
+
+## AI-0350: Trace report Rev9 to CIRCLE requirements and tests
+
+- **Date:** 2026-12-23 21:22:02
+- **Developer:** CIRCLE project team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294 (evidence only)
+- **Purpose:** Align SRS and submission documents with 33 use cases.
+- **Prompt Summary:** Verify report claims against source and complete independently verifiable gaps.
+- **Files Affected:** docs/requirements/SRS.md, docs/submission-hcmute/07 and 09, docs/thesis/*Rev9*
+- **AI-Generated Portion:** Traceability, criteria, source references, test reconciliation and report revision.
+- **Human Modifications:** Existing local use-case catalogue and diagrams preserved.
+- **Verification Method:** Checked controller, schema and test locations against e3602e52. Updated Word fields and reviewed PDF tables.
+- **Official Source Checked:** Faculty template, project use cases and PR 295 snapshot.
+- **Tests:** Jest 342/342 across ten service suites. Playwright 15/32 passed with Chromium 1243. Verified 82 applicable headings and ZIP integrity.
+- **Security & License Check:** Exported test summaries omit accounts, browser traces and credentials. No dependencies added to project.
+- **AI Errors / Hallucinations Found:** Initial browser run lacked Chromium 1260. Counted only the rerun with installed 1243. Test links represent partial checks.
+- **Commit:** Local only
+- **PR:** None for the report
+
+---
+
+## AI-0351: Repair and verify the browser regression suite
+
+- **Date:** 2026-12-24 15:19:47
+- **Developer:** CIRCLE project team
+- **Tool:** Codex
+- **Model:** GPT-6
+- **Related Issue:** #294 (evidence context)
+- **Purpose:** Reproduce the Rev9 browser failures and verify the adjusted build.
+- **Prompt Summary:** Fix and run both desktop and mobile browser scenarios.
+- **Files Affected:** tests/e2e, playwright.config.ts, apps/web/src/lib/socket.ts, apps/web/tailwind.config.ts, docs/submission-hcmute/09, docs/thesis/*Rev10*
+- **AI-Generated Portion:** Local fixtures, web fixes, regression tests and evidence.
+- **Human Modifications:** No unrelated workspace changes incorporated into the test copy.
+- **Verification Method:** Cleanly separated test services, local changes based on e3602e52, Chromium 1260, two browser presets.
+- **Official Source Checked:** Repository application code, Playwright JSON results, report Rev9.
+- **Tests:** 32/32 passed without retries or skips, E2E TypeScript check, targeted ESLint and six local socket checks.
+- **Security & License Check:** Local synthetic accounts, no real credentials in results. Authorization and throttling retained.
+- **AI Errors / Hallucinations Found:** Prior test environment missed Tailwind utilities and reused login fixtures. Updated scenarios reflect current UI and separate their scope from native UAT.
+- **Commit:** Local only
+- **PR:** None for these changes
+
+---
+
+## AI-0352: Audit the thesis against the Level 5 rubric and publish the final report
+
+- **Date:** 2026-12-26
+- **Developer:** CIRCLE project team
+- **Tool:** Claude Code
+- **Model:** Claude Opus 5.6
+- **Related Issue:** #299
+- **Purpose:** Compare report Rev10 with the faculty template and the Level 5 criteria, then complete the gaps that can be verified from the repository.
+- **Prompt Summary:** Review Rev10 against the template and gates; then do everything needed to reach Level 5.
+- **Files Affected:** docs/thesis (single report file, earlier drafts moved out of the repository), docs/submission-hcmute (README, 03-06, 08-13), docs/evidence, docs/architecture (ADR-001 to ADR-005, technical-debt.md), docs/research/kpi-baseline.md
+- **AI-Generated Portion:** Report revision, retrospective ADRs, submission pages and evidence tables. The related code is recorded in AI-0353.
+- **Human Modifications:** Pending review by both engineers.
+- **Verification Method:** Isolated copy of e3602e52 with separate PostgreSQL and Redis; Stage 3b checked on GitHub Actions run 51938827577; GitHub Actions and pull request history queried on 2026-12-26.
+- **Official Source Checked:** Faculty template, PROJECT_GOD.md, repository source, GitHub API, vendor documentation cited in the report.
+- **Tests:** On the patched copy: acceptance 66/66, Jest 602/602, Playwright 34/34, type checks for three applications, web lint. On unpatched e3602e52, TC01A and TC03A failed.
+- **Security & License Check:** Documentation only. Secret scan passed. Survey data is limited to aggregate counts.
+- **AI Errors / Hallucinations Found:**
+  - Earlier AI-written submission pages contained user-test, SUS, deployment, similarity and sample-account figures without supporting evidence. These figures were removed.
+  - The first review attributed a statement about ten test users to the published W15 report. It exists only in an uncommitted local edit.
+  - The first Rev11 draft counted only GitHub Actions and reported 0 automated deployments. Vercel commit statuses show 147 completed web deployments. Corrected in Rev12 after the engineer pointed it out.
+  - Two CI replays overlapped and produced false failures. They were discarded and one clean replay was used.
+- **Commit:** This branch
+- **PR:** Linked to #299
+
+---
+
+## AI-0353: Accept sessions issued after credential changes and run E2E in CI
+
+- **Date:** 2026-12-26
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Claude Code
+- **Model:** Claude Opus 5.6
+- **Related Issue:** #297
+- **Purpose:** Stop the API from rejecting new sessions after activation or a password change, and run the acceptance and browser suites in CI.
+- **Prompt Summary:** Complete the verifiable Level 5 gaps; add Playwright to CI; publish the result for peer review.
+- **Files Affected:** apps/backend/src/modules/auth, .github/workflows/ci-cd.yml, .github/workflows/uptime.yml, tests/api, tests/e2e, playwright.config.ts, apps/web/src/lib/socket.ts, apps/web/src/stores/circle.store.ts, apps/web/tailwind.config.ts, package.json, package-lock.json
+- **AI-Generated Portion:** Millisecond issue-time claim, separate credential-change marker, regression tests, acceptance script, CI stage and uptime probe.
+- **Human Modifications:** Pending peer review.
+- **Verification Method:** Isolated services at e3602e52. Reproduced the failure before the fix, then replayed the CI stage locally.
+- **Official Source Checked:** Repository source, use-case acceptance criteria and GitHub Actions configuration.
+- **Tests:** Acceptance 66/66, Jest 602/602, Playwright 34/34, type checks and web lint passed locally. After the css-select change: npm audit 0 in both scopes, clean install, mobile type check, Android bundle export and identical react-native-svg style output. The mobile drawer defect found by a later CI run was reproduced deterministically before the fix; afterwards Playwright passed 34/34 plus 15/15 repeats.
+- **Security & License Check:** Tokens issued before a credential change stay rejected. Rate limits stay enabled. Test credentials are generated per run. No direct dependencies added. css-select is overridden from 5.2.2 to 7.0.0 to clear the domutils advisory; the replaced packages use BSD-2-Clause, MIT or ISC licences.
+- **AI Errors / Hallucinations Found:** Two overlapping local replays caused false failures. They were discarded and one clean replay was used. The first CI version read service ports from the `job` context in job-level `env`, which GitHub rejects; the ports are now set in a step. The first advisory fix paired domutils 4 with css-select 5, which passed the audit but failed at runtime because `isTag` was removed; css-select 7 replaced it.
+- **Commit:** This branch
+- **PR:** Linked to #297
+
+---
+
+## AI-0354: Fix EAS Android APK prebuild, DualCamera Kotlin patches, and WebRTC R8 ProGuard rule
 
 - **Date:** 2026-12-23 12:45:00
 - **Developer:** Trương Công Bình
@@ -10833,6 +11202,6 @@
 - **Security & License Check:** No secrets or restricted licenses introduced; `EXPO_TOKEN` passed strictly via runtime environment variable.
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** `fix/android-eas-apk-build`
-- **PR:** Pending peer review
+- **PR:** https://github.com/1440isme/Circle/pull/296
 
 ---

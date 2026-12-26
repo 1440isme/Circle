@@ -66,7 +66,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
   }, [circleId, pollId, queryClient]);
 
   const [pollClock, setPollClock] = useState(() => Date.now());
-  useEffect(() => schedulePollDeadlineTick(poll, () => setPollClock(Date.now())), [poll?.deadline, poll?.isClosed]);
+  useEffect(() => schedulePollDeadlineTick(poll, () => setPollClock(Date.now())), [poll]);
 
   const question = poll?.question || initialQuestion || t.collab.pollTitle;
   const isClosed = Boolean(poll && hasPollEnded(poll, pollClock));

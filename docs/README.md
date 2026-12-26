@@ -120,7 +120,7 @@ Required folders and documentation serving the graduation thesis and Rubric Leve
 - [Weekly Progress Reports](./evidence/weekly-reports/README.md) — W01–W19 progress reports (G2, TC1)
 - [Rubric Audit Records](./evidence/rubric-audits/README.md) — Self-evaluations against 12 rubric criteria
 - [User Experiment Protocols](./experiments/README.md) — Real-user testing datasets and evaluation protocols (G7, TC5)
-- [Graduation Thesis Manuscript](./thesis/README.md) — Thesis report draft, presentation slides, academic evidence
+- [Graduation Thesis Manuscript](./thesis/BaoCao-TLCN-CIRCLE.docx) — Final thesis report
 - [Software Requirements (SRS)](./requirements/README.md) — Formal specifications and user story catalog
 - [Quality Assurance & Testing](./testing/README.md) — Multi-tier test matrices and coverage reports
 - [Security Audits](./security/README.md) — Threat modeling and vulnerability assessments

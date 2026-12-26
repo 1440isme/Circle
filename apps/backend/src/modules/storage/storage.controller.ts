@@ -255,9 +255,10 @@ export class StorageController {
    * GET /api/v1/storage/raw/* — Serve raw media buffer for local fallback mode
    */
   @Public()
-  @Get('raw/*')
+  @Get('raw/*key')
   async getRawMedia(@Req() req: Request, @Res() res: Response) {
-    const key = req.params[0] ?? '';
+    const segments = req.params.key;
+    const key = Array.isArray(segments) ? segments.join('/') : segments ?? '';
     const file = this.storageService.getLocalFile(key);
     if (!file) throw new NotFoundException('Media file not found');
 

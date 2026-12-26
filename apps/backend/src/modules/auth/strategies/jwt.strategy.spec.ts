@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   JwtStrategy,
   markUserRevoked,
+  markCredentialsChanged,
   markSessionRevoked,
   clearUserRevocation,
   getUserRevocationKey,
@@ -107,6 +108,40 @@ describe('JwtStrategy (G1)', () => {
     await expect(
       strategy.validate({ sub: 'user-1', email: 'u1@circle.app', globalRole: 'USER' }),
     ).rejects.toThrow(UnauthorizedException);
+  });
+
+  describe('after a password or activation change', () => {
+    const changedAt = 1_800_000_000_400;
+    const claims = { sub: 'user-1', email: 'u1@circle.app', globalRole: 'USER' };
+
+    beforeEach(async () => {
+      await markCredentialsChanged(mockRedis as any, 'user-1', changedAt);
+      const [key, value] = mockRedis.set.mock.calls[0];
+      mockRedis.get.mockImplementation(async (k: string) => (k === key ? value : null));
+    });
+
+    it('accepts a token issued later within the same second', async () => {
+      await expect(
+        strategy.validate({ ...claims, iat: 1_800_000_000, issuedAtMs: changedAt + 100 }),
+      ).resolves.toMatchObject({ id: 'user-1' });
+    });
+
+    it('accepts a new token carrying an older admin session revision', async () => {
+      await expect(
+        strategy.validate({
+          ...claims, iat: 1_800_000_060, issuedAtMs: changedAt + 60_000, sessionRevision: changedAt - 86_400_000,
+        }),
+      ).resolves.toMatchObject({ id: 'user-1' });
+    });
+
+    it('rejects tokens issued before the change, with or without the millisecond claim', async () => {
+      await expect(
+        strategy.validate({ ...claims, iat: 1_800_000_000, issuedAtMs: changedAt - 1 }),
+      ).rejects.toThrow(UnauthorizedException);
+      await expect(
+        strategy.validate({ ...claims, iat: 1_800_000_000 }),
+      ).rejects.toThrow(UnauthorizedException);
+    });
   });
 
   it('exports revocation helpers that set and clear user:revocation:<userId>', async () => {

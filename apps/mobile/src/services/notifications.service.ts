@@ -210,7 +210,7 @@ export async function initPushNotifications(
       unsubscribeLocale?.();
       responseSub.remove();
     };
-  } catch (err) {
+  } catch {
     // Graceful fallback: do not crash on simulator or missing push credentials
     return null;
   }

@@ -1,6 +1,6 @@
 import { ChevronRight, LifeBuoy, Plus } from 'lucide-react-native';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, TouchableOpacity, View } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SupportConversation, SupportDirectory, SupportKind } from '@circle/types';

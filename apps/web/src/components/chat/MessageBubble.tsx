@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import React, { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { createPortal } from 'react-dom';
@@ -687,7 +688,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
               >
                 <Reply className="h-3 w-3 shrink-0 scale-x-[-1] opacity-75" />
                 {preview.thumbnailUrl && replyAttachment.url ? (
-                  <img
+                  <NextImage unoptimized width={24} height={24}
                     src={getOptimizedMediaUrl(replyAttachment.url, { width: 96, quality: 75 }) || replyAttachment.url}
                     alt="preview"
                     loading="lazy"
@@ -855,7 +856,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                 >
                   {linkPreview.image && (
                     <div className="w-full max-h-40 overflow-hidden bg-black/5 dark:bg-white/5">
-                      <img
+                      <NextImage unoptimized width={512} height={512}
                         src={linkPreview.image}
                         alt={linkPreview.title || linkPreview.domain}
                         loading="lazy"
@@ -900,7 +901,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                 onClick={handleOpenPreview}
                 className={`group/img relative max-w-sm overflow-hidden rounded-2xl border border-white/20 dark:border-black/20 shadow-sm hover:opacity-95 transition-opacity block cursor-pointer ${highlightClass}`}
               >
-                <img
+                <NextImage unoptimized width={400} height={400}
                   src={getOptimizedMediaUrl(attachment.url, { width: 400, quality: 80 }) || attachment.url}
                   loading="lazy"
                   decoding="async"
@@ -910,7 +911,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                       e.currentTarget.src = attachment.url;
                     }
                   }}
-                  className="max-h-72 w-auto object-cover rounded-2xl block"
+                  className="max-h-72 h-auto w-auto object-cover rounded-2xl block"
                 />
               </button>
             </div>
@@ -927,7 +928,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                 controls
                 preload="metadata"
                 playsInline
-                className="max-h-72 w-auto max-w-sm rounded-2xl border border-white/20 dark:border-black/20 shadow-sm block"
+                className="h-auto max-h-72 w-auto max-w-sm rounded-2xl border border-white/20 dark:border-black/20 shadow-sm block"
               />
               <button
                 type="button"

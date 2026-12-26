@@ -9,7 +9,7 @@ export default defineConfig({
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: 0,
-  workers: 1,
+  workers: 2,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000',
@@ -35,6 +35,12 @@ export default defineConfig({
       name: 'mobile-chrome',
       use: {
         ...devices['Pixel 7'],
+        launchOptions: {
+          ...(process.env.PLAYWRIGHT_EXECUTABLE_PATH
+            ? { executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH }
+            : {}),
+          args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+        },
         isMobile: true,
         hasTouch: true,
       },

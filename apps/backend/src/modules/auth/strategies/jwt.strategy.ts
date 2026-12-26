@@ -8,6 +8,7 @@ import { RedisService } from '../../../database/redis.service';
 
 export const USER_REVOCATION_KEY_PREFIX = 'user:revocation:';
 export const SESSION_REVOCATION_KEY_PREFIX = 'session:revocation:';
+export const CREDENTIAL_CHANGE_KEY_PREFIX = 'user:credentials:';
 export const USER_REVOCATION_TTL_SECONDS = 900;
 
 export function getUserRevocationKey(userId: string): string {
@@ -16,6 +17,10 @@ export function getUserRevocationKey(userId: string): string {
 
 export function getSessionRevocationKey(sessionId: string): string {
   return `${SESSION_REVOCATION_KEY_PREFIX}${sessionId}`;
+}
+
+export function getCredentialChangeKey(userId: string): string {
+  return `${CREDENTIAL_CHANGE_KEY_PREFIX}${userId}`;
 }
 
 export async function markSessionRevoked(
@@ -45,6 +50,26 @@ export async function markUserRevoked(
   }
 }
 
+/**
+ * Invalidates access tokens issued before a password or activation change.
+ * Kept apart from admin revocation, which compares session revisions: these
+ * flows do not bump `sessionsValidAfter`, so tokens issued afterwards must be
+ * recognised by their issue time instead.
+ */
+export async function markCredentialsChanged(
+  redis: Pick<RedisService, 'set'> | undefined,
+  userId: string,
+  changedAtMs: number = Date.now(),
+  ttlSeconds: number = USER_REVOCATION_TTL_SECONDS,
+): Promise<void> {
+  if (!redis) return;
+  try {
+    await redis.set(getCredentialChangeKey(userId), String(changedAtMs), ttlSeconds);
+  } catch {
+    // Graceful fallback if Redis is down
+  }
+}
+
 export async function clearUserRevocation(
   redis: Pick<RedisService, 'del'> | undefined,
   userId: string,
@@ -65,6 +90,8 @@ export interface JwtPayload {
   adminPortal?: boolean;
   jti?: string;
   iat?: number;
+  /** Issue time in milliseconds. `iat` only has one-second precision. */
+  issuedAtMs?: number;
   exp?: number;
 }
 
@@ -90,18 +117,31 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     if (this.redis) {
       let sessionRevoked: string | null = null;
       let revokedValue: string | null = null;
+      let credentialsChangedValue: string | null = null;
       let redisFailed = false;
       try {
         if (payload.jti) {
           sessionRevoked = await this.redis.get(getSessionRevocationKey(payload.jti));
         }
         revokedValue = await this.redis.get(getUserRevocationKey(payload.sub));
+        credentialsChangedValue = await this.redis.get(getCredentialChangeKey(payload.sub));
       } catch {
         redisFailed = true;
       }
 
       if (sessionRevoked) {
         throw new UnauthorizedException('User account is inactive or not found');
+      }
+
+      const credentialsChangedAtMs = Number(credentialsChangedValue);
+      if (credentialsChangedAtMs > 0) {
+        const issuedBeforeChange =
+          payload.issuedAtMs !== undefined
+            ? payload.issuedAtMs < credentialsChangedAtMs
+            : (payload.iat ?? 0) * 1000 <= credentialsChangedAtMs;
+        if (issuedBeforeChange) {
+          throw new UnauthorizedException('User account is inactive or not found');
+        }
       }
 
       if (redisFailed) {

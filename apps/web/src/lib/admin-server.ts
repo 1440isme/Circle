@@ -28,7 +28,7 @@ export function adminBackend(token: string, path: string, options: RequestInit =
 }
 
 export const getAdminSession = cache(async (): Promise<{ email: string; id: string } | null> => {
-  const token = cookies().get(ADMIN_COOKIE)?.value;
+  const token = (await cookies()).get(ADMIN_COOKIE)?.value;
   if (!token) return null;
   try {
     const response = await adminBackend(token, 'session');

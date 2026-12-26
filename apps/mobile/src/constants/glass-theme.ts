@@ -12,6 +12,7 @@
  *    Chiều cao chạm tối thiểu >= 44px.
  * ============================================================ */
 
+
 export interface GlassTheme {
   dark: boolean;
   colors: {
@@ -52,8 +53,6 @@ export interface GlassTheme {
     touchTarget: number; // 44
   };
 }
-
-import { UIStyle } from '@circle/shared';
 
 export const lightGlass: GlassTheme = {
   dark: false,

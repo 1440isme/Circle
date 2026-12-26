@@ -7,6 +7,8 @@
 > 2. Các chỉ số được lựa chọn theo nguyên tắc: **Thực tế – Dễ đo lường – Bằng chứng khách quan – Đảm bảo tính khả thi cao**.
 > 3. Không tùy tiện thay đổi định nghĩa KPI sau khi đã đo lường nhằm làm đẹp số liệu.
 
+> **Ghi chú về nguồn của mốc ban đầu (26/12/2026):** Tài liệu này được đưa vào kho mã nguồn ngày 20/09/2026. Khi rà soát, nhóm không tìm thấy dữ liệu đo gốc cho các mốc 65%, 220 ms, 91% và 15%. Riêng câu "đo tại Tuần 6" không khớp với ngày tạo tài liệu ở tuần 5. Các mốc này được giữ lại làm ước lượng ban đầu và không dùng để tính mức cải thiện. Mốc 68 điểm SUS là giá trị tham chiếu của ngành. Kết luận về KPI dựa trên ngưỡng mục tiêu và các phép đo có dữ liệu gốc.
+
 ---
 
 ## 1. TỔNG QUAN BẢNG THEO DÕI 5 CHỈ SỐ KPI CỐT LÕI

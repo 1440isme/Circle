@@ -1,0 +1,57 @@
+name: Uptime Monitor
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency: uptime-monitor
+
+jobs:
+  probe:
+    name: Probe production
+    if: github.repository == '1440isme/Circle'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ALERT_TITLE: "[ALERT] Production probe failed"
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - name: Check web, database and Redis
+        id: probe
+        run: |
+          fetch() { curl -sS --max-time 20 --retry 3 --retry-delay 10 --retry-all-errors "$@"; }
+          web=$(fetch -o /dev/null -w '%{http_code}' https://joincircle.live || true)
+          health=$(fetch https://api.joincircle.live/api/v1/health || true)
+          state=$(jq -r '"api=\(.status) database=\(.database) redis=\(.redis)"' <<<"$health" 2>/dev/null || true)
+          summary="web=$web ${state:-api=unreachable}"
+          echo "summary=$summary" >> "$GITHUB_OUTPUT"
+          echo "$(date -u +%FT%TZ) $summary" | tee -a "$GITHUB_STEP_SUMMARY"
+          [ "$summary" = "web=200 api=ok database=up redis=up" ]
+      - name: Open or update the alert issue
+        if: failure()
+        env:
+          SUMMARY: ${{ steps.probe.outputs.summary }}
+        run: |
+          body="Probe result: $SUMMARY. Run: $RUN_URL"
+          id=$(gh issue list --state open --limit 200 --json number,title --jq 'map(select(.title == env.ALERT_TITLE))[0].number // empty')
+          if [ -n "$id" ]; then
+            gh issue comment "$id" --body "$body"
+          else
+            gh issue create --title "$ALERT_TITLE" --body "$body"
+          fi
+      - name: Close the alert after recovery
+        if: success()
+        env:
+          SUMMARY: ${{ steps.probe.outputs.summary }}
+        run: |
+          id=$(gh issue list --state open --limit 200 --json number,title --jq 'map(select(.title == env.ALERT_TITLE))[0].number // empty')
+          if [ -n "$id" ]; then
+            gh issue comment "$id" --body "Recovered: $SUMMARY. Run: $RUN_URL"
+            gh issue close "$id"
+          fi

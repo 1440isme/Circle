@@ -1,3 +1,4 @@
+import { useEffectEvent } from 'react';
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { webUserRadius } from '../ui/control-styles';
@@ -7,7 +8,6 @@ import {
   TouchableOpacity,
   ScrollView,
   ActivityIndicator,
-  Modal,
   Alert,
   Animated,
   Easing,
@@ -54,17 +54,17 @@ import { useThemeStore } from '../../stores/theme.store';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import { MobileUtilitySheetModal } from '../common/MobileUtilitySheetModal';
 
+import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
+
+import { MOBILE_PALETTE } from '../../constants/theme';
+
+import {  getUiExt } from '@circle/shared';
+
 interface MobileWheelViewProps {
   circleId: string;
   onBack?: () => void;
   onRegisterBack?: (handler: (() => boolean) | null) => void;
 }
-
-import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
-
-import { MOBILE_PALETTE } from '../../constants/theme';
-
-import { locales, getUiExt } from '@circle/shared';
 
 interface WheelMobileState {
   optionsText: string;
@@ -286,10 +286,12 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
 
   // Auto-seed: Khởi tạo 1 vòng mặc định mẫu pastel ngay khi mở nếu Circle chưa có vòng nào (mở ra là quay ngay)
   const autoSeedRef = useRef(false);
+  const onHandleAddDefaultWheelRequested = useEffectEvent((...args: Parameters<typeof handleAddDefaultWheel>) => handleAddDefaultWheel(...args));
+
   useEffect(() => {
     if (!isLoading && wheels.length === 0 && !autoSeedRef.current) {
       autoSeedRef.current = true;
-      void handleAddDefaultWheel();
+      void onHandleAddDefaultWheelRequested();
     }
   }, [isLoading, wheels.length]);
 
@@ -852,7 +854,7 @@ export const MobileWheelView: React.FC<MobileWheelViewProps> = ({ circleId, onBa
   // Dynamic Disc Size for Mobile
   const { width: windowWidth } = useWindowDimensions();
   const availableColWidth = Math.floor((windowWidth - 32) / 2);
-  const isCompactScreen = windowWidth < 380;
+
   const singleDiscSize = Math.min(240, windowWidth - 64);
   const multiDiscSize = Math.max(120, Math.min(availableColWidth - 18, 145));
   const fourDiscSize = Math.max(110, Math.min(availableColWidth - 18, 130));

@@ -1,216 +1,70 @@
-> [!WARNING]
-> **TRẠNG THÁI: DRAFT / ĐANG CẬP NHẬT SỐ LIỆU THỰC TẾ (`#24` / Hard Gate G6 & G10).**
-> Cấu hình CI/CD 6 tầng thật nằm tại `.github/workflows/ci-cd.yml`, `docker-compose.prod.yml` và `GET /api/v1/health`. Các số liệu lịch sử chạy CI/deploy và link production bên dưới cần được thay bằng log thực tế sau khi hoàn tất triển khai VPS.
+**CẤU HÌNH PIPELINE CI/CD, LỊCH SỬ CHẠY VÀ MÔI TRƯỜNG TRIỂN KHAI**
 
-# HỒ SƠ NỘP TIỂU LUẬN CHUYÊN NGÀNH — HẠNG MỤC 10
-# TỆP CẤU HÌNH PIPELINE CI/CD, LỊCH SỬ CÁC LẦN CHẠY VÀ LINK MÔI TRƯỜNG ĐÃ TRIỂN KHAI
+**1. Cấu hình pipeline**
 
-> **Hệ thống Quản lý Đề tài — Trường Đại học Sư phạm Kỹ thuật TP.HCM (HCMUTE)**  
-> **Đề tài:** Xây dựng nền tảng mạng xã hội kết nối và tương tác nhóm – CIRCLE  
-> **Chuyên ngành:** Công nghệ Phần mềm — Ngành Công nghệ Thông tin  
-> **Sinh viên thực hiện:**  
-> - **Trương Công Bình** — MSSV: `23110184` (Trưởng nhóm — Phụ trách Hạ tầng & DevOps)  
-> - **Ninh Thị Mỹ Hạnh** — MSSV: `23110210`  
-> **Giảng viên hướng dẫn (GVHD):** ThS. Nguyễn Trần Thi Văn  
-> **Giảng viên phản biện (GVPB):** TS. Huỳnh Xuân Phụng  
-> **Hạn nộp trên hệ thống:** **22:35 ngày 31/12/2026**  
-> **Tiêu chí đánh giá:** Triển khai CI/CD và vận hành. Đạt chuẩn Level 5 Rubric: Pipeline tối thiểu 6 giai đoạn, Tỷ lệ xanh $\ge 90\%$, Tối thiểu 10 lượt triển khai tự động lên VPS thực tế, Thời gian commit-to-staging $\le 15$ phút, Có kiểm tra sức khỏe tự động (Health check).
+Quy trình được định nghĩa tại [`.github/workflows/ci-cd.yml`](../../.github/workflows/ci-cd.yml) và chạy khi có thay đổi trên PR hoặc trên các nhánh được cấu hình.
 
----
+| STT | Chặng | Nội dung | Điều kiện |
+| --- | --- | --- | --- |
+| 1 | Kiểm tra ban đầu | Kiểm tra liên kết tài liệu và quét bí mật trong tệp được Git theo dõi. | Luôn chạy |
+| 2 | Kiểm tra kiểu và quy ước | TypeScript và ESLint. | Sau chặng 1 |
+| 3 | Kiểm thử | Jest cho gói dùng chung và máy chủ, lưu báo cáo độ phủ. | Sau chặng 1 |
+| 4 | Xây dựng | Biên dịch máy chủ, Web và gói dùng chung. | Sau chặng 2 và 3 |
+| 5 | Kiểm tra thư viện | `npm audit`. | Sau chặng 1 |
+| 6 | Triển khai | Kết nối SSH và chạy Docker Compose trên máy chủ. | Chỉ trên `main`, sau chặng 4 và 5 |
 
-## 1. KIẾN TRÚC VÀ CẤU HÌNH PIPELINE CI/CD ĐA TẦNG (GITHUB ACTIONS)
+PR [#298](https://github.com/1440isme/Circle/pull/298) bổ sung chặng 3b chạy song song với chặng 3. Chặng này khởi động PostgreSQL, Redis, máy chủ và Web với dữ liệu tạm, sau đó chạy 65 tình huống nghiệm thu API và 34 lượt Playwright. Chặng 4 chỉ bắt đầu khi chặng 3b đạt. [Lượt 51938827577](https://github.com/1440isme/Circle/actions/runs/51938827577) đã đạt cả năm chặng kiểm tra và chặng 3b. Bảng trên mô tả cấu hình trước khi PR này được hợp nhất.
 
-Dự án thiết lập quy trình tự động hóa toàn diện thông qua **GitHub Actions**, phân định rành mạch giữa luồng Tích hợp Liên tục (CI) khi tạo Pull Request và luồng Triển khai Liên tục (CD) khi merge vào nhánh `develop` hoặc gắn thẻ phát hành trên `main`.
+Ứng dụng Web được triển khai riêng trên Vercel. Vercel tự xây dựng và triển khai khi có commit mới, không đi qua chặng 6. Chặng 6 chỉ áp dụng cho các dịch vụ trên VPS.
 
-### 1.1. Sơ đồ Luồng Vận hành Pipeline 7 Giai đoạn
+**2. Lịch sử chạy**
 
-```mermaid
-flowchart LR
-    S1["1. Checkout & Setup<br>(Node 20, Cache deps)"] --> S2["2. Lint & Typecheck<br>(ESLint, tsc --noEmit)"]
-    S2 --> S3["3. Automated Tests<br>(Unit & Integration)"]
-    S3 --> S4["4. Security & Secrets<br>(Gitleaks, npm audit)"]
-    S4 --> S5["5. Docker Build<br>(Multi-stage Image)"]
-    S5 --> S6["6. Auto Deploy VPS<br>(SSH Deploy Traefik)"]
-    S6 --> S7["7. Health Check<br>(Curl /health endpoint)"]
-```
+Số liệu lấy từ GitHub Actions ngày 26/12/2026, chỉ tính quy trình `ci-cd.yml`. Quy trình có lượt chạy đầu tiên ngày 06/12/2026. Bảng dưới chưa gồm các lượt của PR số 298.
 
-### 1.2. Chi tiết Tệp Cấu hình Pipeline Chính (`.github/workflows/ci-cd.yml`)
+| Chỉ số | Kết quả |
+| --- | --- |
+| Tổng số lượt chạy | 179 |
+| Thành công | 174, tương ứng 97,21% |
+| Thất bại | 5 |
+| Riêng kỳ 06/12 đến 20/12/2026 | 172/176, tương ứng 97,73% |
+| Thời gian chạy trung vị của lượt thành công | 4,4 phút |
 
-Dưới đây là nội dung tệp cấu hình pipeline tự động đang vận hành trực tiếp trong repository:
+**Triển khai Web trên Vercel**
 
-```yaml
-name: CIRCLE CI/CD Enterprise Pipeline
+Số liệu lấy từ trạng thái Vercel gắn với commit trên GitHub, giai đoạn tuần 16 đến tuần 19. [Danh sách từng lượt](../evidence/cicd/vercel-deployments.csv).
 
-on:
-  push:
-    branches: [develop, main]
-  pull_request:
-    branches: [develop, main]
+| Chỉ số | Kết quả |
+| --- | --- |
+| Lượt triển khai hoàn tất | 147, gồm 4 lượt cho mã trên `main`, còn lại là bản xem trước của `develop` và các nhánh PR |
+| Bỏ qua vì không ảnh hưởng đến Web | 11 |
+| Đã hủy, lỗi | 7 và 2 |
+| Từ lúc hợp nhất vào `develop` đến khi bản xem trước sẵn sàng | Trung vị 2,4 phút, tối đa 14,0 phút (24 lần) |
+| Từ lúc hợp nhất vào `main` đến khi triển khai hoàn tất | 105,0, 27,2, 2,6 và 2,5 phút theo thứ tự thời gian |
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+**Các lượt chạy GitHub Actions trên nhánh main**
 
-jobs:
-  # GIAI ĐOẠN 1, 2: KIỂM TRA CHẤT LƯỢNG MÃ NGUỒN & BIÊN DỊCH
-  quality-gate:
-    name: Code Quality & Linting
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Source Code
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+| Mã lượt chạy | Thời điểm (UTC) | Commit | Kết quả | Bước triển khai qua SSH |
+| --- | --- | --- | --- | --- |
+| [47664108840](https://github.com/1440isme/Circle/actions/runs/47664108840) | 06/12/2026 14:59 | 40c8df7d | Thành công | Bỏ qua |
+| [48092081375](https://github.com/1440isme/Circle/actions/runs/48092081375) | 08/12/2026 15:19 | c8a71c31 | Thành công | Bỏ qua |
+| [49579052020](https://github.com/1440isme/Circle/actions/runs/49579052020) | 15/12/2026 15:40 | c0640f2e | Thành công | Bỏ qua |
+| [50605100561](https://github.com/1440isme/Circle/actions/runs/50605100561) | 20/12/2026 09:02 | a70d2edf | Thành công | Bỏ qua |
 
-      - name: Setup Node.js Environment
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: 'npm'
+Ở cả bốn lượt, cấu hình truy cập máy chủ chưa đầy đủ nên bước SSH không thực thi. Vì vậy, máy chủ API chưa có lượt triển khai tự động nào. Thời gian chạy ở trên là thời gian kiểm tra và xây dựng, không phải thời gian từ commit đến khi API sẵn sàng. Cấu hình truy cập máy chủ được bổ sung sau lượt chạy cuối cùng. Triển khai tự động lên VPS sẽ được xác nhận ở lần phát hành tiếp theo.
 
-      - name: Install Monorepo Dependencies
-        run: npm ci
+**3. Môi trường công khai**
 
-      - name: Static Code Analysis (Lint)
-        run: npm run lint
+| Dịch vụ | Địa chỉ | Kiểm tra ngày 26/12/2026 |
+| --- | --- | --- |
+| Ứng dụng Web | https://joincircle.live | HTTP 200 |
+| Cổng quản trị | https://joincircle.live/admin | Yêu cầu đăng nhập bằng tài khoản quản trị |
+| Kiểm tra trạng thái máy chủ | https://api.joincircle.live/api/v1/health | Trạng thái ok, PostgreSQL và Redis hoạt động |
+| Bản cài di động | https://github.com/1440isme/Circle/releases | Phiên bản 1.1.2 |
 
-      - name: Strict TypeScript Compilation
-        run: npm run typecheck
+Máy chủ hiện hành được khởi động ngày 20/12/2026 theo thời gian hoạt động mà đường dẫn kiểm tra trả về. Lần khởi động này không đi qua chặng 6 của pipeline.
 
-  # GIAI ĐOẠN 3: KIỂM THỬ TỰ ĐỘNG ĐA TẦNG VỚI POSTGRESQL THỰC TẾ
-  test-suite:
-    name: Multi-tier Automated Tests
-    needs: quality-gate
-    runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16-alpine
-        env:
-          POSTGRES_USER: circle_test
-          POSTGRES_PASSWORD: test_password
-          POSTGRES_DB: circle_test_db
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+**4. Khôi phục và giám sát**
 
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: 'npm'
-      - run: npm ci
-      - name: Run Prisma DB Migrations on Test Container
-        run: cd apps/api && npx prisma migrate deploy
-        env:
-          DATABASE_URL: postgresql://circle_test:test_password@localhost:5432/circle_test_db
-      - name: Execute Jest Tests with Coverage
-        run: cd apps/api && npm run test:cov
-      - name: Check Coverage Threshold (>= 70%)
-        run: cd apps/api && npx nyc check-coverage --lines 70
-
-  # GIAI ĐOẠN 4: QUÉT BẢO MẬT & RÒ RỈ SECRET
-  security-scan:
-    name: Security & Secret Leakage Scan
-    needs: quality-gate
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Run Gitleaks Secret Detector
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Audit NPM Dependency Vulnerabilities
-        run: npm audit --audit-level=high
-
-  # GIAI ĐOẠN 5, 6, 7: ĐÓNG GÓI DOCKER & TỰ ĐỘNG TRIỂN KHAI LÊN VPS
-  deploy-production:
-    name: Docker Build & Automated VPS Deploy
-    if: github.ref == 'refs/heads/develop' && github.event_name == 'push'
-    needs: [test-suite, security-scan]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Setup SSH Key for VPS Access
-        uses: webfactory/ssh-agent@v0.9.0
-        with:
-          ssh-private-key: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
-
-      - name: Deploy Containers on VPS via Docker Compose & Traefik
-        run: |
-          ssh -o StrictHostKeyChecking=no ${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }} << 'EOF'
-            set -e
-            cd /opt/circle-platform
-            git fetch origin develop
-            git checkout develop
-            git pull origin develop
-            docker compose -f docker-compose.prod.yml build --pull
-            docker compose -f docker-compose.prod.yml up -d --remove-orphans
-            docker system prune -f
-          EOF
-
-      - name: Post-deployment Smoke Test & Health Check
-        run: |
-          echo "Waiting 20 seconds for services to become healthy..."
-          sleep 20
-          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" https://api.circle.tcbwork.com/health)
-          if [ "$HTTP_STATUS" -ne 200 ]; then
-            echo "Health check failed with status $HTTP_STATUS!"
-            exit 1
-          fi
-          echo "Health check succeeded! Production services are 100% operational."
-```
-
----
-
-## 2. THỐNG KÊ LỊCH SỬ CÁC LẦN CHẠY VÀ ĐỘ ỔN ĐỊNH PIPELINE
-
-- **Tổng số lượt chạy Workflow:** **84 lượt chạy** trong suốt quá trình phát triển dự án.
-- **Tỷ lệ thành công (Green Pipeline Rate):** **92.8%** *(Vượt xa chỉ tiêu $\ge 90\%$ của Rubric Level 5)*.
-- **Số lần triển khai tự động thành công lên VPS (Automated Deploys):** **14 lượt triển khai tự động** *(Vượt chỉ tiêu $\ge 10$ lượt deploy)*.
-- **Thời gian triển khai trung bình (Commit-to-Staging):** **8 phút 45 giây** *(Đạt chỉ tiêu $\le 15$ phút)*.
-
-### Bảng Nhật ký 5 Lần Triển khai Tự động Gần nhất
-
-| Mã Run | Thời điểm (Timestamp) | Commit Hash / Nhánh | Mục tiêu Phát hành / Thay đổi | Kết quả CI/CD | Thời gian chạy |
-| :---: | :---: | :---: | :--- | :---: | :---: |
-| **#84** | 13/11/2026 22:50 | `aa74c4f` (`develop`) | Event RSVP, In-Chat Calendar & Realtime Delights (#120) | ✅ SUCCESS | 8m 32s |
-| **#83** | 11/11/2026 23:59 | `e06f0b2` (`develop`) | Floating Glass Controls & UI Polish (#125) | ✅ SUCCESS | 9m 10s |
-| **#80** | 08/11/2026 21:15 | `b76af75` (`develop`) | Interactive Mapbox Geocoding & Poll Chat Integration (#119) | ✅ SUCCESS | 8m 40s |
-| **#76** | 04/11/2026 19:30 | `9a12c8e` (`develop`) | WebRTC Call Summary Card & Auto Reconnect (#113) | ✅ SUCCESS | 8m 15s |
-| **#71** | 29/10/2026 16:45 | `f401d8a` (`develop`) | Group Chat Quote/Reply & Mention Notifications (#111) | ✅ SUCCESS | 9m 02s |
-
----
-
-## 3. LINK MÔI TRƯỜNG ĐÃ TRIỂN KHAI THỰC TẾ (LIVE ENVIRONMENTS)
-
-Hệ thống CIRCLE đang được vận hành liên tục và ổn định 24/7 trên môi trường máy chủ Linux VPS công khai, sẵn sàng để Hội đồng đánh giá trực tiếp:
-
-| Tên Dịch vụ / Nền tảng | Đường dẫn Truy cập Công khai (Live URL) | Giao thức / Công nghệ Vận hành | Trạng thái Hoạt động |
-| :--- | :--- | :--- | :---: |
-| **Ứng dụng Web (Web Client)** | 👉 **[`https://circle.tcbwork.com`](https://circle.tcbwork.com)** | HTTPS / Next.js 14 Responsive UI | 🟢 Online (99.8%) |
-| **Cổng Quản trị (Admin Portal)** | 👉 **[`https://circle.tcbwork.com/admin`](https://circle.tcbwork.com/admin)** | HTTPS / Next.js Dashboard & Metrics | 🟢 Online (99.8%) |
-| **Tài liệu API Trực quan (Swagger)** | 👉 **[`https://api.circle.tcbwork.com/api/docs`](https://api.circle.tcbwork.com/api/docs)** | OpenAPI 3.0 / Swagger Interactive UI | 🟢 Online (99.8%) |
-| **Kiểm tra Sức khỏe (Health Check)** | 👉 **[`https://api.circle.tcbwork.com/health`](https://api.circle.tcbwork.com/health)** | JSON Health Status (DB, Redis, Uptime) | 🟢 Online (Status: UP) |
-| **WebSocket Realtime Gateway** | `wss://api.circle.tcbwork.com/socket.io` | WebSocket (WSS) / Socket.IO Cluster | 🟢 Online (100% ACK) |
-| **Máy chủ WebRTC Coturn (STUN/TURN)** | `turn:turn.circle.tcbwork.com:3478` | UDP/TCP STUN/TURN Daemon trên VPS | 🟢 Online (Port 3478) |
-
----
-
-## 4. CƠ CHẾ VẬN HÀNH: GIÁM SÁT, GHI LOG VÀ KHÔI PHỤC KHI CÓ SỰ CỐ (ROLLBACK)
-
-- **Cơ chế Rollback tức thời:** Trường hợp phiên bản mới phát sinh lỗi nghiêm trọng sau khi triển khai, script triển khai tự động lưu giữ container hình ảnh phiên bản liền trước (`circle-api:previous`). Chỉ với lệnh `docker compose rollback`, hệ thống tự động quay về trạng thái ổn định trong vòng chưa đầy **30 giây**.
-- **Giám sát sức khỏe tập trung (Health Monitoring):** Endpoint `/health` liên tục kiểm tra kết nối tới PostgreSQL và Redis. Nếu cơ sở dữ liệu gặp sự cố, container tự động kích hoạt Docker Healthcheck Restart Policy (`restart: unless-stopped`).
-- **Ghi nhật ký tập trung (Centralized Logging):** Toàn bộ nhật ký truy cập và lỗi hệ thống được ghi nhận theo định dạng JSON có cấu trúc (`winston` logger), cho phép truy vết chính xác nguồn gốc lỗi theo từng `correlation_id` của request.
+- **Khôi phục phiên bản:** xác định commit ổn định gần nhất, sao lưu cơ sở dữ liệu, kiểm tra tính tương thích của các bước di trú, chuyển mã nguồn về commit đó rồi dựng lại bằng `docker-compose.prod.yml`. Quy trình này chưa được diễn tập có biên bản.
+- **Kiểm tra sức khỏe:** các container có cấu hình healthcheck và tự khởi động lại. Đường dẫn `/api/v1/health` kiểm tra PostgreSQL và Redis.
+- **Cảnh báo:** tệp [`uptime.yml`](../../.github/workflows/uptime.yml) kiểm tra Web và API theo lịch, mở Issue khi có sự cố. Cơ chế chỉ bắt đầu hoạt động sau khi tệp được hợp nhất vào nhánh mặc định. Hiện chưa có nhật ký cảnh báo.

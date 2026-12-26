@@ -4,8 +4,6 @@ import {
   View,
   TouchableOpacity,
   StyleSheet,
-  ActivityIndicator,
-  Modal,
 } from 'react-native';
 import { Text } from '../ui/UserTypography';
 import { Avatar } from '../ui/Avatar';
@@ -14,12 +12,8 @@ import { MobileChatActivityCard } from './MobileChatActivityCard';
 import {
   Clock,
   MapPin,
-  Check,
-  HelpCircle,
-  X,
   Repeat,
   Bell,
-  Lock,
   CalendarDays,
   FileText,
   ArrowRight,
@@ -47,7 +41,7 @@ import {
   formatDateKey,
   serializeRecurrence,
   RecurrenceConfig,
-  formatCollabActivityLog, sortCollabActivityNewestFirst, locales, getUiExt } from '@circle/shared';
+  formatCollabActivityLog, sortCollabActivityNewestFirst, getUiExt } from '@circle/shared';
 
 interface CalendarEmbedData {
   id?: string;
@@ -74,14 +68,14 @@ interface CalendarEmbedData {
         yesCount?: number;
         noCount?: number;
         maybeCount?: number;
-        userRsvps?: Array<{
+        userRsvps?: {
           userId: string;
           status: EventRsvpStatus;
           displayName?: string;
           avatarUrl?: string | null;
-        }>;
+        }[];
       }
-    | Array<{
+    | {
         id?: string;
         userId: string;
         status: EventRsvpStatus;
@@ -95,7 +89,7 @@ interface CalendarEmbedData {
             avatarUrl?: string | null;
           };
         };
-      }>;
+      }[];
 }
 
 export interface MobileCalendarEventChatEmbedProps {
@@ -245,18 +239,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       actorUserId: castData.lastActorUserId || (isSenderMe && actType === 'CREATED' ? effectiveUserId : undefined),
       rsvpStatus: castData.lastRsvpStatus,
     });
-  }, [
-    data?.action,
-    (data as any)?.latestAction,
-    data?.isCancelled,
-    (data as any)?.lastActorName,
-    (data as any)?.lastActorUserId,
-    (data as any)?.lastRsvpStatus,
-    data?.creatorName,
-    senderDisplayName,
-    isSenderMe,
-    effectiveUserId,
-  ]);
+  }, [data, senderDisplayName, isSenderMe, effectiveUserId]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showScopeModal, setShowScopeModal] = useState(false);
@@ -414,20 +397,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     );
   }, [startDate, endDate]);
 
-  const durationDays = useMemo(() => {
-    if (!endDate) return 1;
-    const startDay = new Date(
-      startDate.getFullYear(),
-      startDate.getMonth(),
-      startDate.getDate()
-    ).getTime();
-    const endDay = new Date(
-      endDate.getFullYear(),
-      endDate.getMonth(),
-      endDate.getDate()
-    ).getTime();
-    return Math.max(1, Math.round((endDay - startDay) / (24 * 60 * 60 * 1000)) + 1);
-  }, [startDate, endDate]);
+
 
   const WEEKDAY_NAMES =
     locale === 'en'
@@ -445,31 +415,10 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     ? `${pad(endDate.getDate())}/${pad(endDate.getMonth() + 1)}/${endDate.getFullYear()}`
     : null;
 
-  const sentTimeStr = useMemo(() => {
-    if (!sentAt) return null;
-    const d = new Date(sentAt);
-    if (Number.isNaN(d.getTime())) return null;
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  }, [sentAt]);
+
 
   // Reminder String
-  const reminderStr = useMemo(() => {
-    if (!data?.reminderTime) return null;
-    const remDate = new Date(data.reminderTime);
-    const diffMinutes = Math.round((startDate.getTime() - remDate.getTime()) / (60 * 1000));
-    if (diffMinutes <= 0) return null;
-    if (diffMinutes >= 1440) {
-      const days = Math.round(diffMinutes / 1440);
-      return locale === 'en' ? `${days} ${days > 1 ? 'days' : 'day'} before` : `Trước ${days} ngày`;
-    }
-    if (diffMinutes >= 60) {
-      const hours = Math.round(diffMinutes / 60);
-      return locale === 'en' ? `${hours} ${hours > 1 ? 'hours' : 'hour'} before` : `Trước ${hours} giờ`;
-    }
-    return locale === 'en'
-      ? `${diffMinutes} ${diffMinutes > 1 ? 'minutes' : 'minute'} before`
-      : `Trước ${diffMinutes} phút`;
-  }, [data?.reminderTime, startDate, locale]);
+
 
   const isCancelled = Boolean(
     data?.isCancelled || data?.action === 'CANCELLED' || data?.action === 'DELETED'
@@ -586,70 +535,20 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   };
 
   // Poll Statistics
-  const totalVotes =
-    (rsvps?.yesCount || 0) + (rsvps?.maybeCount || 0) + (rsvps?.noCount || 0);
 
-  const yesPercent =
-    totalVotes > 0 ? Math.round(((rsvps?.yesCount || 0) / totalVotes) * 100) : 0;
-  const maybePercent =
-    totalVotes > 0 ? Math.round(((rsvps?.maybeCount || 0) / totalVotes) * 100) : 0;
-  const noPercent =
-    totalVotes > 0 ? Math.round(((rsvps?.noCount || 0) / totalVotes) * 100) : 0;
+
+
+
+
 
   const yesUsers = useMemo(
     () => rsvps?.userRsvps?.filter((u) => u.status === EventRsvpStatus.YES) || [],
     [rsvps]
   );
-  const maybeUsers = useMemo(
-    () => rsvps?.userRsvps?.filter((u) => u.status === EventRsvpStatus.MAYBE) || [],
-    [rsvps]
-  );
-  const noUsers = useMemo(
-    () => rsvps?.userRsvps?.filter((u) => u.status === EventRsvpStatus.NO) || [],
-    [rsvps]
-  );
 
-  const pollOptions = [
-    {
-      status: EventRsvpStatus.YES,
-      label: getUiExt(locale).going,
-      icon: Check,
-      count: rsvps?.yesCount || 0,
-      percent: yesPercent,
-      users: yesUsers,
-      barColor: MOBILE_PALETTE.token_DCFCE7,
-      activeBarColor: MOBILE_PALETTE.token_BBF7D0,
-      activeBorder: MOBILE_PALETTE.primary,
-      iconColor: MOBILE_PALETTE.primaryDark,
-      textColor: MOBILE_PALETTE.primaryDark,
-    },
-    {
-      status: EventRsvpStatus.MAYBE,
-      label: getUiExt(locale).maybe,
-      icon: HelpCircle,
-      count: rsvps?.maybeCount || 0,
-      percent: maybePercent,
-      users: maybeUsers,
-      barColor: MOBILE_PALETTE.token_FEF9C3,
-      activeBarColor: MOBILE_PALETTE.token_FDE047,
-      activeBorder: MOBILE_PALETTE.token_CA8A04,
-      iconColor: MOBILE_PALETTE.token_A16207,
-      textColor: MOBILE_PALETTE.token_A16207,
-    },
-    {
-      status: EventRsvpStatus.NO,
-      label: getUiExt(locale).decline,
-      icon: X,
-      count: rsvps?.noCount || 0,
-      percent: noPercent,
-      users: noUsers,
-      barColor: MOBILE_PALETTE.dangerBorder,
-      activeBarColor: MOBILE_PALETTE.token_FECACA,
-      activeBorder: MOBILE_PALETTE.dangerDark,
-      iconColor: MOBILE_PALETTE.token_B91C1C,
-      textColor: MOBILE_PALETTE.token_B91C1C,
-    },
-  ];
+
+
+
 
   // Nội dung thông báo hệ thống động theo hành động: Tạo, Sửa, Huỷ, Xoá, hoặc Bình chọn
   // Tất cả đều có "lịch hẹn [tên lịch hẹn]" theo yêu cầu
@@ -725,31 +624,19 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       : isMe
       ? `Bạn đã tạo lịch hẹn "${name}"`
       : `${actor} đã tạo lịch hẹn "${name}"`;
-  }, [
-    lastAction,
-    isCancelled,
-    effectiveUserId,
-    isSenderMe,
-    senderDisplayName,
-    data?.creatorName,
-    data?.action,
-    (data as any)?.latestAction,
-    eventTitle,
-    data?.eventTitle,
-    locale,
-  ]);
+  }, [locale, lastAction.actorUserId, lastAction.actorName, lastAction.type, lastAction.rsvpStatus, effectiveUserId, isSenderMe, senderDisplayName, data, eventTitle, isCancelled]);
 
   const [isExpandedLogs, setIsExpandedLogs] = useState(false);
 
   // Compute RSVP interaction logs for events
   const rsvpLogs = useMemo(() => {
-    const list: Array<{
+    const list: {
       id: string;
       text: string;
       userId?: string;
       actorName: string;
       status: EventRsvpStatus;
-    }> = [];
+    }[] = [];
     const name =
       eventTitle ||
       data?.eventTitle ||
@@ -796,7 +683,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     });
 
     return list;
-  }, [rsvps, eventTitle, data?.eventTitle, effectiveUserId, isSenderMe, t, locale]);
+  }, [eventTitle, data, t.collab.calendarEventFallback, t.collab.meLabel, t.collab.memberDefault, t.collab.eventRsvpYes, t.collab.eventRsvpLogMe, t.collab.eventRsvpLog, t.collab.eventRsvpMaybe, t.collab.eventRsvpNo, locale, rsvps, effectiveUserId, isSenderMe]);
 
   const visibleRsvpLogs = rsvpLogs.filter((log) => {
     if (lastAction.type !== 'RSVP_UPDATED' || log.status !== lastAction.rsvpStatus) {
@@ -844,7 +731,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
       eventTitle:
         eventTitle || data?.eventTitle || (data as any)?.title || t.collab.calendarEventFallback,
     });
-  }, [eventDetail?.activity, data?.activity, data?.eventTitle, eventTitle, lastAction, effectiveUserId, t, locale]);
+  }, [eventDetail?.activity, data, lastAction.type, lastAction.rsvpStatus, lastAction.actorUserId, t, effectiveUserId, locale, eventTitle]);
 
   const avatarStackItemStyle = useMemo(
     () => ({

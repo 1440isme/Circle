@@ -1,0 +1,35 @@
+﻿Cấu hình,Tệp,Dòng,Kịch bản,Kết quả,Thời gian
+chromium-desktop,tests/e2e/calendar-creation.spec.ts,4,"Open the calendar, choose a date and time and create an event",Đạt,3.7s
+chromium-desktop,tests/e2e/call-audio.spec.ts,6,Voice Room connects two members and creates one summary after both leave,Đạt,6.1s
+chromium-desktop,tests/e2e/chat-messaging.spec.ts,4,Sends a sequence of messages and keeps the newest message in view,Đạt,3.5s
+chromium-desktop,tests/e2e/core-flow.spec.ts,4,"Logs in, selects the fixture Circle and posts a message to its channel",Đạt,1.6s
+chromium-desktop,tests/e2e/core-flow.spec.ts,18,"Opens the profile, checks avatar controls and enters edit mode",Đạt,1.3s
+chromium-desktop,tests/e2e/circle-workspace.spec.ts,4,Checks workspace themes and Circle management tabs,Đạt,4.4s
+chromium-desktop,tests/e2e/smoke-core-routes.spec.ts,4,CIRCLE Core Web Smoke E2E (#23) › renders login screen with email/password form and zero uncaught page errors,Đạt,622ms
+chromium-desktop,tests/e2e/smoke-core-routes.spec.ts,15,CIRCLE Core Web Smoke E2E (#23) › renders register screen and join route cleanly without runtime errors,Đạt,709ms
+chromium-desktop,tests/e2e/smoke-core-routes.spec.ts,27,CIRCLE Core Web Smoke E2E (#23) › protects /admin routes by redirecting unauthenticated visitors,Đạt,480ms
+chromium-desktop,tests/e2e/ui-settings-verification.spec.ts,5,"Appearance and settings › Switches the current theme, persists it and opens the settings tabs",Đạt,3.5s
+chromium-desktop,tests/e2e/read-receipts-verification.spec.ts,4,The sender sees the named reader and message actions after a second user opens chat,Đạt,7.0s
+chromium-desktop,tests/e2e/ui-settings-verification.spec.ts,27,Appearance and settings › Selects ocean for the Circle and opens moments on the same device,Đạt,3.8s
+chromium-desktop,tests/e2e/ui-ux-full-verification.spec.ts,4,"Checks call controls, password guidance, field validation and sessions",Đạt,4.0s
+chromium-desktop,tests/e2e/webrtc-call.spec.ts,4,Starts a voice room from the channel and leaves,Đạt,2.6s
+chromium-desktop,tests/e2e/ux-audit.spec.ts,4,"Checks chat search, dark and light modes and narrow layout",Đạt,4.8s
+chromium-desktop,tests/e2e/webrtc-two-users.spec.ts,6,Voice Room connects two members and creates one summary after both leave,Đạt,6.0s
+chromium-desktop,tests/e2e/webrtc-two-users.spec.ts,6,Video Call connects two members and creates one summary after both leave,Đạt,4.3s
+mobile-chrome,tests/e2e/calendar-creation.spec.ts,4,"Open the calendar, choose a date and time and create an event",Đạt,2.4s
+mobile-chrome,tests/e2e/chat-messaging.spec.ts,4,Sends a sequence of messages and keeps the newest message in view,Đạt,2.9s
+mobile-chrome,tests/e2e/call-audio.spec.ts,6,Voice Room connects two members and creates one summary after both leave,Đạt,6.6s
+mobile-chrome,tests/e2e/core-flow.spec.ts,4,"Logs in, selects the fixture Circle and posts a message to its channel",Đạt,3.2s
+mobile-chrome,tests/e2e/core-flow.spec.ts,18,"Opens the profile, checks avatar controls and enters edit mode",Đạt,1.3s
+mobile-chrome,tests/e2e/circle-workspace.spec.ts,4,Checks workspace themes and Circle management tabs,Đạt,6.9s
+mobile-chrome,tests/e2e/smoke-core-routes.spec.ts,4,CIRCLE Core Web Smoke E2E (#23) › renders login screen with email/password form and zero uncaught page errors,Đạt,837ms
+mobile-chrome,tests/e2e/smoke-core-routes.spec.ts,15,CIRCLE Core Web Smoke E2E (#23) › renders register screen and join route cleanly without runtime errors,Đạt,471ms
+mobile-chrome,tests/e2e/smoke-core-routes.spec.ts,27,CIRCLE Core Web Smoke E2E (#23) › protects /admin routes by redirecting unauthenticated visitors,Đạt,967ms
+mobile-chrome,tests/e2e/read-receipts-verification.spec.ts,4,The sender sees the named reader and message actions after a second user opens chat,Đạt,5.6s
+mobile-chrome,tests/e2e/ui-settings-verification.spec.ts,5,"Appearance and settings › Switches the current theme, persists it and opens the settings tabs",Đạt,5.2s
+mobile-chrome,tests/e2e/ui-ux-full-verification.spec.ts,4,"Checks call controls, password guidance, field validation and sessions",Đạt,4.2s
+mobile-chrome,tests/e2e/ui-settings-verification.spec.ts,27,Appearance and settings › Selects ocean for the Circle and opens moments on the same device,Đạt,4.1s
+mobile-chrome,tests/e2e/ux-audit.spec.ts,4,"Checks chat search, dark and light modes and narrow layout",Đạt,5.0s
+mobile-chrome,tests/e2e/webrtc-call.spec.ts,4,Starts a voice room from the channel and leaves,Đạt,3.1s
+mobile-chrome,tests/e2e/webrtc-two-users.spec.ts,6,Voice Room connects two members and creates one summary after both leave,Đạt,5.8s
+mobile-chrome,tests/e2e/webrtc-two-users.spec.ts,6,Video Call connects two members and creates one summary after both leave,Đạt,4.9s

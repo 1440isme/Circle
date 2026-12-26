@@ -108,6 +108,11 @@ export const MobileVoiceRecorderBar: React.FC<MobileVoiceRecorderBarProps> = Rea
   );
 
   // Start recording immediately on mount; clean up on unmount or channel change
+  const onRecordError = React.useEffectEvent(() => {
+    onNotice(t.chat.voiceRecordError, 'error');
+    onCancel();
+  });
+
   useEffect(() => {
     let cancelled = false;
 
@@ -127,8 +132,7 @@ export const MobileVoiceRecorderBar: React.FC<MobileVoiceRecorderBarProps> = Rea
       } catch {
         await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
         if (!cancelled) {
-          onNotice(t.chat.voiceRecordError, 'error');
-          onCancel();
+          onRecordError();
         }
       }
     })();
@@ -140,7 +144,7 @@ export const MobileVoiceRecorderBar: React.FC<MobileVoiceRecorderBarProps> = Rea
       }
       setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
     };
-  }, [channelId]);
+  }, [channelId, audioRecorder]);
 
   // Update live metering bars and enforce 5-minute voice cap while recording
   useEffect(() => {

@@ -143,7 +143,7 @@ export const MobileEventDetailSheet: React.FC<MobileEventDetailSheetProps> = ({
     Boolean(baseEvent && circleId && eventId),
   );
 
-  const mergedEvent = detailData
+  const mergedEvent = React.useMemo(() => detailData
     ? {
         ...detailData,
         ...baseEvent,
@@ -152,7 +152,7 @@ export const MobileEventDetailSheet: React.FC<MobileEventDetailSheetProps> = ({
         description: detailData.description ?? baseEvent?.description,
         location: detailData.location ?? baseEvent?.location,
       }
-    : baseEvent;
+    : baseEvent, [baseEvent, detailData]);
 
   const [myStatus, setMyStatus] = useState<EventRsvpStatus | null>(null);
   const [isBusy, setIsBusy] = useState(false);

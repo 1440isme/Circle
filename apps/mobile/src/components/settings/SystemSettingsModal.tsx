@@ -69,7 +69,7 @@ export function SystemSettingsModal({
   onClose,
   defaultTab = 'appearance',
 }: SystemSettingsModalProps) {
-  const { colors, theme, uiStyle } = useThemeStore();
+  const { colors, theme } = useThemeStore();
   const insets = useSafeAreaInsets();
   const { locale, t } = useLanguageStore();
   const { logout } = useAuthStore();
