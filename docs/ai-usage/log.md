@@ -11377,5 +11377,5 @@
   - The first backfill mapped 19 entries to release PR #205. The commit belongs to the branch of PR #141, with an identical tree. Corrected.
   - A repeat run of the call tests shared one account pair between two workers and produced false failures. Discarded.
   - The full desktop suite failed once with HTTP 429 because the suite itself reached the limit of 600 requests per minute. Fixed by sharding the CI step.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`8d694b0`](https://github.com/1440isme/Circle/commit/8d694b0)
+- **PR:** [#302](https://github.com/1440isme/Circle/pull/302)
