@@ -42,6 +42,7 @@ import {
 } from 'lucide-react';
 import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, mediaHubDateBounds, mediaHubKind, toThumbnailPreviewUrl, type MediaHubFileType, locales, getUiExt } from '@circle/shared';
 import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
+import { useFloatingToolbarInset } from '../../hooks/use-floating-toolbar-inset';
 import { useRouter } from 'next/navigation';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
@@ -749,6 +750,7 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
 };
 
 export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) => {
+  const { toolbarRef, contentStyle } = useFloatingToolbarInset();
   const router = useRouter();
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
@@ -1748,7 +1750,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       <div className="relative flex-1 flex flex-col h-full bg-circle-canvas dark:bg-circle-dark-surface overflow-hidden transition-colors">
         {/* Floating Pill Controls */}
         <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
-          <div className="w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
+          <div ref={toolbarRef} className="w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
             <Pill
               className="pointer-events-auto"
               onClick={() => {
@@ -1988,7 +1990,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
         </div>
 
         {/* Scroll-under Content Layer */}
-        <div className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-16">
+        <div style={contentStyle} className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-16">
           {isLoadingDetail ? (
             <div className="flex-1 flex items-center justify-center py-16">
               <LoadingIndicator label={t.common.loading} size="md" />
@@ -2260,7 +2262,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     <div className="relative flex-1 flex flex-col h-full bg-circle-canvas dark:bg-circle-dark-surface overflow-hidden transition-colors">
       {/* Floating Pill Controls Bar */}
       <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
-        <div className="w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
+        <div ref={toolbarRef} className="w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
           {/* Left: 3 Tab Buttons (File phương tiện, File liên kết, File) */}
           <PillGroup>
             <PillSegment
@@ -2434,7 +2436,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       </div>
 
       {/* Scroll-under Content Layer */}
-      <div className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-12">
+      <div style={contentStyle} className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-12">
         {/* =================================================================== */}
         {/* TAB 1: FILE PHƯƠNG TIỆN (ALBUM CUỘN NGANG + TẤT CẢ FILE CỘT DỌC)   */}
         {/* =================================================================== */}

@@ -14,7 +14,7 @@
 
 **2. Giới hạn của các kết quả**
 
-- Cuộc gọi được kiểm tra với hai trình duyệt trên cùng một máy và nguồn âm thanh giả lập. Nhóm chưa có số liệu qua hai mạng khác nhau hoặc qua máy chủ TURN.
+- Cuộc gọi được kiểm tra với hai trình duyệt trên cùng một máy và nguồn âm thanh giả lập. Ngày 20/12/2026, nhóm thử thủ công cuộc gọi giữa iPhone 17 Pro Max và Xiaomi Redmi Note 15 Pro qua mạng 5G, có bật máy chủ TURN, và ghi nhận hoạt động bình thường. Nhóm chưa đo chất lượng cuộc gọi và chưa ghi lại kết nối có đi qua TURN hay không.
 - Dịch vụ Coturn đã có trong cấu hình triển khai ở chế độ tùy chọn. Tài liệu này không khẳng định dịch vụ đang phục vụ người dùng.
 - Kết quả kiểm thử tự động không thay cho nghiệm thu trên thiết bị thật.
 

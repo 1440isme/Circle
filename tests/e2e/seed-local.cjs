@@ -13,7 +13,7 @@ async function seed() {
   const passwordHash = await bcrypt.hash(process.env.CIRCLE_E2E_PASSWORD, 10);
   await db.$transaction(async tx => {
     for (const platform of ['chromium-desktop', 'mobile-chrome']) {
-      for (const scenario of ['calendar', 'chat', 'receipts', 'audio', 'voice', 'video', 'settings', 'security', 'audit', 'workspace', 'theme', 'core', 'profile']) {
+      for (const scenario of ['calendar', 'chat', 'receipts', 'audio', 'voice', 'video', 'settings', 'security', 'audit', 'workspace', 'theme', 'core', 'profile', 'toolbar']) {
         const members = [];
         for (const index of [0, 1]) {
           const user = await tx.user.create({data: {
@@ -22,8 +22,15 @@ async function seed() {
           }});
           members.push({userId: user.id, role: index ? 'MEMBER' : 'OWNER', status: 'ACTIVE'});
         }
-        await tx.circle.create({data: {name:'QA Circle', inviteCode:require('node:crypto').randomBytes(4).toString('hex'),
-          members:{create:members}, channels:{create:{name:'general', type:'TEXT'}}}});
+        const circle = await tx.circle.create({data: {name:'QA Circle', inviteCode:require('node:crypto').randomBytes(4).toString('hex'),
+          members:{create:members}, channels:{create:{name:'general', type:'TEXT'}}}, include:{members:true}});
+        if (scenario === 'toolbar') {
+          const createdById = circle.members.find(m => m.role === 'OWNER').id;
+          await tx.planningSheet.create({data: {circleId:circle.id, createdById, title:'QA Toolbar Planning Sheet',
+            columns:{create:['Task', 'Owner', 'Due', 'Status', 'Notes'].map((columnTitle, columnIndex) => ({columnTitle, columnIndex}))},
+            rows:{create:[{rowIndex:0}, {rowIndex:1}]}}});
+          await tx.sharedAlbum.create({data: {circleId:circle.id, createdById, albumTitle:'QA Toolbar Album'}});
+        }
       }
     }
   }, {timeout:60000});

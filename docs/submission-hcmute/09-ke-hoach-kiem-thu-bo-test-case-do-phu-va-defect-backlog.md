@@ -8,9 +8,9 @@ Phiên bản đối chiếu [e3602e52](https://github.com/1440isme/Circle/tree/e
 | --- | --- | --- | --- |
 | Đơn vị | Jest | Quy tắc nghiệp vụ, dịch vụ và xử lý lỗi. | Nằm trong 56 bộ đã chạy. |
 | Bộ điều khiển | Jest | 13 tệp kiểm tra bộ điều khiển, tham số và lời gọi dịch vụ. | Thuộc cùng tập Jest, không cộng thêm. |
-| Tích hợp dữ liệu | Jest và PostgreSQL | Khôi phục xử lý ảnh bị gián đoạn và ngăn xuất bản trùng. | Bị bỏ qua ở 1.1.2 trên CI. Đã chạy và đạt trên PR số 295. |
-| API qua HTTP | Node.js | 65 tình huống nghiệm thu chạy trên máy chủ, PostgreSQL và Redis thật. | `tests/api/acceptance.cjs`, đạt 65/65 trên CI của PR [#298](https://github.com/1440isme/Circle/pull/298). |
-| Đầu cuối | Playwright | 12 tệp kịch bản về tài khoản, nhóm, trò chuyện, lịch, cuộc gọi và giao diện. | Đạt 34/34 lượt trên hai cấu hình trình duyệt, trên CI của PR [#298](https://github.com/1440isme/Circle/pull/298). |
+| Tích hợp dữ liệu | Jest và PostgreSQL | Khôi phục xử lý ảnh bị gián đoạn và ngăn xuất bản trùng. | Bị bỏ qua ở 1.1.2 trên CI. Đã chạy và đạt trên `develop`. |
+| API qua HTTP | Node.js | 65 tình huống nghiệm thu chạy trên máy chủ, PostgreSQL và Redis thật. | `tests/api/acceptance.cjs`, đạt 65/65 trên CI của `develop` ([lượt 51949456254](https://github.com/1440isme/Circle/actions/runs/51949456254)). |
+| Đầu cuối | Playwright | 12 tệp kịch bản về tài khoản, nhóm, trò chuyện, lịch, cuộc gọi và giao diện. | Đạt 34/34 lượt trên hai cấu hình trình duyệt, trên CI của `develop`. |
 | Phi chức năng | Node.js và k6 | Đo thời gian phản hồi và tỷ lệ lỗi dưới tải. | Hai lượt đo, tổng cộng 900 yêu cầu. |
 
 Chuẩn bị chủ nhóm, thành viên và người chỉ thuộc Circle khác. Dùng tài khoản quản trị riêng cho UC30–UC33. Tạo nhóm công khai và nhóm cần phê duyệt, hai kênh, hai phiên đăng nhập, lịch lặp và bình chọn có hạn. Mỗi lần thử phải ghi phiên bản, môi trường, vai trò, dữ liệu đầu vào, kết quả quan sát và minh chứng đã loại thông tin nhạy cảm. Khôi phục trạng thái giữa các ca thay đổi quyền.
@@ -157,9 +157,9 @@ Kiểm thử API hiệu năng nằm tại `tests/performance/api-latency.k6.js`.
 | Xử lý hai lần khi chạm đổi khung hình | Chạm vào khung hình nhỏ trên di động. | 8a609101 | Đã bỏ thao tác trùng |
 | Thẻ cuộc gọi giữ màu của chủ đề cũ | Đổi màu Circle và mở lại tin cuộc gọi. | e9a36bd0 | Đã sửa trong mã |
 | Bỏ qua kiểm thử tích hợp ảnh trên CI | Chạy khi thiếu cơ sở dữ liệu kiểm thử. | Cấu hình CI | Theo dõi riêng |
-| Phiên vừa cấp sau khi kích hoạt hoặc đặt lại mật khẩu bị từ chối | Chạy TC01A và TC03A trên e3602e52. Yêu cầu đầu tiên trả về 401. | PR [#298](https://github.com/1440isme/Circle/pull/298) | Đạt trên CI, chờ duyệt |
-| Ngăn kéo nhóm trên màn hình hẹp tự đóng khi mở ngay sau lúc tải lại trang | Mở ngăn kéo trước khi danh sách Circle tải xong. CI ghi nhận tại [lượt 51940206592](https://github.com/1440isme/Circle/actions/runs/51940206592). | PR [#298](https://github.com/1440isme/Circle/pull/298) | Đã sửa, chờ duyệt |
-| Thanh công cụ che tiêu đề bảng kế hoạch và tên album | Mở trang ở bề ngang 1366 px. | – | Chưa sửa |
+| Phiên vừa cấp sau khi kích hoạt hoặc đặt lại mật khẩu bị từ chối | Chạy TC01A và TC03A trên e3602e52. Yêu cầu đầu tiên trả về 401. | PR [#298](https://github.com/1440isme/Circle/pull/298) | Đã hợp nhất, chờ phát hành |
+| Ngăn kéo nhóm trên màn hình hẹp tự đóng khi mở ngay sau lúc tải lại trang | Mở ngăn kéo trước khi danh sách Circle tải xong. CI ghi nhận tại [lượt 51940206592](https://github.com/1440isme/Circle/actions/runs/51940206592). | PR [#298](https://github.com/1440isme/Circle/pull/298) | Đã hợp nhất, chờ phát hành |
+| Thanh công cụ che tiêu đề bảng kế hoạch và tên album | Mở trang ở bề ngang 1366 px hoặc cấu hình Pixel 7. | `use-floating-toolbar-inset.ts` | Đã sửa, có kịch bản hồi quy `toolbar-overlap.spec.ts`, chờ duyệt |
 | Thông báo đẩy được gọi lặp | Ngắt sau khi ghi hộp thư và thử lại tác vụ. | Bản vá thử nghiệm | Đạt trên bản sao |
 
 ### Các điểm dừng trong đợt đầu
