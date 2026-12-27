@@ -36,7 +36,7 @@ Lệnh tái hiện là `gitleaks git . --log-opts="--remotes=origin" --redact`. 
 | PR số 295 (`e3602e52`), ngày 22/12/2026 | `npm audit` | 0 lỗ hổng |
 | PR số 298 (`a01a0425`), ngày 26/12/2026 | `npm audit` | 0 lỗ hổng |
 
-Phiên bản đang phát hành vẫn còn các cảnh báo ở dòng đầu cho đến khi PR số 295 được duyệt, hợp nhất và triển khai. Ngày 26/12/2026 có thêm cảnh báo mới về `domutils`, một thư viện gián tiếp của ứng dụng di động. PR số 298 nâng `css-select` lên 7.0.0 để loại phiên bản bị ảnh hưởng.
+PR số 295 và 298 đã hợp nhất vào `develop`. Phiên bản đang phát hành vẫn còn các cảnh báo ở dòng đầu cho đến khi `develop` được phát hành lên `main`. Ngày 26/12/2026 có thêm cảnh báo mới về `domutils`, một thư viện gián tiếp của ứng dụng di động. PR số 298 nâng `css-select` lên 7.0.0 để loại phiên bản bị ảnh hưởng.
 
 **4. Quy ước lập trình**
 

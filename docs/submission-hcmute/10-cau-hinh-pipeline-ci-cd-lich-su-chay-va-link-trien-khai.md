@@ -13,25 +13,25 @@ Quy trình được định nghĩa tại [`.github/workflows/ci-cd.yml`](../../.
 | 5 | Kiểm tra thư viện | `npm audit`. | Sau chặng 1 |
 | 6 | Triển khai | Kết nối SSH và chạy Docker Compose trên máy chủ. | Chỉ trên `main`, sau chặng 4 và 5 |
 
-PR [#298](https://github.com/1440isme/Circle/pull/298) bổ sung chặng 3b chạy song song với chặng 3. Chặng này khởi động PostgreSQL, Redis, máy chủ và Web với dữ liệu tạm, sau đó chạy 65 tình huống nghiệm thu API và 34 lượt Playwright. Chặng 4 chỉ bắt đầu khi chặng 3b đạt. [Lượt 51938827577](https://github.com/1440isme/Circle/actions/runs/51938827577) đã đạt cả năm chặng kiểm tra và chặng 3b. Bảng trên mô tả cấu hình trước khi PR này được hợp nhất.
+PR [#298](https://github.com/1440isme/Circle/pull/298) bổ sung chặng 3b chạy song song với chặng 3. Chặng này khởi động PostgreSQL, Redis, máy chủ và Web với dữ liệu tạm, sau đó chạy 65 tình huống nghiệm thu API và 34 lượt Playwright. Chặng 4 chỉ bắt đầu khi chặng 3b đạt. [Lượt 51938827577](https://github.com/1440isme/Circle/actions/runs/51938827577) đã đạt cả năm chặng kiểm tra và chặng 3b. PR đã hợp nhất vào `develop`. Bảng trên liệt kê sáu chặng chính, chưa tách riêng chặng 3b.
 
 Ứng dụng Web được triển khai riêng trên Vercel. Vercel tự xây dựng và triển khai khi có commit mới, không đi qua chặng 6. Chặng 6 chỉ áp dụng cho các dịch vụ trên VPS.
 
 **2. Lịch sử chạy**
 
-Số liệu lấy từ GitHub Actions ngày 26/12/2026, chỉ tính quy trình `ci-cd.yml`. Quy trình có lượt chạy đầu tiên ngày 06/12/2026. Bảng dưới chưa gồm các lượt của PR số 298.
+Số liệu lấy từ GitHub Actions ngày 26/12/2026, chỉ tính quy trình `ci-cd.yml`. Quy trình có lượt chạy đầu tiên ngày 06/12/2026. Bảng dưới gồm cả các lượt của PR số 298.
 
 | Chỉ số | Kết quả |
 | --- | --- |
-| Tổng số lượt chạy | 179 |
-| Thành công | 174, tương ứng 97,21% |
-| Thất bại | 5 |
+| Tổng số lượt chạy | 191 |
+| Thành công | 182, tương ứng 95,29% |
+| Thất bại | 9 |
 | Riêng kỳ 06/12 đến 20/12/2026 | 172/176, tương ứng 97,73% |
-| Thời gian chạy trung vị của lượt thành công | 4,4 phút |
+| Thời gian chạy trung vị của lượt thành công, đến ngày 23/12 | 4,4 phút |
 
 **Triển khai Web trên Vercel**
 
-Số liệu lấy từ trạng thái Vercel gắn với commit trên GitHub, giai đoạn tuần 16 đến tuần 19. [Danh sách từng lượt](../evidence/cicd/vercel-deployments.csv).
+Số liệu lấy từ trạng thái Vercel gắn với commit trên GitHub, từ ngày 06/12 đến ngày 23/12/2026. [Danh sách từng lượt](../evidence/cicd/vercel-deployments.csv).
 
 | Chỉ số | Kết quả |
 | --- | --- |
@@ -50,7 +50,7 @@ Số liệu lấy từ trạng thái Vercel gắn với commit trên GitHub, gia
 | [49579052020](https://github.com/1440isme/Circle/actions/runs/49579052020) | 15/12/2026 15:40 | c0640f2e | Thành công | Bỏ qua |
 | [50605100561](https://github.com/1440isme/Circle/actions/runs/50605100561) | 20/12/2026 09:02 | a70d2edf | Thành công | Bỏ qua |
 
-Ở cả bốn lượt, cấu hình truy cập máy chủ chưa đầy đủ nên bước SSH không thực thi. Vì vậy, máy chủ API chưa có lượt triển khai tự động nào. Thời gian chạy ở trên là thời gian kiểm tra và xây dựng, không phải thời gian từ commit đến khi API sẵn sàng. Cấu hình truy cập máy chủ được bổ sung sau lượt chạy cuối cùng. Triển khai tự động lên VPS sẽ được xác nhận ở lần phát hành tiếp theo.
+Ở cả bốn lượt, cấu hình truy cập máy chủ chưa đầy đủ nên bước SSH không thực thi. Vì vậy, máy chủ API chưa có lượt triển khai tự động nào. Thời gian chạy ở trên là thời gian kiểm tra và xây dựng, không phải thời gian từ commit đến khi API sẵn sàng. Cấu hình truy cập máy chủ, gồm cả `VPS_KNOWN_HOSTS`, được bổ sung sau lượt chạy cuối cùng. Triển khai tự động lên VPS sẽ được xác nhận ở lần phát hành tiếp theo.
 
 **3. Môi trường công khai**
 

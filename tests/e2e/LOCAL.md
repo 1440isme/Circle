@@ -1,6 +1,6 @@
 # CIRCLE browser regression tests
 
-The suite covers 17 scenarios on Chromium desktop and Chromium with the Pixel 7 preset. Both use browser test media for calls. This suite exercises the Web client. Native devices and audio quality need separate checks.
+The suite covers 18 scenarios on Chromium desktop and Chromium with the Pixel 7 preset. Both use browser test media for calls. This suite exercises the Web client. Native devices and audio quality need separate checks.
 
 ## Local setup
 
@@ -22,7 +22,7 @@ Run the backend on port 4000 using those test services and the Web client from a
 node node_modules/@playwright/test/cli.js test
 ```
 
-The seed creates 26 independent Circles and 52 synthetic accounts. Each signed-in scenario uses one pair of accounts per browser configuration. The three public smoke tests need no accounts. No rate limit, membership check, or authentication control is disabled. The suite checks the active Circle, waits for the channel join acknowledgement and exercises the normal Web login flow.
+The seed creates 28 independent Circles and 56 synthetic accounts. Each signed-in scenario uses one pair of accounts per browser configuration. The three public smoke tests need no accounts. No rate limit, membership check, or authentication control is disabled. The suite checks the active Circle, waits for the channel join acknowledgement and exercises the normal Web login flow.
 
 The chat test checks a scrollable list and the final scroll distance. The receipt test uses two separate browser contexts. The two-party call scenarios check both participants, departure, return to the channel and one new summary for each participant. The video scenario also checks for visible video elements.
 

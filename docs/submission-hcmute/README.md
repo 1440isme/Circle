@@ -47,7 +47,6 @@ Thư mục này chuẩn bị toàn bộ nội dung chi tiết theo định dạn
 | Mục | Phần còn thiếu trước khi nộp |
 | :---: | :--- |
 | 04 | Bản có chữ ký và kết luận của giảng viên hướng dẫn |
-| 09 | Duyệt và hợp nhất PR số 295 và 298 (kịch bản nghiệm thu, bản vá xác thực) |
 | 10 | Nhật ký lượt triển khai tự động đầu tiên lên VPS. Phần Web trên Vercel đã có 147 lượt |
 | 11 | Dữ liệu thực nghiệm từ người dùng thật, hai vòng |
 | 12 | Kết quả kiểm tra trùng lặp của Khoa |

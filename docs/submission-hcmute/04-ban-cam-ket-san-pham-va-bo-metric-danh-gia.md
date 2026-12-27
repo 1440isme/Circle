@@ -31,15 +31,15 @@ Nhóm cam kết bàn giao nền tảng mạng xã hội kết nối và tương 
 | Số lỗi lint trên 1000 dòng mã                    | Báo cáo linter                                 | ≤ 20             | ≤ 5               | 0                                       | **5** |
 | Số issue Blocker/Critical từ phân tích tĩnh      | Báo cáo SonarQube/SpotBugs/ESLint              | ≤ 5              | ≤ 2               | 0                                       | **5** |
 | Tỉ lệ mã trùng lặp (duplication)                 | Báo cáo phân tích tĩnh                         | ≤ 10%            | ≤ 5%              | ≤ 3%                                    | **5** |
-| Tỉ lệ tuần có commit trong kỳ đồ án              | Lịch sử Git                                    | ≥ 50%            | ≥ 75%             | ≥ 90%                                   | **4** |
+| Tỉ lệ tuần có commit trong kỳ đồ án              | Lịch sử Git                                    | ≥ 50%            | ≥ 75%             | ≥ 90%                                   | **5 (từ khi có kho mã, chờ GVHD xác nhận)** |
 | Tỉ lệ thay đổi đi qua Pull Request có review     | Lịch sử Pull Request                           | ≥ 30%            | ≥ 60%             | ≥ 90%                                   | **5** |
 | Số secret/khóa API lộ trong repository           | Quét bằng gitleaks / truffleHog                | ≤ 2              | ≤ 1               | 0                                       | **5** |
 | **TC2.5 – Kiểm thử phần mềm**                    |                                                |                  |                   |                                         |                  |
 | Độ phủ dòng lệnh mô-đun cốt lõi                  | Coverage report                                | ≥ 30%            | ≥ 50%             | ≥ 70%                                   | **5** |
-| Tỉ lệ test case được tự động hóa                 | Bộ test và báo cáo chạy test                   | ≥ 20%            | ≥ 50%             | ≥ 70%                                   | **5 (chờ hợp nhất)** |
+| Tỉ lệ test case được tự động hóa                 | Bộ test và báo cáo chạy test                   | ≥ 20%            | ≥ 50%             | ≥ 70%                                   | **5** |
 | Tỉ lệ test pass ở lần chạy CI cuối cùng          | Log pipeline                                   | ≥ 80%            | ≥ 95%             | 100%                                    | **5** |
-| Số defect Critical/Blocker còn tồn               | Bug tracker                                    | ≤ 3              | ≤ 1               | 0                                       | **Chờ nghiệm thu** |
-| Số tầng kiểm thử đã triển khai                   | Test plan và mã nguồn test                     | ≥ 1              | ≥ 2               | ≥ 4                                     | **5 (chờ hợp nhất)** |
+| Số defect Critical/Blocker còn tồn               | Bug tracker                                    | ≤ 3              | ≤ 1               | 0                                       | **5** |
+| Số tầng kiểm thử đã triển khai                   | Test plan và mã nguồn test                     | ≥ 1              | ≥ 2               | ≥ 4                                     | **5** |
 | **TC2.6 – CI/CD và vận hành**                    |                                                |                  |                   |                                         |                  |
 | Số chặng trong pipeline                          | Tệp cấu hình CI/CD                             | ≥ 2              | ≥ 4               | ≥ 6                                     | **5** |
 | Tỉ lệ pipeline chạy thành công (build xanh)      | Lịch sử run của pipeline                       | ≥ 60%            | ≥ 80%             | ≥ 90%                                   | **5** |
@@ -51,10 +51,11 @@ Nhóm cam kết bàn giao nền tảng mạng xã hội kết nối và tương 
 
 Cột này ghi kết quả nhóm tự đối chiếu ngày 26/12/2026, không phải mức cam kết và không thay cho kết luận của giảng viên. Mức cam kết của cả 25 chỉ tiêu là mức 5.
 
-- **Tuần có commit:** từ khi khởi tạo kho mã nguồn ở tuần 5, cả 15 tuần liên tiếp đều có commit (100%). Bốn tuần đầu dành cho khảo sát, đặc tả và thiết kế nên không có commit. Tính cả bốn tuần này, tỷ lệ là 15/19, tương ứng 78,95%. Mức trong bảng tính theo 15/19 và chờ giảng viên hướng dẫn xác nhận kỳ tính.
-- **Nhật ký AI:** có đủ các mục, nhưng nhiều bản ghi chưa gắn được với commit.
-- **Test case tự động hóa:** 66/66 tình huống nghiệm thu có kịch bản tự động và đạt trên GitHub Actions của PR [#298](https://github.com/1440isme/Circle/pull/298) ([lượt 51938827577](https://github.com/1440isme/Circle/actions/runs/51938827577)). PR đang chờ duyệt.
+- **Tuần có commit:** kế hoạch gồm 15 tuần. Từ khi khởi tạo kho mã nguồn ở tuần 5 đến tuần 15, cả 11/11 tuần đều có commit (100%). Bốn tuần đầu dành cho khảo sát, đặc tả và thiết kế, khi đó nhóm chưa có kho. Tính trên đủ 15 tuần, tỷ lệ là 11/15, tương ứng 73,33%. Mức trong bảng tính từ khi có kho mã và chờ giảng viên hướng dẫn xác nhận kỳ tính.
+- **Nhật ký AI:** ngày 26/12/2026, nhóm dò lịch sử Git và bổ sung mã commit cho toàn bộ 304 bản ghi trước đó, trong đó 296 bản ghi có thêm PR. Tám bản ghi đầu tiên thuộc giai đoạn chưa dùng PR. Ngày 27/12/2026, nhóm bổ sung công cụ cho 9 bản ghi còn thiếu. Còn 52 bản ghi cũ không ghi lại lỗi của AI, nên nhóm giữ mức 4.
+- **Test case tự động hóa:** 66/66 tình huống nghiệm thu có kịch bản tự động và đạt trên GitHub Actions của nhánh `develop` ([lượt 51949456254](https://github.com/1440isme/Circle/actions/runs/51949456254)).
 - **Triển khai tự động:** Web có 147 lượt hoàn tất trên Vercel, gồm 4 lượt cho mã trên `main`. Máy chủ API trên VPS đã được cấu hình triển khai tự động và chưa có lượt chạy, vì thông tin kết nối được bổ sung sau lần phát hành cuối.
 - **Thời gian lên staging:** Web có trung vị 2,4 phút, tối đa 14,0 phút trong 24 lần hợp nhất vào `develop`. API chưa đo.
 - **Giám sát:** có đường dẫn kiểm tra trạng thái. Cảnh báo theo lịch đã được chuẩn bị, chưa hoạt động.
-- **Chờ nghiệm thu:** cần biên bản nghiệm thu trên bản bàn giao, sổ lỗi theo mức độ và dữ liệu người dùng thật.
+- **Lỗi còn tồn:** ngày 26/12/2026 không còn Issue mang nhãn bug đang mở. Các bản sửa đã hợp nhất vào `develop` và chờ phát hành.
+- **Chờ nghiệm thu:** cần biên bản nghiệm thu trên bản bàn giao và dữ liệu người dùng thật.

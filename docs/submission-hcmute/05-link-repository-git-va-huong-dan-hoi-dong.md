@@ -31,12 +31,12 @@ Số liệu được tổng hợp từ nhánh `develop` và GitHub ngày 26/12/2
 
 | Chỉ số | Kết quả |
 | --- | --- |
-| Số commit trên `develop` | 512, gồm 357 commit không tính commit hợp nhất |
+| Số commit trên `develop` | 527, gồm 366 commit không tính commit hợp nhất |
 | Commit đầu tiên | Tuần 5 |
-| Tuần có commit kể từ khi khởi tạo kho | 15/15, tương ứng 100% |
-| Tuần có commit tính cả bốn tuần khảo sát và thiết kế | 15/19, tương ứng 78,95% |
-| PR đã hợp nhất | 132 |
-| PR có phê duyệt của người rà soát | 130/132, tương ứng 98,48% |
+| Tuần có commit từ khi khởi tạo kho đến tuần 15 | 11/11, tương ứng 100% |
+| Tuần có commit tính trên đủ 15 tuần kế hoạch | 11/15, tương ứng 73,33% |
+| PR đã hợp nhất | 136 |
+| PR có phê duyệt của người rà soát | 134/136, tương ứng 98,53% |
 
 Kế hoạch của nhóm gồm 15 tuần. Phần việc sau tuần 15 nhằm cải thiện, nâng cấp sản phẩm và phục vụ báo cáo. Kho mã nguồn được khởi tạo ở tuần 5 nên không có commit từ tuần 1 đến tuần 4. Số tuần có commit tính trên mọi nhánh của kho từ xa. Nội dung thực hiện từng tuần được ghi tại [báo cáo tuần](../evidence/weekly-reports/).
 

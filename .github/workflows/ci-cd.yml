@@ -156,15 +156,20 @@ jobs:
         env:
           ACCEPTANCE_REPORT: ${{ runner.temp }}/acceptance.json
         run: node tests/api/acceptance.cjs
-      # Request limits stay enabled. Counters are cleared between suites because all of them share one IP address.
+      # Request limits stay enabled. One full project run gets close to the 600 requests per minute allowed for
+      # a single IP address, so each project runs in two shards and counters are cleared before each shard.
       - name: Browser E2E, desktop
         run: |
-          docker exec ${{ job.services.redis.id }} redis-cli flushall
-          npx playwright test --project=chromium-desktop
+          for shard in 1 2; do
+            docker exec ${{ job.services.redis.id }} redis-cli flushall
+            PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report/desktop-$shard" npx playwright test --project=chromium-desktop --shard="$shard/2"
+          done
       - name: Browser E2E, Pixel 7 preset
         run: |
-          docker exec ${{ job.services.redis.id }} redis-cli flushall
-          npx playwright test --project=mobile-chrome
+          for shard in 1 2; do
+            docker exec ${{ job.services.redis.id }} redis-cli flushall
+            PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report/pixel-7-$shard" npx playwright test --project=mobile-chrome --shard="$shard/2"
+          done
       - name: Upload acceptance report and server logs
         if: always()
         uses: actions/upload-artifact@v4

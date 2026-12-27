@@ -1,12 +1,13 @@
 # CIRCLE — AI USAGE LOG
 
-> **Mục đích tài liệu:** Lưu trữ toàn bộ nhật ký sử dụng AI trong suốt 19 tuần thực hiện đề tài tốt nghiệp CIRCLE.
+> **Mục đích tài liệu:** Lưu trữ toàn bộ nhật ký sử dụng AI trong suốt quá trình thực hiện đề tài tốt nghiệp CIRCLE.
 > 
 > **Quy định bất biến (Level 5 Rubric TC2.3):**
 > - Bản ghi này được **AI Agent tự động tạo mới hoặc cập nhật nối tiếp (append)** mỗi khi thực hiện tác vụ, không phải tạo thủ công bằng tay.
 > - Tuyệt đối không đưa secret, credential, password, token cá nhân vào prompt.
 > - Trung thực ghi nhận các lỗi, ảo giác (hallucinations) của AI và giải pháp khắc phục.
 > - Kỹ sư phải hiểu và giải trình được 100% nội dung code do AI sinh ra.
+> - **Đối chiếu Git (26/12/2026):** Mã commit và PR còn thiếu hoặc không còn trong lịch sử đã công bố được bổ sung từ lịch sử Git. Mã được điền là commit đầu tiên đưa bản ghi vào kho, PR là PR chứa commit đó. Trường nào không có dữ liệu gốc được ghi "Not recorded at the time". Ba mã trùng được đổi thành AI-0355 đến AI-0357.
 
 ---
 
@@ -31,8 +32,8 @@
   - **Error Description:** None trong phiên khởi tạo này.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
-- **Commit:** e44657e
-- **PR:** https://github.com/1440isme/Circle/pull/163
+- **Commit:** [`de08c091`](https://github.com/1440isme/Circle/commit/de08c091) (replaces `e44657e`, which belongs to AI-0257)
+- **PR:** None (initial import, pushed before the pull request workflow)
 
 ---
 
@@ -84,8 +85,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`de08c091`](https://github.com/1440isme/Circle/commit/de08c091)
+- **PR:** None (initial import, pushed before the pull request workflow)
 
 ---
 
@@ -129,8 +130,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`de08c091`](https://github.com/1440isme/Circle/commit/de08c091)
+- **PR:** None (initial import, pushed before the pull request workflow)
 
 ---
 
@@ -169,8 +170,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`de08c091`](https://github.com/1440isme/Circle/commit/de08c091)
+- **PR:** None (initial import, pushed before the pull request workflow)
 
 ---
 
@@ -199,8 +200,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`de08c091`](https://github.com/1440isme/Circle/commit/de08c091)
+- **PR:** None (initial import, pushed before the pull request workflow)
 
 ---
 
@@ -230,8 +231,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`de08c091`](https://github.com/1440isme/Circle/commit/de08c091)
+- **PR:** None (initial import, pushed before the pull request workflow)
 
 ---
 
@@ -256,8 +257,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`de08c091`](https://github.com/1440isme/Circle/commit/de08c091)
+- **PR:** None (initial import, pushed before the pull request workflow)
 
 ---
 
@@ -285,8 +286,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`de08c091`](https://github.com/1440isme/Circle/commit/de08c091)
+- **PR:** None (initial import, pushed before the pull request workflow)
 
 ---
 
@@ -313,7 +314,7 @@
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
 - **Commit:** `19ec269`
-- **PR:** Pending
+- **PR:** [#14](https://github.com/1440isme/Circle/pull/14)
 
 ---
 
@@ -340,7 +341,7 @@
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
 - **Commit:** `19ec269`
-- **PR:** Pending
+- **PR:** [#14](https://github.com/1440isme/Circle/pull/14)
 
 ---
 
@@ -366,7 +367,7 @@
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
 - **Commit:** `19ec269`
-- **PR:** Pending
+- **PR:** [#14](https://github.com/1440isme/Circle/pull/14)
 
 ---
 
@@ -427,8 +428,8 @@
   - **Error Description:** AI nhầm lẫn giữa cú pháp task list markdown (`- [ ] #15`) và tính năng native Sub-issues trên hệ thống GitHub, khiến UI GitHub không hiện cây sub-issues chuyên dụng.
   - **Root Cause:** Dùng API cập nhật body issue thay vì gọi Sub-issues API riêng biệt của GitHub.
   - **Resolution / Fix:** Viết script Node.js gọi trực tiếp API `POST /repos/1440isme/Circle/issues/{parent_id}/sub_issues` để liên kết chính thức.
-- **Commit:** Pending
-- **PR:** #14 (https://github.com/1440isme/Circle/pull/14)
+- **Commit:** [`69d6e6b0`](https://github.com/1440isme/Circle/commit/69d6e6b0)
+- **PR:** [#14](https://github.com/1440isme/Circle/pull/14)
 
 ---
 
@@ -496,8 +497,8 @@
   - **Error Description:** AI để sót câu dẫn sinh nội dung trong file báo cáo, nhúng trực tiếp chuỗi base64 thay vì tách file asset rời, và tóm tắt tên lớp trong `class-diagram.md` chưa khớp 100% với tên lớp trong `classdiagram.puml`.
   - **Root Cause:** Quá trình tổng hợp nội dung tự động từ nhiều nguồn trước đó có câu dẫn chuyển tiếp chưa được lọc sạch; nhúng inline base64 theo bản gốc `BCTLCNmd.md`.
   - **Resolution / Fix:** Lọc bỏ câu dẫn hội thoại; xuất ảnh ra tệp PNG rời tại `docs/requirements/diagrams/usecase.png`; đối chiếu từng dòng trong `classdiagram.puml` để cập nhật lại `class-diagram.md`.
-- **Commit:** `d5f3936`
-- **PR:** #27 (https://github.com/1440isme/Circle/pull/27)
+- **Commit:** [`80e47069`](https://github.com/1440isme/Circle/commit/80e47069) (replaces `d5f3936`, not in the published history)
+- **PR:** [#27](https://github.com/1440isme/Circle/pull/27)
 
 ---
 
@@ -1009,8 +1010,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
-- **Commit:** `a4fc139`
-- **PR:** #47 (https://github.com/1440isme/Circle/pull/47)
+- **Commit:** [`f7d7da36`](https://github.com/1440isme/Circle/commit/f7d7da36) (replaces `a4fc139`, not in the published history)
+- **PR:** [#47](https://github.com/1440isme/Circle/pull/47)
 
 ---
 
@@ -1767,8 +1768,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
-- **Commit:** `62e507a`
-- **PR:** #58 (https://github.com/1440isme/Circle/pull/58)
+- **Commit:** [`c7039610`](https://github.com/1440isme/Circle/commit/c7039610) (replaces `62e507a`, not in the published history)
+- **PR:** [#58](https://github.com/1440isme/Circle/pull/58)
 
 ---
 
@@ -1987,8 +1988,8 @@
     1. Cập nhật `result.error.issues.map(...)`.
     2. Trong `ZodValidationPipe`, bổ sung điều kiện lọc `if (metadata.type !== 'body') return value;`. Đồng thời chuyển pipe gắn trực tiếp vào tham số payload `@Body(new ZodValidationPipe((locale) => createCircleSchemas(locale).createCircleSchema))` tại `CirclesController` để bảo đảm chỉ kiểm thực body.
     3. Thêm toàn bộ các khóa từ điển `validation` và `circle` vào `vi.ts` và `en.ts`, xuất `createCircleSchemas(locale)` động và dùng `t.circle.*` trong `CreateCircleModal` và `Sidebar`.
-- **Commit:** `0847ede`
-- **PR:** #59
+- **Commit:** [`e04457ce`](https://github.com/1440isme/Circle/commit/e04457ce) (replaces `0847ede`, not in the published history)
+- **PR:** [#59](https://github.com/1440isme/Circle/pull/59)
 
 ---
 
@@ -2033,8 +2034,8 @@
   - **Error Description:** Kiểu `isPrivate` trong `createCircleSchema` ban đầu dùng `.default(false)` làm `z.infer` yêu cầu bắt buộc trường `isPrivate` trong TypeScript input type, gây lỗi biên dịch trong test cases `{ name: '...' }`. Ngoài ra hàm `getSelectableFriends` trả về `displayName` kiểu `string | undefined` do `split('@')[0]`.
   - **Root Cause:** Khác biệt giữa Zod output type và input type khi dùng `.default()`; xử lý chuỗi phân tách có thể trả về undefined trong TypeScript strict mode.
   - **Resolution / Fix:** Chuyển `isPrivate: z.boolean().optional()` trong schema; bổ sung fallback `|| friend.email` để đảm bảo `displayName: string`.
-- **Commit:** `3b2d370`
-- **PR:** #59
+- **Commit:** [`e04457ce`](https://github.com/1440isme/Circle/commit/e04457ce) (replaces `3b2d370`, not in the published history)
+- **PR:** [#59](https://github.com/1440isme/Circle/pull/59)
 
 ---
 
@@ -2075,8 +2076,8 @@
   - **Error Description:** Lỗi biên dịch TypeScript trong `FeedStream.tsx` do gọi `t.circle.circleFeedSubtitle` và `t.circle.circleFeedTitle` trong khi hai khóa này được khai báo ở namespace `home` của từ điển i18n (`packages/shared/src/locales/vi.ts` và `en.ts`).
   - **Root Cause:** Nhầm lẫn namespace giữa `circle` và `home` khi truyền chuỗi đa ngôn ngữ.
   - **Resolution / Fix:** Đồng bộ chuẩn hóa gọi `t.home.circleFeedSubtitle` và `t.home.circleFeedTitle` trong `FeedStream.tsx`.
-- **Commit:** `f0b1dec`
-- **PR:** #59
+- **Commit:** [`e04457ce`](https://github.com/1440isme/Circle/commit/e04457ce) (replaces `f0b1dec`, not in the published history)
+- **PR:** [#59](https://github.com/1440isme/Circle/pull/59)
 
 ---
 
@@ -2112,8 +2113,8 @@
   - **Error Description:** Modal `CreateCircleModal` trước đó bị đặt sai phạm vi (bên trong `Sidebar`), dẫn tới khi component `Sidebar` unmounted ở chế độ Home Hub thì modal không thể hiển thị dù state Zustand đã cập nhật `isCreateModalOpen = true`.
   - **Root Cause:** Phụ thuộc vị trí đặt component con trong cây React (Component Hierarchy coupling).
   - **Resolution / Fix:** Nhấc `CreateCircleModal` ra ngoài và mount tại cấp trang `page.tsx` (Global Page Level).
-- **Commit:** `be12466`
-- **PR:** #59
+- **Commit:** [`e04457ce`](https://github.com/1440isme/Circle/commit/e04457ce) (replaces `be12466`, not in the published history)
+- **PR:** [#59](https://github.com/1440isme/Circle/pull/59)
 
 ---
 
@@ -2158,8 +2159,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, SRS (UC08: Join Circle via Invite Code).
 - **Security & License Check:** An toàn tuyệt đối, tuân thủ nguyên tắc PR 58.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** `a6b237d`
-- **PR:** #59
+- **Commit:** [`e04457ce`](https://github.com/1440isme/Circle/commit/e04457ce) (replaces `a6b237d`, not in the published history)
+- **PR:** [#59](https://github.com/1440isme/Circle/pull/59)
 
 ---
 
@@ -2194,8 +2195,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, tuân thủ nguyên tắc PR 58.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** `f4f38cf`
-- **PR:** #59
+- **Commit:** [`e04457ce`](https://github.com/1440isme/Circle/commit/e04457ce) (replaces `f4f38cf`, not in the published history)
+- **PR:** [#59](https://github.com/1440isme/Circle/pull/59)
 
 ---
 
@@ -2255,8 +2256,8 @@
   - **Error Description:** Lỗi TypeScript trong `CircleManagementModal.tsx` khi truy cập `f.handle` trên kiểu `SelectableFriendItem`.
   - **Root Cause:** Kiểu `SelectableFriendItem` chỉ bao gồm `id`, `displayName`, `email`, `avatarUrl`.
   - **Resolution / Fix:** Bỏ `f.handle`, chuyển sang tìm kiếm theo `displayName` và `email`.
-- **Commit:** 056f2a0
-- **PR:** #60 (https://github.com/1440isme/Circle/pull/60)
+- **Commit:** [`787b04c2`](https://github.com/1440isme/Circle/commit/787b04c2) (replaces `056f2a0`, not in the published history)
+- **PR:** [#60](https://github.com/1440isme/Circle/pull/60)
 
 ---
 
@@ -2327,8 +2328,9 @@
   - **Error Description:** Lỗi `request entity too large` (HTTP 413) khi gửi ảnh/video data URI trực tiếp từ camera lên backend NestJS do giới hạn mặc định 100kb của express body-parser; và modal vẫn hỏi chọn Vòng tròn khi người dùng đang ở trong không gian một Vòng tròn cụ thể.
   - **Root Cause:** Chưa cấu hình `limit: '50mb'` cho `json()` và `urlencoded()` trong `main.ts`; và `CreateMomentModal` chưa tự động khóa theo Vòng tròn đang mở.
   - **Resolution / Fix:** Cấu hình `app.use(json({ limit: '50mb' }))` và `app.use(urlencoded({ extended: true, limit: '50mb' }))` trong `apps/backend/src/main.ts`; cập nhật `CreateMomentModal.tsx` tự động nhận diện `effectiveCircle` để khóa và hiển thị trực tiếp thẻ Vòng tròn đích, không hỏi chọn nhóm khác.
-- **Commit:** 43f9295
-- **PR:** #62 (https://github.com/1440isme/Circle/pull/62 - DRAFT)
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`34f461fe`](https://github.com/1440isme/Circle/commit/34f461fe) (replaces `43f9295`, not in the published history)
+- **PR:** [#62](https://github.com/1440isme/Circle/pull/62)
 
 ---
 
@@ -2365,8 +2367,9 @@
   - `bash ./scripts/check-agent-map.sh`: 93/93 files pass 100%.
 - **Official Source Checked:** `PROJECT_GOD.md` (Module 5), Issue #61, Draft PR #62.
 - **Security & License Check:** An toàn, không chứa credentials.
-- **Commit:** b2b0047
-- **PR:** #62 (https://github.com/1440isme/Circle/pull/62 - DRAFT)
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`34f461fe`](https://github.com/1440isme/Circle/commit/34f461fe) (replaces `b2b0047`, not in the published history)
+- **PR:** [#62](https://github.com/1440isme/Circle/pull/62)
 
 ---
 
@@ -2493,8 +2496,9 @@
   - `bash ./scripts/check-agent-map.sh`: 93/93 markdown references pass 100%.
 - **Official Source Checked:** `PROJECT_GOD.md` (Module 3, Definition of Done, 10 Hard Gates), `docs/phan-cong-nhiem-vu.md` (Hạnh: Module 3), SRS UC20, UC22, UC25, UC26.
 - **Security & License Check:** An toàn, không chứa API keys hay credentials.
-- **Commit:** `8b7020d`
-- **PR:** #65
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`c2927820`](https://github.com/1440isme/Circle/commit/c2927820) (replaces `8b7020d`, not in the published history)
+- **PR:** [#65](https://github.com/1440isme/Circle/pull/65)
 
 ---
 
@@ -2544,8 +2548,8 @@
   - **Error Description:** Thuộc tính `pipCornerTag` thiếu trong StyleSheet ban đầu gây lỗi typecheck TS2339; và trên Android/iOS không thể render cùng lúc 2 hardware `<CameraView>` mà không khóa camera bus; dynamic typed route `/circle/[id]` thiếu type declaration trong Expo Router types.
   - **Root Cause:** Quên thêm class style vào StyleSheet; giới hạn phần cứng mobile chỉ cho phép 1 active hardware camera pipeline; và route mới chưa được sinh vào router.d.ts của expo-router.
   - **Resolution / Fix:** Bổ sung `pipCornerTag` và `pipFlipBtn` vào StyleSheet; sử dụng giải pháp hiển thị góc phụ qua dynamic counterpart portrait/preview và capture dual-payload an toàn mượt mà; ép kiểu pathname `/circle/[id]` trong tab screens.
-- **Commit:** `cad3ddb`
-- **PR:** #65 (https://github.com/1440isme/Circle/pull/65)
+- **Commit:** [`c2927820`](https://github.com/1440isme/Circle/commit/c2927820) (replaces `cad3ddb`, not in the published history)
+- **PR:** [#65](https://github.com/1440isme/Circle/pull/65)
 
 ---
 
@@ -2604,8 +2608,8 @@
   - **Error Description:** Ban đầu modal mở thẳng vào form chỉnh sửa thay vì chế độ xem có nút bút/máy ảnh, và hiển thị kèm các thông tin hệ thống (vai trò, email, bảo mật kép).
   - **Root Cause:** Hiểu chưa sát yêu cầu tối giản thông tin cá nhân của người dùng.
   - **Resolution / Fix:** Tinh chỉnh modal thành 3 chế độ chuyên biệt: View (chỉ Tên, Bio, Ngày sinh), Direct Avatar Picker (khi bấm Camera) và Edit Form (khi bấm Chỉnh sửa hồ sơ).
-- **Commit:** `fa1ba3f`
-- **PR:** #66 (https://github.com/1440isme/Circle/pull/66)
+- **Commit:** [`27cac1da`](https://github.com/1440isme/Circle/commit/27cac1da) (replaces `fa1ba3f`, not in the published history)
+- **PR:** [#66](https://github.com/1440isme/Circle/pull/66)
 
 ---
 
@@ -2652,8 +2656,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
-- **Commit:** Pending
-- **PR:** #67 (https://github.com/1440isme/Circle/pull/67)
+- **Commit:** [`7c011a9b`](https://github.com/1440isme/Circle/commit/7c011a9b)
+- **PR:** [#67](https://github.com/1440isme/Circle/pull/67)
 
 ---
 
@@ -2751,8 +2755,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
-- **Commit:** `c7807fd`
-- **PR:** #69 (https://github.com/1440isme/Circle/pull/69)
+- **Commit:** [`bfc80cd3`](https://github.com/1440isme/Circle/commit/bfc80cd3) (replaces `c7807fd`, not in the published history)
+- **PR:** [#68](https://github.com/1440isme/Circle/pull/68) (previously listed as #69)
 
 ---
 
@@ -2790,8 +2794,8 @@
   - **Error Description:** Tailwind config in Next.js CJS build could not load ESM import from shared package directly.
   - **Root Cause:** PostCSS Jiti/Webpack loader in Next.js environment incompatible with raw ESM monorepo symlink.
   - **Resolution / Fix:** Inlined canonical token definitions in `tailwind.config.ts` exactly mirroring `CircleColors`.
-- **Commit:** `c7807fd`
-- **PR:** #69 (https://github.com/1440isme/Circle/pull/69)
+- **Commit:** [`bfc80cd3`](https://github.com/1440isme/Circle/commit/bfc80cd3) (replaces `c7807fd`, not in the published history)
+- **PR:** [#68](https://github.com/1440isme/Circle/pull/68) (previously listed as #69)
 
 ---
 
@@ -2824,8 +2828,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
-- **Commit:** `af627bc`
-- **PR:** #69 (https://github.com/1440isme/Circle/pull/69)
+- **Commit:** [`bfc80cd3`](https://github.com/1440isme/Circle/commit/bfc80cd3) (replaces `af627bc`, not in the published history)
+- **PR:** [#68](https://github.com/1440isme/Circle/pull/68) (previously listed as #69)
 
 ---
 
@@ -3026,8 +3030,8 @@
   - **Error Description:** Truy xuất nhầm thuộc tính `msg.createdAt` thay vì `msg.sentAt` trong kiểu `MessageEntity` dẫn đến lỗi TS2339 trong `[id].tsx`.
   - **Root Cause:** Nhầm lẫn với thuộc tính Prisma schema `createdAt` của các model khác.
   - **Resolution / Fix:** Sửa trực tiếp thành `msg.sentAt` theo đúng định nghĩa `MessageEntity`.
-- **Commit:** `31b62b0`
-- **PR:** #71 (https://github.com/1440isme/Circle/pull/71)
+- **Commit:** [`78973457`](https://github.com/1440isme/Circle/commit/78973457) (replaces `31b62b0`, not in the published history)
+- **PR:** [#71](https://github.com/1440isme/Circle/pull/71)
 
 ---
 
@@ -3155,8 +3159,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
-- **Commit:** Pending
-- **PR:** #70
+- **Commit:** [`c57428c5`](https://github.com/1440isme/Circle/commit/c57428c5)
+- **PR:** [#72](https://github.com/1440isme/Circle/pull/72) (previously listed as #70)
 
 ---
 
@@ -3191,8 +3195,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
-- **Commit:** Pending
-- **PR:** #70
+- **Commit:** [`c57428c5`](https://github.com/1440isme/Circle/commit/c57428c5)
+- **PR:** [#72](https://github.com/1440isme/Circle/pull/72) (previously listed as #70)
 
 ---
 
@@ -3248,8 +3252,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
-- **Commit:** Pending
-- **PR:** #70
+- **Commit:** [`c57428c5`](https://github.com/1440isme/Circle/commit/c57428c5)
+- **PR:** [#72](https://github.com/1440isme/Circle/pull/72) (previously listed as #70)
 
 ---
 
@@ -3301,8 +3305,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
-- **Commit:** Pending
-- **PR:** #70
+- **Commit:** [`4f695251`](https://github.com/1440isme/Circle/commit/4f695251)
+- **PR:** [#74](https://github.com/1440isme/Circle/pull/74) (previously listed as #70)
 
 ---
 
@@ -3361,6 +3365,9 @@
   - `npx playwright test`: 6/6 E2E tests pass (100%) trên cả desktop và mobile viewports.
 - **Official Source Checked:** `PROJECT_GOD.md` (Gate 1 Working Product, Gate 4 Automated Testing, Gate 8 Clean Code), `agentic/RULES.md`.
 - **Security & License Check:** Phân quyền Owner cho thao tác giải tán circle, RBAC kiểm tra thành viên cho báo cáo, bảo vệ socket room access, tuân thủ MIT license, không rò rỉ secrets.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`f24a504b`](https://github.com/1440isme/Circle/commit/f24a504b)
+- **PR:** [#76](https://github.com/1440isme/Circle/pull/76)
 
 ---
 
@@ -3488,6 +3495,9 @@
   - `./scripts/check-agent-map.sh`: 94/94 files pass (0 broken references).
 - **Official Source Checked:** Cloudflare Turnstile Server-Side Validation Documentation, Next.js Documentation.
 - **Security & License Check:** Bảo mật cao, sử dụng secret key server-side không lộ client, zero secret leaks, MIT license.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`a32d8ea9`](https://github.com/1440isme/Circle/commit/a32d8ea9)
+- **PR:** [#77](https://github.com/1440isme/Circle/pull/77)
 
 ---
 
@@ -3520,6 +3530,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
+- **Commit:** [`89ce669c`](https://github.com/1440isme/Circle/commit/89ce669c)
+- **PR:** [#79](https://github.com/1440isme/Circle/pull/79)
 
 ---
 
@@ -3553,6 +3565,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
+- **Commit:** [`89ce669c`](https://github.com/1440isme/Circle/commit/89ce669c)
+- **PR:** [#79](https://github.com/1440isme/Circle/pull/79)
 
 ---
 
@@ -3585,6 +3599,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
+- **Commit:** [`89ce669c`](https://github.com/1440isme/Circle/commit/89ce669c)
+- **PR:** [#79](https://github.com/1440isme/Circle/pull/79)
 
 ---
 
@@ -3616,6 +3632,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
+- **Commit:** [`89ce669c`](https://github.com/1440isme/Circle/commit/89ce669c)
+- **PR:** [#79](https://github.com/1440isme/Circle/pull/79)
 
 ---
 
@@ -3648,6 +3666,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
+- **Commit:** [`89ce669c`](https://github.com/1440isme/Circle/commit/89ce669c)
+- **PR:** [#79](https://github.com/1440isme/Circle/pull/79)
 
 ---
 
@@ -3686,6 +3706,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
+- **Commit:** [`d1e2cedc`](https://github.com/1440isme/Circle/commit/d1e2cedc)
+- **PR:** [#80](https://github.com/1440isme/Circle/pull/80)
 
 ---
 
@@ -3776,6 +3798,8 @@
   - **Error Description:** Unused variable `BadRequestException` và TypeScript TS2532 trong `calls.service.spec.ts`.
   - **Root Cause:** Strict TypeScript checks của dự án.
   - **Resolution / Fix:** Loại bỏ import thừa và bổ sung non-null assertion cho mảng test `iceServers`.
+- **Commit:** [`2c328fdc`](https://github.com/1440isme/Circle/commit/2c328fdc)
+- **PR:** [#81](https://github.com/1440isme/Circle/pull/81)
 
 ---
 
@@ -3814,8 +3838,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f6b295ec`](https://github.com/1440isme/Circle/commit/f6b295ec)
+- **PR:** [#86](https://github.com/1440isme/Circle/pull/86)
 
 ---
 
@@ -3869,8 +3893,8 @@
   - **Error Description:** Ban đầu hiểu nhầm việc giảm bo tròn thành làm vuông góc (`rounded-none`), để sót icon tròn trước tiêu đề h1/h3 và nút Đóng thừa ở chân modal; icon cuộc gọi trong Circle Settings dùng `PhoneCall`/`PhoneOff` bị nhận xét là AI slop.
   - **Root Cause:** Hiểu chưa đúng tinh thần Flat Design của Apple/Meta (phẳng ở cấp độ cấu trúc phân tầng layout nhưng vẫn bo cong mượt mà ở cấp độ nút bấm/ảnh/bộ chọn); chưa tinh giản triệt để các thành phần trang trí thừa thãi.
   - **Resolution / Fix:** Được người dùng hiệu chỉnh kịp thời; tái thiết kế theo triết lý Seamless Borderless Canvas, loại bỏ mọi icon bao tròn trước tiêu đề modal, loại bỏ nút Đóng thừa ở chân modal, bo cong `rounded-xl` chuẩn chỉnh cho các control bộ chọn, thay icon cuộc gọi thành `Phone` & `Video` tiêu chuẩn, phẳng hóa toàn diện mọi tab của Circle Settings, và chụp ảnh E2E để tự kiểm chứng thị giác 100%.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`fab2ef96`](https://github.com/1440isme/Circle/commit/fab2ef96)
+- **PR:** [#92](https://github.com/1440isme/Circle/pull/92)
 
 ---
 
@@ -3920,8 +3944,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`fab2ef96`](https://github.com/1440isme/Circle/commit/fab2ef96)
+- **PR:** [#92](https://github.com/1440isme/Circle/pull/92)
 
 ---
 
@@ -3978,8 +4002,8 @@
 - **AI Errors / Hallucinations Found:**
   - **Error Description:** None.
   - **Root Cause:** N/A
-  - **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`fab2ef96`](https://github.com/1440isme/Circle/commit/fab2ef96)
+- **PR:** [#92](https://github.com/1440isme/Circle/pull/92)
 
 ---
 
@@ -4016,8 +4040,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`fab2ef96`](https://github.com/1440isme/Circle/commit/fab2ef96)
+- **PR:** [#92](https://github.com/1440isme/Circle/pull/92)
 
 ---
 
@@ -4059,7 +4083,7 @@
   - **Root Cause:** N/A
   - **Resolution / Fix:** N/A
 - **Commit:** `fab2ef9`
-- **PR:** Pending
+- **PR:** [#92](https://github.com/1440isme/Circle/pull/92)
 
 ---
 
@@ -4251,8 +4275,8 @@
   - **Error Description:** None.
   - **Root Cause:** N/A.
   - **Resolution / Fix:** N/A.
-- **Commit:** `eab6bcc`
-- **PR:** #85 (https://github.com/1440isme/Circle/pull/85)
+- **Commit:** [`b6f24b18`](https://github.com/1440isme/Circle/commit/b6f24b18) (replaces `eab6bcc`, not in the published history)
+- **PR:** [#91](https://github.com/1440isme/Circle/pull/91) (previously listed as #85)
 
 ---
 
@@ -4320,8 +4344,8 @@
   - **Error Description:** (1) PanResponder bị xung đột thao tác cuộn dọc với FlatList trên Mobile. (2) Typo thẻ video trong chat embed hiển thị loa âm thanh dù GIF không có tiếng.
   - **Root Cause:** (1) Thiếu ngưỡng `Math.abs(dx) > 10` để giải phóng gesture responder cho FlatList. (2) Component nhầm lẫn thuộc tính controls giữa video thông thường và silent animated GIF.
   - **Resolution / Fix:** (1) Thêm ngưỡng xác định hướng gesture để phân biệt drag góc PiP với cuộn feed. (2) Cấu hình `<video>` ở chế độ `autoPlay`, `loop`, `muted`, `playsInline` và bỏ nút loa.
-- **Commit:** `700ced7`
-- **PR:** #91
+- **Commit:** [`b6f24b18`](https://github.com/1440isme/Circle/commit/b6f24b18) (replaces `700ced7`, not in the published history)
+- **PR:** [#91](https://github.com/1440isme/Circle/pull/91)
 
 ---
 
@@ -4377,8 +4401,8 @@
   - **Error Description:** (1) Nhập đúp icon `Users` trong `[id].tsx`. (2) Dùng `...StyleSheet.absoluteFillObject` thay vì tọa độ absolute trong React Native StyleSheet. (3) Playwright test kiểm tra attribute trước khi Next.js client hydrate.
   - **Root Cause:** (1) Import trùng khi bổ sung icon. (2) Typo tên property StyleSheet. (3) Thiếu attribute SSR ban đầu trên thẻ html.
   - **Resolution / Fix:** (1) Xóa import đúp. (2) Dùng `position: 'absolute', top: 0, left: 0, right: 0, bottom: 0`. (3) Thiết lập `data-ui-style="flat"` và script inline trong `apps/web/src/app/layout.tsx`.
-- **Commit:** 2cecb8b
-- **PR:** #93
+- **Commit:** [`d1fcf1d9`](https://github.com/1440isme/Circle/commit/d1fcf1d9) (replaces `2cecb8b`, not in the published history)
+- **PR:** [#93](https://github.com/1440isme/Circle/pull/93)
 
 ---
 
@@ -4423,8 +4447,9 @@
   - `./scripts/check-agent-map.sh`: 95/95 framework files pass (0 broken references).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, cơ chế phân quyền bảo đảm người dùng không thể xóa vĩnh viễn dữ liệu của người khác trên máy chủ, zero secret leaks.
-- **Commit:** `7633a8c`
-- **PR:** #95 (https://github.com/1440isme/Circle/pull/95)
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`2b09181e`](https://github.com/1440isme/Circle/commit/2b09181e) (replaces `7633a8c`, not in the published history)
+- **PR:** [#95](https://github.com/1440isme/Circle/pull/95)
 
 ---
 
@@ -4450,7 +4475,11 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn, không chứa secrets.
 - **Branch:** `feat/94-moments-archive-places-map`
-- **PR:** #95 (Draft)
+- **Tool:** Antigravity IDE (confirmed by Trương Công Bình on 2026-12-27)
+- **Model:** Gemini 3.8 Flash
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`2b09181e`](https://github.com/1440isme/Circle/commit/2b09181e)
+- **PR:** [#95](https://github.com/1440isme/Circle/pull/95)
 
 ---
 
@@ -4475,7 +4504,11 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn, không chứa secrets.
 - **Branch:** `feat/94-moments-archive-places-map`
-- **PR:** #95 (Draft)
+- **Tool:** Antigravity IDE (confirmed by Trương Công Bình on 2026-12-27)
+- **Model:** Gemini 3.8 Flash
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`2b09181e`](https://github.com/1440isme/Circle/commit/2b09181e)
+- **PR:** [#95](https://github.com/1440isme/Circle/pull/95)
 
 ---
 
@@ -4496,7 +4529,11 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn.
 - **Branch:** `feat/94-moments-archive-places-map`
-- **PR:** #95 (Draft)
+- **Tool:** Antigravity IDE (confirmed by Trương Công Bình on 2026-12-27)
+- **Model:** Gemini 3.8 Flash
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`2b09181e`](https://github.com/1440isme/Circle/commit/2b09181e)
+- **PR:** [#95](https://github.com/1440isme/Circle/pull/95)
 
 ---
 
@@ -4520,7 +4557,11 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn.
 - **Branch:** `feat/94-moments-archive-places-map`
-- **PR:** #95 (Draft)
+- **Tool:** Antigravity IDE (confirmed by Trương Công Bình on 2026-12-27)
+- **Model:** Gemini 3.8 Flash
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`2b09181e`](https://github.com/1440isme/Circle/commit/2b09181e)
+- **PR:** [#95](https://github.com/1440isme/Circle/pull/95)
 
 ---
 
@@ -4543,7 +4584,11 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn.
 - **Branch:** `feat/94-moments-archive-places-map`
-- **PR:** #95 (Draft)
+- **Tool:** Antigravity IDE (confirmed by Trương Công Bình on 2026-12-27)
+- **Model:** Gemini 3.8 Flash
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`2b09181e`](https://github.com/1440isme/Circle/commit/2b09181e)
+- **PR:** [#95](https://github.com/1440isme/Circle/pull/95)
 
 ---
 
@@ -4567,7 +4612,11 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn, không chứa secrets.
 - **Branch:** `feat/94-moments-archive-places-map`
-- **PR:** #95 (Draft)
+- **Tool:** Antigravity IDE (confirmed by Trương Công Bình on 2026-12-27)
+- **Model:** Gemini 3.8 Flash
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`2b09181e`](https://github.com/1440isme/Circle/commit/2b09181e)
+- **PR:** [#95](https://github.com/1440isme/Circle/pull/95)
 
 ---
 
@@ -4617,7 +4666,11 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `docs/phan-cong-nhiem-vu.md`, `docs/requirements/SRS.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero base64 storage, zero secrets leaks, cơ chế phân quyền bảo mật thành viên vòng tròn chặt chẽ.
 - **Branch:** `feat/96-circle-utilities-group-tools`
-- **PR:** #97
+- **Tool:** Antigravity IDE (confirmed by Trương Công Bình on 2026-12-27)
+- **Model:** Gemini 3.8 Flash
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`ff1664d4`](https://github.com/1440isme/Circle/commit/ff1664d4)
+- **PR:** [#97](https://github.com/1440isme/Circle/pull/97)
 
 ---
 
@@ -4668,7 +4721,9 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `docs/phan-cong-nhiem-vu.md`, `docs/requirements/SRS.md` (UC15, UC18, UC19).
 - **Security & License Check:** An toàn tuyệt đối, zero base64 storage, zero secrets leaks, phân quyền thành viên và chủ vòng tròn nghiêm ngặt.
 - **Branch:** `feat/98-circle-tools-planning-location-poll`
-- **PR:** Pending
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`f148a468`](https://github.com/1440isme/Circle/commit/f148a468)
+- **PR:** [#99](https://github.com/1440isme/Circle/pull/99)
 
 ---
 
@@ -4727,7 +4782,9 @@
 - **Official Source Checked:** `circle-agent-kit/README.md`, `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks, tuân thủ nghiêm ngặt Definition of Done.
 - **Branch:** `feat/98-circle-tools-planning-location-poll`
-- **PR:** Pending
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`523ebc06`](https://github.com/1440isme/Circle/commit/523ebc06)
+- **PR:** [#103](https://github.com/1440isme/Circle/pull/103)
 
 ---
 
@@ -4759,7 +4816,9 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/playbooks/dod-amendment.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks, bảo đảm tính toàn vẹn của SSOT.
 - **Branch:** `feat/98-circle-tools-planning-location-poll`
-- **PR:** Pending
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`523ebc06`](https://github.com/1440isme/Circle/commit/523ebc06)
+- **PR:** [#103](https://github.com/1440isme/Circle/pull/103)
 
 ---
 
@@ -4823,7 +4882,9 @@
 - **Official Source Checked:** `agentic/playbooks/05-chat.md`, `agentic/playbooks/07-circle-collaboration.md`, `agentic/playbooks/cross-cutting-gate.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks, kiểm tra phân quyền tác giả/admin chặt chẽ.
 - **Branch:** `feat/101-calendar-event-chat-presence-integration`
-- **PR:** #104
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`e9ab09f9`](https://github.com/1440isme/Circle/commit/e9ab09f9)
+- **PR:** [#104](https://github.com/1440isme/Circle/pull/104)
 
 ---
 
@@ -4862,7 +4923,11 @@
 - **Official Source Checked:** `agentic/playbooks/05-chat.md`, `agentic/playbooks/cross-cutting-gate.md`, `PROJECT_GOD.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks, dữ liệu ẩn tin nhắn được cô lập an toàn ở client storage.
 - **Branch:** `feat/105-chat-tier-must-parity`
-- **PR:** #106
+- **Tool:** Antigravity IDE (confirmed by Trương Công Bình on 2026-12-27)
+- **Model:** Gemini 3.8 Flash
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`4a249711`](https://github.com/1440isme/Circle/commit/4a249711)
+- **PR:** [#110](https://github.com/1440isme/Circle/pull/110) (previously listed as #106)
 
 ---
 
@@ -4916,7 +4981,9 @@
 - **Official Source Checked:** `agentic/playbooks/01-account-auth.md`, `agentic/playbooks/06-voice-video.md`, `agentic/playbooks/cross-cutting-gate.md`, `PROJECT_GOD.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks, cơ chế hash bcrypt và revoke refresh token đa thiết bị chuẩn xác.
 - **Branch:** `feat/107-acc-password-and-mobile-call-parity`
-- **PR:** #108
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`4a249711`](https://github.com/1440isme/Circle/commit/4a249711)
+- **PR:** [#110](https://github.com/1440isme/Circle/pull/110) (previously listed as #108)
 
 ---
 
@@ -4974,7 +5041,9 @@
 - **Official Source Checked:** `agentic/playbooks/05-chat.md`, `agentic/playbooks/cross-cutting-gate.md`, `PROJECT_GOD.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks, kiểm tra membership chặt chẽ.
 - **Branch:** `feat/109-chat-remove-and-clear-options`
-- **PR:** #110 (Merged)
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`7d4f366d`](https://github.com/1440isme/Circle/commit/7d4f366d)
+- **PR:** [#110](https://github.com/1440isme/Circle/pull/110)
 
 ---
 
@@ -5017,7 +5086,9 @@
 - **Official Source Checked:** `agentic/playbooks/05-chat.md`, `agentic/playbooks/cross-cutting-gate.md`, `PROJECT_GOD.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks, kiểm tra membership chặt chẽ.
 - **Branch:** `feat/111-chat-quote-scroll-and-delight`
-- **PR:** #112
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`d5fad2e1`](https://github.com/1440isme/Circle/commit/d5fad2e1)
+- **PR:** [#112](https://github.com/1440isme/Circle/pull/112)
 
 ---
 
@@ -5054,7 +5125,9 @@
 - **Official Source Checked:** `agentic/playbooks/04-circle-management.md`, `agentic/playbooks/cross-cutting-gate.md`, `PROJECT_GOD.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **Branch:** `feat/98-circle-tools-planning-location-poll`
-- **PR:** #99
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`853cc8b1`](https://github.com/1440isme/Circle/commit/853cc8b1)
+- **PR:** [#99](https://github.com/1440isme/Circle/pull/99)
 
 ---
 
@@ -5095,7 +5168,9 @@
 - **Official Source Checked:** `agentic/playbooks/06-voice-video.md` (CAL-08), `agentic/playbooks/05-chat.md` (CHT-20), `PROJECT_GOD.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
 - **Branch:** `feat/113-call-summary-card-and-callback`
-- **PR:** #114
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`39c550d4`](https://github.com/1440isme/Circle/commit/39c550d4)
+- **PR:** [#114](https://github.com/1440isme/Circle/pull/114)
 
 ---
 
@@ -5148,7 +5223,9 @@
 - **Official Source Checked:** `agentic/playbooks/cross-cutting-gate.md`, `agentic/playbooks/05-chat.md`, `PROJECT_GOD.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
 - **Branch:** `feat/115-sound-and-tactile-feedback`
-- **PR:** #116
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`d139cb0b`](https://github.com/1440isme/Circle/commit/d139cb0b)
+- **PR:** [#116](https://github.com/1440isme/Circle/pull/116)
 
 ---
 
@@ -5198,7 +5275,9 @@
 - **Official Source Checked:** `agentic/playbooks/cross-cutting-gate.md`, `agentic/playbooks/05-chat.md`, `PROJECT_GOD.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
 - **Branch:** `feat/115-sound-and-tactile-feedback`
-- **PR:** #116
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`e25d7047`](https://github.com/1440isme/Circle/commit/e25d7047)
+- **PR:** [#116](https://github.com/1440isme/Circle/pull/116)
 
 ---
 
@@ -5262,7 +5341,9 @@
 - **Official Source Checked:** `agentic/RULES.md`, `agentic/CONVENTIONS.md`, `agentic/playbooks/cross-cutting-gate.md`, `PROJECT_GOD.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
 - **Branch:** `feat/115-sound-and-tactile-feedback`
-- **PR:** #116
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`9d60289b`](https://github.com/1440isme/Circle/commit/9d60289b)
+- **PR:** [#116](https://github.com/1440isme/Circle/pull/116)
 
 ---
 
@@ -5321,7 +5402,9 @@
 - **Official Source Checked:** Circle Design Guidelines, Circle Collaboration Playbook (COL-09 / UC17).
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks, xác thực phân quyền chặt chẽ (chỉ creator hoặc OWNER mới có quyền sửa/hủy/xóa).
 - **Branch:** `feat/117-calendar-ui-recurrence-and-detail`
-- **PR:** #118 (https://github.com/1440isme/Circle/pull/118)
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`3bb464fc`](https://github.com/1440isme/Circle/commit/3bb464fc)
+- **PR:** [#118](https://github.com/1440isme/Circle/pull/118)
 
 ---
 
@@ -5384,7 +5467,9 @@
 - **Official Source Checked:** Playbook 05 (Collaboration), PROJECT_GOD §2.2, §11 (DoD).
 - **Security & License Check:** Bảo mật tuyệt đối, zero secret leaks, API bóc tách danh tính người gửi và người thả reaction ẩn danh.
 - **Branch:** `feat/120-event-rsvp-and-realtime-delights`
-- **PR:** Pending (Chờ chỉ đạo từ kỹ sư)
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`aa74c4fc`](https://github.com/1440isme/Circle/commit/aa74c4fc)
+- **PR:** [#127](https://github.com/1440isme/Circle/pull/127)
 
 ---
 
@@ -5418,7 +5503,9 @@
   - Git Diff & Git Status: Kiểm tra tính toàn vẹn và sạch sẽ của code.
 - **Security & License Check:** Bảo đảm 100% không còn lộ email trên giao diện người dùng, tuân thủ quy tắc bảo mật dữ liệu riêng tư.
 - **Branch:** `feat/120-event-rsvp-and-realtime-delights`
+- **AI Errors / Hallucinations Found:** Not recorded at the time
 - **Commit:** `dab3c7a` (đã push lên origin)
+- **PR:** [#127](https://github.com/1440isme/Circle/pull/127)
 
 ---
 
@@ -5451,6 +5538,9 @@
 - **Official Source Checked:** Playbook 05, PROJECT_GOD §2.2, §11 (DoD).
 - **Security & License Check:** Bảo đảm logic chuẩn xác, không lộ credential.
 - **Branch:** `feat/120-event-rsvp-and-realtime-delights`
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`aa74c4fc`](https://github.com/1440isme/Circle/commit/aa74c4fc)
+- **PR:** [#127](https://github.com/1440isme/Circle/pull/127)
 
 ---
 
@@ -5487,8 +5577,8 @@
   - **Error Description:** Khi chạy `npx expo install --fix` trong workspace con `apps/mobile`, npm tạo thư mục node_modules lồng gây xung đột resolution và xóa nhầm expo ở root.
   - **Root Cause:** npm workspaces yêu cầu chạy cài đặt từ thư mục gốc monorepo với cờ workspace.
   - **Resolution / Fix:** Cập nhật phiên bản trực tiếp qua `npm install --workspace=@circle/mobile` từ root và cập nhật `overrides` trong root `package.json`.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`aa74c4fc`](https://github.com/1440isme/Circle/commit/aa74c4fc)
+- **PR:** [#127](https://github.com/1440isme/Circle/pull/127)
 
 ---
 
@@ -5526,8 +5616,8 @@
 - **Official Source Checked:** RFC 5545 iCalendar (EXDATE & RECURRENCE-ID exception model).
 - **Security & License Check:** An toàn, không có secret nào bị rò rỉ, tuân thủ nguyên tắc không lộ email hay dữ liệu riêng tư.
 - **AI Errors / Hallucinations Found:** Không.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`aa74c4fc`](https://github.com/1440isme/Circle/commit/aa74c4fc)
+- **PR:** [#127](https://github.com/1440isme/Circle/pull/127)
 
 ---
 
@@ -5618,8 +5708,8 @@
 - **Official Source Checked:** ECMAScript Regular Expressions & JSON Data Sanitization Standards.
 - **Security & License Check:** An toàn, không có secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** b4405bf
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `b4405bf`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -5652,8 +5742,8 @@
 - **Official Source Checked:** Apple HIG Event Details & RFC 5545 iCalendar.
 - **Security & License Check:** An toàn, không chứa secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** a154b22
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `a154b22`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -5685,8 +5775,8 @@
 - **Official Source Checked:** HTML5 Canvas Rotation Physics & Material 3 Dialog Design.
 - **Security & License Check:** An toàn, không chứa secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** 116f048
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `116f048`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -5719,8 +5809,8 @@
 - **Official Source Checked:** Apple Calendar & Google Calendar Multi-Day Format Guidelines.
 - **Security & License Check:** An toàn, không chứa secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** 986479c
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `986479c`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -5782,8 +5872,8 @@
 - **Official Source Checked:** Leaflet.js Documentation & OpenStreetMap Nominatim Usage Policy.
 - **Security & License Check:** An toàn, không chứa API key nhạy cảm.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** 83ef80b
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `83ef80b`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -5813,8 +5903,8 @@
 - **Official Source Checked:** RFC 5545 Recurrence Expansion Rules & Apple Calendar UX Patterns.
 - **Security & License Check:** An toàn, không chứa secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** 83ef80b
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `83ef80b`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -5851,8 +5941,8 @@
 - **Official Source Checked:** PROJECT_GOD §2.2 & Socket.IO Realtime Delivery Standards.
 - **Security & License Check:** An toàn, không chứa secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** b5a87aa
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `b5a87aa`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -5889,8 +5979,8 @@
 - **Official Source Checked:** `agentic/playbooks/07-circle-utilities.md`, `agentic/playbooks/cross-cutting-gate.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** Không có.
-- **Commit:** 1a5e78b
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `1a5e78b`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -5918,8 +6008,8 @@
 - **Official Source Checked:** React Native VirtualizedList Guidelines & RFC 5545 iCalendar.
 - **Security & License Check:** An toàn, không chứa secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** e5a52e7
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `e5a52e7`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -5957,8 +6047,8 @@
 - **Official Source Checked:** CIRCLE Design System Guidelines & Product Nomenclature Standards.
 - **Security & License Check:** An toàn, không chứa secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** ca85cfb
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `ca85cfb`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -5990,8 +6080,8 @@
 - **Official Source Checked:** Apple HIG Sheets & Responsive Grid Systems.
 - **Security & License Check:** An toàn, không chứa secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** f7feb75
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `f7feb75`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -6022,8 +6112,8 @@
 - **Official Source Checked:** Tailwind CSS Transitions & Web Animation Performance.
 - **Security & License Check:** An toàn, không chứa secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** 7f18549
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `7f18549`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -6053,8 +6143,8 @@
 - **Official Source Checked:** PROJECT_GOD §2.2 (Group-first Architecture) & Socket.IO Realtime Gateway Patterns.
 - **Security & License Check:** An toàn, không chứa secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** f56d959
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `f56d959`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -6085,8 +6175,8 @@
 - **Official Source Checked:** Apple HIG Interactive Message Cards & HTML5 Canvas Dynamic Geometry.
 - **Security & License Check:** An toàn, không chứa secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** 73e2182
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `73e2182`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -6115,8 +6205,8 @@
 - **Official Source Checked:** PROJECT_GOD §2.2 & Apple Full-Screen Studio Guidelines.
 - **Security & License Check:** An toàn, không chứa secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** 880b06f
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `880b06f`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -6145,8 +6235,8 @@
 - **Official Source Checked:** RBAC Session Governance & Socket.IO Room Roles.
 - **Security & License Check:** An toàn, không chứa secret.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** 16ede95
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `16ede95`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -6179,8 +6269,8 @@
 - **Official Source Checked:** React Rules of Hooks Specification & 60 FPS Mobile Animation Performance.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** Khắc phục thành công lỗi vi phạm thứ tự gọi hook khi render có điều kiện.
-- **Commit:** 738972f
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `738972f`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -6228,8 +6318,8 @@
 - **Official Source Checked:** `agentic/playbooks/05-chat.md`, `agentic/playbooks/cross-cutting-gate.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** dc03eb1, e915c14
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `dc03eb1`, `e915c14`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -6268,8 +6358,8 @@
 - **Official Source Checked:** `agentic/playbooks/05-chat.md`, `agentic/playbooks/07-circle-utilities.md`, `agentic/playbooks/cross-cutting-gate.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** b922846
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `b922846`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -6301,8 +6391,8 @@
 - **Official Source Checked:** `agentic/playbooks/05-chat.md`, `agentic/playbooks/07-circle-utilities.md`, `agentic/playbooks/cross-cutting-gate.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** aab7f66
-- **PR:** #127
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `aab7f66`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131) (previously listed as #127)
 
 ---
 
@@ -6343,8 +6433,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md` §2.2, `agentic/playbooks/02-circle.md`, `agentic/playbooks/cross-cutting-gate.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets, zero email leaks.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** 864f2d8
-- **PR:** #131
+- **Commit:** [`a1d54a4a`](https://github.com/1440isme/Circle/commit/a1d54a4a) (replaces `864f2d8`, not in the published history)
+- **PR:** [#131](https://github.com/1440isme/Circle/pull/131)
 
 
 ---
@@ -6377,6 +6467,7 @@
   - `bash ./scripts/check-secrets.sh`: Passed (600 files checked, 0 secret leaks).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/CONVENTIONS.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
 - **Commit:** cc0f00f
 - **PR:** #127 (https://github.com/1440isme/Circle/pull/127)
 
@@ -6406,6 +6497,7 @@
   - `bash ./scripts/check-secrets.sh`: Passed (600 files checked, 0 secret leaks).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/CONVENTIONS.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
 - **Commit:** cc0f00f
 - **PR:** #127 (https://github.com/1440isme/Circle/pull/127)
 
@@ -6438,6 +6530,7 @@
   - `bash ./scripts/check-secrets.sh`: Passed (600 files checked, 0 secret leaks).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/CONVENTIONS.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
 - **Commit:** cc0f00f
 - **PR:** #127 (https://github.com/1440isme/Circle/pull/127)
 
@@ -6476,6 +6569,7 @@
   - `bash ./scripts/check-secrets.sh`: Passed (600 files checked, 0 secret leaks).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/CONVENTIONS.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
 - **Commit:** cc0f00f
 - **PR:** #127 (https://github.com/1440isme/Circle/pull/127)
 
@@ -6509,6 +6603,7 @@
   - `bash ./scripts/check-secrets.sh`: Passed (600 files checked, 0 secret leaks).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/CONVENTIONS.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
 - **Commit:** cc0f00f
 - **PR:** #127 (https://github.com/1440isme/Circle/pull/127)
 
@@ -6544,6 +6639,7 @@
   - `bash ./scripts/check-secrets.sh`: Passed (600 files checked, 0 secret leaks).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/CONVENTIONS.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
 - **Commit:** cc0f00f
 - **PR:** #127 (https://github.com/1440isme/Circle/pull/127)
 
@@ -6600,6 +6696,9 @@
   - `bash ./scripts/check-secrets.sh`: Passed (600 files checked, 0 secret leaks).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/playbooks/08-notification.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`99eb8c4f`](https://github.com/1440isme/Circle/commit/99eb8c4f)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -6642,8 +6741,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `Brief thiết kế lại điều hướng mobile CIRCLE`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ---
 
@@ -6709,6 +6808,9 @@
   - `./scripts/check-secrets.sh`: Passed 611/611 files (0 secret leaks).
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/playbooks/04-group-chat.md`, `06-voice-video.md`, `07-circle-collaboration.md`, `08-notifications.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ## AI-0200: Next.js App Router Nested Layouts & URL-Driven Routing Architecture
 
@@ -6751,8 +6853,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`, `agentic/CONVENTIONS.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f498408d`](https://github.com/1440isme/Circle/commit/f498408d)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -6793,8 +6895,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f498408d`](https://github.com/1440isme/Circle/commit/f498408d)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -6823,8 +6925,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f498408d`](https://github.com/1440isme/Circle/commit/f498408d)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -6851,8 +6953,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f498408d`](https://github.com/1440isme/Circle/commit/f498408d)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -6880,8 +6982,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f498408d`](https://github.com/1440isme/Circle/commit/f498408d)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -6907,8 +7009,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f498408d`](https://github.com/1440isme/Circle/commit/f498408d)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -6933,8 +7035,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f498408d`](https://github.com/1440isme/Circle/commit/f498408d)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -6974,8 +7076,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f498408d`](https://github.com/1440isme/Circle/commit/f498408d)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -7011,8 +7113,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f498408d`](https://github.com/1440isme/Circle/commit/f498408d)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -7046,8 +7148,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f498408d`](https://github.com/1440isme/Circle/commit/f498408d)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -7085,8 +7187,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f498408d`](https://github.com/1440isme/Circle/commit/f498408d)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -7119,8 +7221,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f498408d`](https://github.com/1440isme/Circle/commit/f498408d)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -7174,8 +7276,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`f498408d`](https://github.com/1440isme/Circle/commit/f498408d)
+- **PR:** [#132](https://github.com/1440isme/Circle/pull/132)
 
 ---
 
@@ -7240,8 +7342,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ---
 
@@ -7284,8 +7386,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md` (Rule 9).
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ---
 
@@ -7328,8 +7430,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md` (Rule 9).
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ---
 
@@ -7379,8 +7481,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/RULES.md` (Rule 9).
 - **Security & License Check:** An toàn tuyệt đối, zero secret leaks.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ---
 
@@ -7406,8 +7508,8 @@
 - **Official Source Checked:** `agentic/playbooks/07-circle-collaboration.md` (COL-15) and `agentic/playbooks/cross-cutting-gate.md`.
 - **Security & License Check:** Poll mutations check Circle membership and management rights. Anonymous vote identities and viewer-specific fields are excluded from shared poll data. Changes use existing dependencies.
 - **AI Errors / Hallucinations Found:** None in the verified implementation.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ---
 
@@ -7440,8 +7542,8 @@
 - **Official Source Checked:** `agentic/playbooks/07-circle-collaboration.md` (COL-13 and COL-15).
 - **Security & License Check:** The server checks management rights and the vote lock. The anonymity setting remains fixed at creation. No dependency additions.
 - **AI Errors / Hallucinations Found:** The previous edit form hid all settings and treated expiry as equivalent to receiving votes. This change fixes both behaviors.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ---
 
@@ -7469,8 +7571,8 @@
 - **Official Source Checked:** `agentic/playbooks/07-circle-collaboration.md` (COL-15) and the engineer's expiry decision.
 - **Security & License Check:** JWT and Circle management checks are enforced on the update route. No dependency additions.
 - **AI Errors / Hallucinations Found:** The previous verification used fixture HTTP and service tests and missed the stale controller in the live Nest process. The running local route was verified after restart.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ---
 
@@ -7514,8 +7616,8 @@
 - **Official Source Checked:** `agentic/playbooks/08-notification.md` and `agentic/playbooks/cross-cutting-gate.md`.
 - **Security & License Check:** Scoped Circle recipients, member-owned settings, and no chat body in notifications. No dependency additions. Repository secret check passed.
 - **AI Errors / Hallucinations Found:** None in the final verified implementation. Android and iOS physical push delivery was not exercised.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ## AI-0217: Fix Live Wheel Close Stage Realtime Synchronization & Chat Embed Finished State
 
@@ -7548,8 +7650,8 @@
 - **Official Source Checked:** `agentic/playbooks/05-chat.md`, `agentic/playbooks/cross-cutting-gate.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** e4cbcd2
-- **PR:** #127
+- **Commit:** [`7af9b8f4`](https://github.com/1440isme/Circle/commit/7af9b8f4) (replaces `e4cbcd2`, not in the published history)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141) (previously listed as #127)
 
 ## AI-0218: Implement the M9.2 Admin Portal
 
@@ -7598,8 +7700,8 @@
 - **Official Source Checked:** PROJECT_GOD.md and the CIRCLE Admin, Account, Notification, and cross-cutting playbooks.
 - **Security & License Check:** Verified server-side Admin authorization, session revocation, last-active-Admin protection, audit persistence, and push registration deactivation. Admin sessions are isolated from user APIs and revoked in Redis. No new dependencies or credentials were added.
 - **AI Errors / Hallucinations Found:** Prisma client regeneration initially left stale typings, corrected by regenerating with the supported engine. The first live test surfaced a pre-existing same-second refresh-token collision, corrected with unique refresh-token IDs and verified by rerunning the same flow. An initial browser automation attempt raced the page update. Explicit wait conditions resolved it.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`5b31bf59`](https://github.com/1440isme/Circle/commit/5b31bf59)
+- **PR:** [#136](https://github.com/1440isme/Circle/pull/136)
 
 ---
 
@@ -7634,8 +7736,8 @@
 - **Official Source Checked:** CIRCLE Admin & Moderation playbook and the approved reporting decisions.
 - **Security & License Check:** Evidence scope and preview equality are enforced server-side. Evidence access is logged. No new third-party dependencies or secrets.
 - **AI Errors / Hallucinations Found:** Isolated QA inherited earlier schema drift affecting poll reads during browser verification. Reconciled QA schema and repeated the Brave flow successfully.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`5b31bf59`](https://github.com/1440isme/Circle/commit/5b31bf59)
+- **PR:** [#136](https://github.com/1440isme/Circle/pull/136)
 
 ---
 
@@ -7670,8 +7772,8 @@
 - **Official Source Checked:** CIRCLE access control and cross-cutting requirements, the approved support workflow, Carbon data table guidelines (https://www.carbondesignsystem.com/building-blocks/core/components/data-table/guidelines) and Intercom inbox guidance (https://www.intercom.com/help/en/articles/6258745-the-inbox-explained).
 - **Security & License Check:** Members can access only their own requests; staff routes require an Admin session and role. No new third-party dependencies or secrets.
 - **AI Errors / Hallucinations Found:** React Native's installed React types required adapting optional modal children at the native view boundary. Corrected and verified with Mobile typecheck.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`5b31bf59`](https://github.com/1440isme/Circle/commit/5b31bf59)
+- **PR:** [#136](https://github.com/1440isme/Circle/pull/136)
 
 ---
 
@@ -7707,8 +7809,8 @@
 - **Official Source Checked:** [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect), [Google token verification](https://developers.google.com/identity/gsi/web/guides/verify-google-id-token), [Google button branding](https://developers.google.com/identity/branding-guidelines) and [Expo WebBrowser](https://docs.expo.dev/versions/latest/sdk/webbrowser/).
 - **Security & License Check:** Signed Google identity, PKCE, one-time proof, password verification for linking, and separate Admin authorization. Added the official Google Auth and Expo WebBrowser libraries. Repository secret scan passed.
 - **AI Errors / Hallucinations Found:** The Web guest guard initially redirected a successful Google login to the default page. Persisted the standard session before navigating to the stored destination and reran the Brave check successfully.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`5b31bf59`](https://github.com/1440isme/Circle/commit/5b31bf59)
+- **PR:** [#136](https://github.com/1440isme/Circle/pull/136)
 
 ---
 
@@ -7734,8 +7836,8 @@
 - **Verification Method:** Web production build, targeted Web lint and Mobile typecheck passed. Prisma reported the local schema up to date. Brave verified the real Google sign-in redirect, the unavailable UI and the separate Admin login. The real sign-in test stopped before submitting Google credentials.
 - **Security & License Check:** Secrets stayed in the ignored backend environment file. Repository secret scan passed. No new dependency.
 - **AI Errors / Hallucinations Found:** The initial UI hid the Google button when OAuth was unavailable. Replaced the hidden state with a disabled button and availability message.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`5b31bf59`](https://github.com/1440isme/Circle/commit/5b31bf59)
+- **PR:** [#136](https://github.com/1440isme/Circle/pull/136)
 
 ---
 
@@ -7764,8 +7866,8 @@
 - **Official Source Checked:** [Google OAuth redirect URI rules](https://developers.google.com/identity/protocols/oauth2/web-server) and [Expo OAuth development guidance](https://docs.expo.dev/guides/authentication/).
 - **Security & License Check:** The API selects configured callback URLs server-side and binds the token exchange to the URI used in the original request. No new package or public endpoint was published.
 - **AI Errors / Hallucinations Found:** The initial implementation sent Web and Mobile to the development computer's loopback URI. The separate settings preserve local Web access and allow an HTTPS redirect for Mobile.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`5b31bf59`](https://github.com/1440isme/Circle/commit/5b31bf59)
+- **PR:** [#136](https://github.com/1440isme/Circle/pull/136)
 
 ---
 
@@ -7785,6 +7887,9 @@
 - **Human Modifications:** None recorded.
 - **Verification Method:** Checked official R2 pricing and Cloudflare spending controls, inspected Web and Mobile upload paths and verified the Git diff.
 - **Security & License Check:** No subscription was activated, provider data was changed, or credential was collected.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`5b31bf59`](https://github.com/1440isme/Circle/commit/5b31bf59)
+- **PR:** [#136](https://github.com/1440isme/Circle/pull/136)
 
 ---
 
@@ -7822,8 +7927,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/playbooks/cross-cutting-gate.md`, `apps/web/src/components/tools/CircleCalendarView.tsx`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ---
 
@@ -7856,8 +7961,8 @@
 - **Official Source Checked:** [Cloudflare R2 pricing](https://developers.cloudflare.com/r2/pricing/), [Cloudflare spending controls](https://developers.cloudflare.com/billing/manage/spend-management/) and [Coturn Docker documentation](https://github.com/coturn/coturn/blob/master/docker/coturn/README.md).
 - **Security & License Check:** Generated the local TURN secret in Git-ignored environment files. The TURN listener is bound to the private LAN interface. Removed OTP logging and did not activate an R2 subscription.
 - **AI Errors / Hallucinations Found:** The first Coturn startup used an obsolete DTLS flag. Corrected the options for the pinned image and reran both relay probes.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`5b31bf59`](https://github.com/1440isme/Circle/commit/5b31bf59)
+- **PR:** [#136](https://github.com/1440isme/Circle/pull/136)
 
 ---
 
@@ -7881,6 +7986,9 @@
 - **Verification Method:** Checked dashboard access, confirmed no configured R2 credentials or SMTP server, and passed 258 backend tests and Web TypeScript verification.
 - **Official Source Checked:** [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/get-started/), [Cloudflare R2](https://developers.cloudflare.com/r2/buckets/create-buckets/), and [Google App Passwords](https://support.google.com/mail/answer/185833).
 - **Security & License Check:** Removed test-key fallbacks, added hostname validation, and did not activate subscriptions or collect provider credentials.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`5b31bf59`](https://github.com/1440isme/Circle/commit/5b31bf59)
+- **PR:** [#136](https://github.com/1440isme/Circle/pull/136)
 ---
 
 ## AI-0241: Chuyển Đổi Toàn Diện Phân Hệ Lịch Bên Trong Sang Dark Theme Trên Mobile (Month Grid, Day Cells, Agenda Feed, Year View, Modals & Detail Screen)
@@ -7916,8 +8024,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `agentic/playbooks/cross-cutting-gate.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ---
 
@@ -7945,6 +8053,9 @@
 - **Verification Method:** Passed 258 backend tests, Web and Mobile TypeScript checks, and ImageKit CLI syntax validation. The live ImageKit check reported missing credentials.
 - **Official Source Checked:** [ImageKit plans](https://imagekit.io/plans/), [API keys](https://imagekit.io/docs/api-keys), and [private media delivery](https://imagekit.io/docs/media-delivery-basic-security).
 - **Security & License Check:** No provider secrets were read or exposed. Live storage remains on its current driver until signed delivery and CIRCLE membership checks can be verified.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`5b31bf59`](https://github.com/1440isme/Circle/commit/5b31bf59)
+- **PR:** [#136](https://github.com/1440isme/Circle/pull/136)
 
 ---
 
@@ -7981,8 +8092,8 @@
 - **Official Source Checked:** `PROJECT_GOD.md`, `packages/shared/src/theme/colors.ts`, `apps/mobile/src/constants/theme.ts`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ---
 
@@ -8013,8 +8124,8 @@
 - **Official Source Checked:** [ImageKit plans](https://imagekit.io/plans), [private media delivery](https://imagekit.io/docs/media-delivery-basic-security) and [original delivery](https://imagekit.io/docs/core-delivery-features).
 - **Security & License Check:** Moved the private key from the tracked template to the ignored backend environment without displaying it. Signed links require active Circle membership and expire within five minutes.
 - **AI Errors / Hallucinations Found:** The initial GIF byte comparison failed because of provider optimization. Original delivery preserved the GIF and passed a second check.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`5b31bf59`](https://github.com/1440isme/Circle/commit/5b31bf59)
+- **PR:** [#136](https://github.com/1440isme/Circle/pull/136)
 
 ---
 
@@ -8044,8 +8155,8 @@
 - **Official Source Checked:** [ImageKit private media delivery](https://imagekit.io/docs/media-delivery-basic-security), verified in the preceding integration and confirmed through real delivery requests for this change.
 - **Security & License Check:** Avatars retain public delivery. Private album and Moment media use signed delivery after access checks. No provider secrets were written to tracked files.
 - **AI Errors / Hallucinations Found:** None recorded.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`5b31bf59`](https://github.com/1440isme/Circle/commit/5b31bf59)
+- **PR:** [#136](https://github.com/1440isme/Circle/pull/136)
 
 ---
 
@@ -8071,6 +8182,8 @@
 - **Official Source Checked:** [Brevo SMTP](https://help.brevo.com/hc/en-us/articles/7924908994450-Send-transactional-emails-using-Brevo-SMTP), [free plan](https://help.brevo.com/hc/en-us/articles/208580669-FAQs-What-are-the-limits-of-the-Free-plan), and [sender authentication](https://help.brevo.com/hc/en-us/articles/14925263522578-Comply-with-Gmail-Yahoo-and-Microsoft-s-requirements-for-email-senders).
 - **Security & License Check:** Accepted Google avatar URLs from the verified token on the allowlisted HTTPS host. Existing custom URLs are preserved. SMTP requires TLS and no credentials were added to tracked files.
 - **AI Errors / Hallucinations Found:** None recorded.
+- **Commit:** [`5b31bf59`](https://github.com/1440isme/Circle/commit/5b31bf59)
+- **PR:** [#136](https://github.com/1440isme/Circle/pull/136)
 
 ---
 
@@ -8117,8 +8230,8 @@
   - **Error Description:** `StyleSheet.absoluteFillObject` báo lỗi type trong `MobileCreateEventModal.tsx` do phiên bản định nghĩa types của React Native.
   - **Root Cause:** Dùng nhầm thuộc tính `absoluteFillObject` thay vì `absoluteFill`.
   - **Resolution / Fix:** Sửa thành `StyleSheet.absoluteFill`.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 
 ---
@@ -8164,8 +8277,8 @@
   - **Error Description:** `useRef<ScrollView>` và `WEEKDAY_INFO.map` báo lỗi type trong `MobileCreateEventModal.tsx`.
   - **Root Cause:** Ref `scrollTo` cần `useRef<any>` và `WEEKDAY_INFO` là dictionary `Record<number, ...>` chứ không phải array.
   - **Resolution / Fix:** Cập nhật typing `useRef<any>(null)` và duyệt qua `[1,2,3,4,5,6,7].map(...)`.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 
 ---
@@ -8209,8 +8322,8 @@
 - **Official Source Checked:** `apps/web/src/components/chat/CreatePollChatModal.tsx`, `apps/mobile/src/components/chat/MobileCreatePollModal.tsx`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ## AI-0246: Tối Giản Hóa Icon Địa Điểm Sự Kiện - Cố Định MapPin (Loại Bỏ Logic Chuyển Icon Cuộc Gọi/Web/Link)
 
@@ -8244,8 +8357,9 @@
 - **Official Source Checked:** Circle Design Token System & Lucide Icons (`MapPin`).
 - **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Tool:** Antigravity (taken from the author line)
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 
 ---
@@ -8286,8 +8400,9 @@
 - **Official Source Checked:** Cloudflare R2 S3-Compatible API Specs & AWS Signature Version 4.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets trong code.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Tool:** Antigravity (taken from the author line)
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ## AI-0248: Khắc Phục Lỗi Giới Hạn Cửa Sổ Thời Gian Trong Quá Khứ Khi Xem Theo Lịch Trình Và Tìm Kiếm Sự Kiện (Web & Mobile)
 
@@ -8321,8 +8436,9 @@
 - **Official Source Checked:** Apple EventKit Architecture & Circle Calendar Recurrence Engine.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Tool:** Antigravity (taken from the author line)
+- **Commit:** [`eb4593eb`](https://github.com/1440isme/Circle/commit/eb4593eb)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 
 ---
@@ -8361,8 +8477,9 @@
 - **Official Source Checked:** Circle Multi-tenant Workspace Specs & Design Tokens.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets, bảo mật riêng tư lịch sử tìm kiếm giữa các tài khoản.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Tool:** Antigravity (taken from the author line)
+- **Commit:** [`a76882e8`](https://github.com/1440isme/Circle/commit/a76882e8)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 
 ---
@@ -8395,8 +8512,9 @@
 - **Official Source Checked:** Circle Workspace Layout & User Ergonomics Specs.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Tool:** Antigravity (taken from the author line)
+- **Commit:** [`a76882e8`](https://github.com/1440isme/Circle/commit/a76882e8)
+- **PR:** [#141](https://github.com/1440isme/Circle/pull/141)
 
 ---
 
@@ -8446,7 +8564,9 @@
 
 ---
 
-## AI-0234: Unify Calendar Year Range (1950–2100) & Virtualize Mobile Year View (#142)
+## AI-0355: Unify Calendar Year Range (1950–2100) & Virtualize Mobile Year View (#142)
+
+> Renumbered from a second AI-0234 on 2026-12-26 so that every ID is unique.
 
 - **Date:** 2026-12-01 16:40:00 +07:00
 - **Developer:** Ninh Thị Mỹ Hạnh (MSSV: 23110210)
@@ -8578,6 +8698,9 @@
 - **Official Source Checked:** `agentic/playbooks/cross-cutting-gate.md`, `agentic/memory/MEMORY.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
 - **Branch:** `refactor/mobile-utility-ui-standard`
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`f86e35fa`](https://github.com/1440isme/Circle/commit/f86e35fa)
+- **PR:** [#158](https://github.com/1440isme/Circle/pull/158)
 
 ---
 
@@ -8611,6 +8734,9 @@
 - **Official Source Checked:** `agentic/playbooks/cross-cutting-gate.md`, `agentic/memory/MEMORY.md`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
 - **Branch:** `refactor/mobile-utility-ui-standard`
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`ceb83943`](https://github.com/1440isme/Circle/commit/ceb83943)
+- **PR:** [#158](https://github.com/1440isme/Circle/pull/158)
 
 ## AI-0253: Xử Lý Review PR #158 — Đồng Bộ Đổi Phiếu Poll Lên Web, Bổ Sung Test Backend, Cập Nhật Playbook COL-14/COL-15 & Liên Kết Issue #159
 
@@ -8639,10 +8765,11 @@
 - **Official Source Checked:** `agentic/playbooks/07-circle-collaboration.md` (COL-14, COL-15), review của PR #158.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
 - **Branch:** `refactor/mobile-utility-ui-standard`
-- **Commit:** (xem lịch sử commit của PR #158)
-- **PR:** https://github.com/1440isme/Circle/pull/158
 - **Related Issue:** #159
 - **Parent Epic:** #25
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`3c3c5784`](https://github.com/1440isme/Circle/commit/3c3c5784)
+- **PR:** [#158](https://github.com/1440isme/Circle/pull/158)
 
 ## AI-0254: Xử Lý Re-Review PR #158 — Draft-Exists Cho Poll, Nhãn Đổi Phiếu Mobile, Token Màu Sheet/Header, Báo Lỗi Mở Liên Kết & Đối Chiếu Invariant Playbook
 
@@ -8677,10 +8804,11 @@
 - **Official Source Checked:** Re-review của PR #158, `packages/shared/src/theme/colors.ts`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks.
 - **Branch:** `refactor/mobile-utility-ui-standard`
-- **Commit:** (xem lịch sử commit của PR #158)
-- **PR:** https://github.com/1440isme/Circle/pull/158
 - **Related Issue:** #159
 - **Parent Epic:** #25
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`70178068`](https://github.com/1440isme/Circle/commit/70178068)
+- **PR:** [#158](https://github.com/1440isme/Circle/pull/158)
 ---
 
 ## AI-0255: Lọc lịch sử cá nhân và tính chuỗi Moment theo Circle
@@ -8730,10 +8858,11 @@
 - **Official Source Checked:** Playbook `05-chat.md` mục CHT-05 và CHT-08; `packages/shared/src/constants/storage.ts`.
 - **Security & License Check:** An toàn tuyệt đối, zero secrets leaks. Upload tiếp tục đi qua pipeline storage hiện tại (presigned, kiểm tra dung lượng phía client và backend).
 - **Branch:** `feat/160-chat-video-picker`
-- **Commit:** (xem lịch sử commit của PR)
-- **PR:** https://github.com/1440isme/Circle/pull/164
 - **Related Issue:** #160
 - **Parent Epic:** #25
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`2e6b9859`](https://github.com/1440isme/Circle/commit/2e6b9859)
+- **PR:** [#164](https://github.com/1440isme/Circle/pull/164)
 
 ---
 
@@ -8753,8 +8882,8 @@
 - **Official Source Checked:** Issue template, Circle Tools service and tests, project rules and conventions.
 - **Security & License Check:** Public album fields are explicitly selected; RSVP return payload is mapped to public user fields. No dependency added.
 - **AI Errors / Hallucinations Found:** No failures observed in the validation run.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`e44657ee`](https://github.com/1440isme/Circle/commit/e44657ee)
+- **PR:** [#163](https://github.com/1440isme/Circle/pull/163)
 
 ---
 
@@ -8801,8 +8930,8 @@
   - **Error Description:** Local checks initially reported an optional array entry, an unused fixture, and an invalid absent footer value.
   - **Root Cause:** Strict TypeScript settings and the installed FlatList prop contract.
   - **Resolution / Fix:** Corrected optional access, removed the old owner-only test fixture, and used an undefined footer when absent.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`80084c0c`](https://github.com/1440isme/Circle/commit/80084c0c)
+- **PR:** [#168](https://github.com/1440isme/Circle/pull/168)
 
 ---
 
@@ -8822,8 +8951,8 @@
 - **Official Source Checked:** Playbook COL-16/COL-17, Issue #167, PR #168.
 - **Security & License Check:** No code change in this entry; the playbook amendment records a permission rule already implemented and reviewed in PR #168. No dependency added.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/168
+- **Commit:** [`102f4cad`](https://github.com/1440isme/Circle/commit/102f4cad)
+- **PR:** [#168](https://github.com/1440isme/Circle/pull/168)
 
 ---
 
@@ -9010,6 +9139,9 @@
   - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** ~90% (token plumbing in the map HTML builder and the React Query section-cache refactor with per-event invalidation mapping).
 - **Human Modifications:** Reviewer identified the two issues during the PR #174 peer review and directed the fixes; behavior parity (filters, RSVP seeding, optimistic patches, section visibility) was specified to remain identical to the reviewed implementation.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`c56f1090`](https://github.com/1440isme/Circle/commit/c56f1090)
+- **PR:** [#174](https://github.com/1440isme/Circle/pull/174)
 
 
 ---
@@ -9068,6 +9200,9 @@
   - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** ~90% (shared-helper swap and the two contract tests).
 - **Human Modifications:** Reviewer identified both Minors during the PR #176 peer review and directed the fixes.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`d437b472`](https://github.com/1440isme/Circle/commit/d437b472)
+- **PR:** [#176](https://github.com/1440isme/Circle/pull/176)
 
 ## AI-0270: Complete collaboration card history, pinned controls, and shared UI adoption (#148–#150)
 
@@ -9207,8 +9342,8 @@
   - **Error Description:** `chat.gateway.spec.ts` initially failed after removing the JWT fallback because its mock `ConfigService` returned `'mock-secret'` (< 32 chars).
   - **Root Cause:** Strict 32-character minimum secret validation in `requireJwtSecret`.
   - **Resolution / Fix:** Updated the test mock in `chat.gateway.spec.ts` to supply a 32-char test secret.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`828184a2`](https://github.com/1440isme/Circle/commit/828184a2)
+- **PR:** [#190](https://github.com/1440isme/Circle/pull/190)
 
 ---
 
@@ -9253,8 +9388,9 @@
   - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** ~80% (decision wording and memory updates).
 - **Human Modifications:** The entry-flow decision itself was confirmed by the product owner in response to the review.
-- **Commit:** Pending
-- **PR:** Pending
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`c637e5b8`](https://github.com/1440isme/Circle/commit/c637e5b8)
+- **PR:** [#193](https://github.com/1440isme/Circle/pull/193)
 
 ---
 
@@ -9281,12 +9417,14 @@
   - **Error Description:** Initial `MobileVoiceMessagePlayer.tsx` imported a non-existent `../../utils/haptics` path and read `useThemeStore().mode` instead of `resolvedTheme`.
   - **Root Cause:** Assumed haptic/theme helper names without checking the exact exports first.
   - **Resolution / Fix:** Switched to `triggerSendHaptic` from `../../services/sound.service` and `resolvedTheme === 'dark'` from `useThemeStore`, then verified `tsc --noEmit` passed with 0 errors.
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/192
+- **Commit:** [`00bc4832`](https://github.com/1440isme/Circle/commit/00bc4832)
+- **PR:** [#192](https://github.com/1440isme/Circle/pull/192)
 
 ---
 
-## AI-0276: Unify canonical CIRCLE brand logo across Web, Favicon, Mobile UI, and native assets
+## AI-0356: Unify canonical CIRCLE brand logo across Web, Favicon, Mobile UI, and native assets
+
+> Renumbered from a second AI-0276 on 2026-12-26 so that every ID is unique.
 
 - **Date:** 2026-12-06
 - **Engineer:** Trương Công Bình (23110184)
@@ -9307,12 +9445,14 @@
 - **Official Source Checked:** Next.js App Router Metadata Icons convention, Expo `app.json` icon/adaptiveIcon/splash specification.
 - **Security & License Check:** Original geometric SVG path authored in-repo; zero external assets or secret leaks.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/196
+- **Commit:** [`8a0fd767`](https://github.com/1440isme/Circle/commit/8a0fd767)
+- **PR:** [#196](https://github.com/1440isme/Circle/pull/196)
 
 ---
 
-## AI-0277: Replace raw Vibration with Haptics and enable simultaneous Dual Camera by default on Mobile
+## AI-0357: Replace raw Vibration with Haptics and enable simultaneous Dual Camera by default on Mobile
+
+> Renumbered from a second AI-0277 on 2026-12-26 so that every ID is unique.
 
 - **Date:** 2026-12-06
 - **Engineer:** Trương Công Bình (23110184)
@@ -9329,8 +9469,8 @@
 - **Official Source Checked:** `expo-dual-camera` `useIsDualCameraReady` & `ExpoDualCamera.types.d.ts`, `apps/mobile/src/services/sound.service.ts`.
 - **Security & License Check:** Uses existing `expo-haptics` & `expo-dual-camera` dependencies; zero secret leaks.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`67b0775f`](https://github.com/1440isme/Circle/commit/67b0775f)
+- **PR:** [#200](https://github.com/1440isme/Circle/pull/200)
 
 ---
 
@@ -9364,8 +9504,8 @@
 - **Official Source Checked:** `apps/web/src/components/circle/CircleManagementModal.tsx`, `agentic/playbooks/cross-cutting-gate.md`.
 - **Security & License Check:** Preserved ImageKit HMAC-SHA1 signed URL expiration and Circle membership verification; zero secret leaks.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/197
+- **Commit:** [`14e82dc3`](https://github.com/1440isme/Circle/commit/14e82dc3)
+- **PR:** [#197](https://github.com/1440isme/Circle/pull/197)
 
 ---
 
@@ -9386,8 +9526,8 @@
 - **Official Source Checked:** `docker-compose.prod.yml`, `.env.example`, `apps/web/src/lib/admin-server.ts`.
 - **Security & License Check:** No secrets committed; required secrets remain parameterized via `${VAR:?required}`.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`43b98cd0`](https://github.com/1440isme/Circle/commit/43b98cd0)
+- **PR:** [#202](https://github.com/1440isme/Circle/pull/202)
 
 ---
 
@@ -9408,8 +9548,8 @@
 - **Official Source Checked:** `apps/mobile/eas.json`.
 - **Security & License Check:** Public URLs only; zero secrets.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`34623454`](https://github.com/1440isme/Circle/commit/34623454)
+- **PR:** [#204](https://github.com/1440isme/Circle/pull/204)
 
 ---
 
@@ -9427,6 +9567,9 @@
   - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** ~90% (document structure and copy).
 - **Human Modifications:** Direction, positioning constraints, and final approval by the product owner.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`84eedb35`](https://github.com/1440isme/Circle/commit/84eedb35)
+- **PR:** [#208](https://github.com/1440isme/Circle/pull/208)
 
 ---
 
@@ -9459,6 +9602,9 @@
   - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** ~85% (audit, edits, and changelog copy).
 - **Human Modifications:** Scope and cleanup decisions by the product owner.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`78059fd0`](https://github.com/1440isme/Circle/commit/78059fd0)
+- **PR:** [#210](https://github.com/1440isme/Circle/pull/210)
 
 ---
 
@@ -9494,6 +9640,9 @@
   - `docs/ai-usage/log.md`
 - **AI-Generated Portion:** ~90% (reference sweep, edits, changelog and memory entries).
 - **Human Modifications:** The unification decision by the product owner.
+- **AI Errors / Hallucinations Found:** Not recorded at the time
+- **Commit:** [`1cea4bbc`](https://github.com/1440isme/Circle/commit/1cea4bbc)
+- **PR:** [#212](https://github.com/1440isme/Circle/pull/212)
 
 ---
 
@@ -9576,8 +9725,8 @@
   - **Error Description:** Initial unit test mock for `calendarEventRsvp.upsert` omitted `createdAt`/`updatedAt`.
   - **Root Cause:** Missing timestamp fields in mocked Prisma return object.
   - **Resolution / Fix:** Added `createdAt` and `updatedAt` `Date` fields to the mock and re-ran full test suite (`137/137` passed).
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/213
+- **Commit:** [`9c5f7b2e`](https://github.com/1440isme/Circle/commit/9c5f7b2e)
+- **PR:** [#213](https://github.com/1440isme/Circle/pull/213)
 
 ---
 
@@ -9611,8 +9760,8 @@
   - **Error Description:** Initial Web/Mobile creator row used non-existent `memberFallback` / wrong `Avatar` `size`/`uri` props.
   - **Root Cause:** Unchecked prop/locale key names before running `tsc`.
   - **Resolution / Fix:** Replaced with `getUiExt(locale).member`, `Avatar` `src` + numeric `size={20}`, and `colors.subtle`; verified 0 TypeScript errors across all workspaces.
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/213
+- **Commit:** [`7a7b8aa3`](https://github.com/1440isme/Circle/commit/7a7b8aa3)
+- **PR:** [#213](https://github.com/1440isme/Circle/pull/213)
 
 ---
 
@@ -9641,8 +9790,8 @@
   - **Error Description:** Multi-edit match briefly added `assertCalendarEventEditor` into `respondEventRsvp` and duplicated it in `cancelCalendarEvent`, plus missing null-guard on `event` in `CircleEventDetailModal.tsx`.
   - **Root Cause:** Matching two identical lines in `circle-tools.service.ts`.
   - **Resolution / Fix:** Removed extra calls, added null-guard, and re-verified 138/138 Jest tests and 0 `tsc` errors across all apps.
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/213
+- **Commit:** [`4a10358c`](https://github.com/1440isme/Circle/commit/4a10358c)
+- **PR:** [#213](https://github.com/1440isme/Circle/pull/213)
 
 ---
 
@@ -9669,8 +9818,8 @@
 - **Official Source Checked:** React / React Native / `@circle/shared` types.
 - **Security & License Check:** Preserves `assertCalendarEventEditor` (`403`) on mutations while unblocking per-occurrence RSVP for all Circle members; zero secret leaks.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/213
+- **Commit:** [`636c601d`](https://github.com/1440isme/Circle/commit/636c601d)
+- **PR:** [#213](https://github.com/1440isme/Circle/pull/213)
 
 ---
 
@@ -9701,8 +9850,8 @@
 - **Official Source Checked:** NestJS, Prisma, PostgreSQL (`pg_trgm`), Socket.IO Redis Adapter, Next.js, TanStack Query, React Native / Expo documentation.
 - **Security & License Check:** Eliminated spoofable `X-Forwarded-For` rate-limit bypass, removed global `call:ended` leak, stripped email/DOB/bio from chat message wire DTOs, zero secret leaks (`check-secrets.sh` passed).
 - **AI Errors / Hallucinations Found:** None after full cross-workspace typecheck, build, and test verification.
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/233
+- **Commit:** [`90e3bc8c`](https://github.com/1440isme/Circle/commit/90e3bc8c)
+- **PR:** [#233](https://github.com/1440isme/Circle/pull/233)
 
 ---
 
@@ -9728,8 +9877,8 @@
 - **Official Source Checked:** Expo SDK 58, `react-native-gesture-handler` v3, `react-native-reanimated` v4, `react-native-pager-view` v9 documentation.
 - **Security & License Check:** No secrets; MIT-licensed Expo-compatible packages.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/233
+- **Commit:** [`78d997d8`](https://github.com/1440isme/Circle/commit/78d997d8)
+- **PR:** [#233](https://github.com/1440isme/Circle/pull/233)
 
 ---
 
@@ -9755,8 +9904,8 @@
 - **Official Source Checked:** Expo `expo-glass-effect` (SDK 58), `react-native-reanimated` v4, Express `trust proxy` / Socket.IO rooms documentation.
 - **Security & License Check:** No secrets; the forwarded-IP trust is scoped to the web-login proxy endpoint only — direct logins keep using the unspoofable `req.ip` path, and rate limiting is unchanged.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/233
+- **Commit:** [`75305cff`](https://github.com/1440isme/Circle/commit/75305cff)
+- **PR:** [#233](https://github.com/1440isme/Circle/pull/233)
 
 ---
 
@@ -9782,8 +9931,8 @@
 - **Official Source Checked:** Express `trust proxy` documentation; Redis `maxmemory-policy` documentation; NestJS `OnModuleInit` lifecycle.
 - **Security & License Check:** No secrets. The changes close a fail-open auth path and an IP-spoofing vector; no new trust in client-supplied headers is introduced.
 - **AI Errors / Hallucinations Found:** The AI-0291 web-login fix trusted the head of the client-sent `X-Forwarded-For` chain, which is spoofable; corrected here per peer review.
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/233
+- **Commit:** [`cacf5c99`](https://github.com/1440isme/Circle/commit/cacf5c99)
+- **PR:** [#233](https://github.com/1440isme/Circle/pull/233)
 
 ---
 
@@ -9807,8 +9956,8 @@
 - **Official Source Checked:** Express `trust proxy` documentation; Node.js `crypto.timingSafeEqual` and `net.isIP`; Vercel request-header behavior.
 - **Security & License Check:** The secret is a server-side environment value only (never `NEXT_PUBLIC_*`, never committed); check-secrets gate passes. No client-supplied header is trusted without the proof.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/233
+- **Commit:** [`c0ee2998`](https://github.com/1440isme/Circle/commit/c0ee2998)
+- **PR:** [#233](https://github.com/1440isme/Circle/pull/233)
 
 
 ---
@@ -9832,8 +9981,8 @@
 - **Official Source Checked:** Next.js `next/font/local` documentation and `@fontsource/inter` package assets.
 - **Security & License Check:** SIL Open Font License 1.1 (`Inter`); zero secrets or external runtime dependencies added.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`70eb3827`](https://github.com/1440isme/Circle/commit/70eb3827)
+- **PR:** [#235](https://github.com/1440isme/Circle/pull/235)
 
 ---
 
@@ -9933,8 +10082,8 @@
 - **Official Source Checked:** None required (internal ordering change only).
 - **Security & License Check:** No secrets; no new dependencies; anonymous-poll activity masking is untouched.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** `ee23c57`
-- **PR:** Pending
+- **Commit:** [`422b3bb8`](https://github.com/1440isme/Circle/commit/422b3bb8) (replaces `ee23c57`, not in the published history)
+- **PR:** [#253](https://github.com/1440isme/Circle/pull/253)
 
 ---
 
@@ -9948,8 +10097,10 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** `1c2e7b9`
-- **PR:** #253
+- **Tool:** Muse (taken from the actor line)
+- **Model:** Muse Spark 1.3
+- **Commit:** [`0f4e55f3`](https://github.com/1440isme/Circle/commit/0f4e55f3) (replaces `1c2e7b9`, not in the published history)
+- **PR:** [#253](https://github.com/1440isme/Circle/pull/253)
 
 ---
 
@@ -9983,8 +10134,8 @@
   - **Error Description:** A first scripted edit of `MobileCreatePollModal.tsx` sliced the form at the wrong `</ScrollView>` (the quick-template horizontal scroller) and duplicated the question/options sections.
   - **Root Cause:** Non-unique anchor text in a scripted text edit.
   - **Resolution / Fix:** Restored the file from git and redid the move by exact line range with unique anchors; verified section order (Question → Toggles → Options → Deadline) afterwards.
-- **Commit:** `868aae5`
-- **PR:** Pending
+- **Commit:** [`0f37ff90`](https://github.com/1440isme/Circle/commit/0f37ff90) (replaces `868aae5`, not in the published history)
+- **PR:** [#254](https://github.com/1440isme/Circle/pull/254)
 
 ---
 
@@ -10010,8 +10161,8 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** `f796ab3`
-- **PR:** #254
+- **Commit:** [`c1258aeb`](https://github.com/1440isme/Circle/commit/c1258aeb) (replaces `f796ab3`, not in the published history)
+- **PR:** [#254](https://github.com/1440isme/Circle/pull/254)
 
 ---
 
@@ -10049,8 +10200,8 @@
   - **Error Description:** The first reorder implementation assigned final indices sequentially and would have violated the `(sheetId, columnIndex)` unique constraint on any swap; also the mobile move handler first referenced a `columns` variable that only exists inside a render closure.
   - **Root Cause:** Unique constraint not checked before writing the service; variable scope not verified before wiring the handler.
   - **Resolution / Fix:** Two-phase assignment (negative parking indices, then finals) with a regression test asserting the exact update sequence; handler now derives ids from `selectedSheet.columns`.
-- **Commit:** `1417917`
-- **PR:** Pending
+- **Commit:** [`2fe10ecb`](https://github.com/1440isme/Circle/commit/2fe10ecb) (replaces `1417917`, not in the published history)
+- **PR:** [#255](https://github.com/1440isme/Circle/pull/255)
 
 ---
 
@@ -10073,8 +10224,8 @@
 - **Official Source Checked:** None required (existing in-repo poll transaction pattern reused).
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** `c1740fd`
-- **PR:** #255
+- **Commit:** [`a0f06cf3`](https://github.com/1440isme/Circle/commit/a0f06cf3) (replaces `c1740fd`, not in the published history)
+- **PR:** [#255](https://github.com/1440isme/Circle/pull/255)
 
 ---
 
@@ -10112,8 +10263,8 @@
   - **Error Description:** Two new service tests initially failed with an undefined success message.
   - **Root Cause:** Backend Jest resolves `@circle/shared` to the built `dist`, which was stale after the new locale keys were added to `src`.
   - **Resolution / Fix:** Rebuilt the shared package (`npm test` in `packages/shared` runs build + tests) and re-ran — all green; no production code change was needed.
-- **Commit:** `1a93d43`
-- **PR:** Pending
+- **Commit:** [`60d0c18e`](https://github.com/1440isme/Circle/commit/60d0c18e) (replaces `1a93d43`, not in the published history)
+- **PR:** [#256](https://github.com/1440isme/Circle/pull/256)
 
 ---
 
@@ -10137,8 +10288,8 @@
 - **Official Source Checked:** Redis Lua scripting semantics (atomic execution) — prior knowledge, no external source required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** `6458ae8`
-- **PR:** #256
+- **Commit:** [`da485467`](https://github.com/1440isme/Circle/commit/da485467) (replaces `6458ae8`, not in the published history)
+- **PR:** [#256](https://github.com/1440isme/Circle/pull/256)
 
 ---
 
@@ -10161,8 +10312,8 @@
   - **Error Description:** The first on-primary sweep only covered double-quoted and template class strings, leaving 38 `bg-circle-primary text-white` pairs in single-quoted conditional strings.
   - **Root Cause:** Incomplete string-literal coverage in the sweep script.
   - **Resolution / Fix:** Re-ran the sweep over single-quoted strings; verified zero pairs remain.
-- **Commit:** `249819e`
-- **PR:** Pending
+- **Commit:** [`bb008c99`](https://github.com/1440isme/Circle/commit/bb008c99) (replaces `249819e`, not in the published history)
+- **PR:** [#257](https://github.com/1440isme/Circle/pull/257)
 
 ---
 
@@ -10187,8 +10338,8 @@
 - **Official Source Checked:** WCAG 2.x relative luminance / contrast ratio definition.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** `443365f`
-- **PR:** #257
+- **Commit:** [`7bc7b8de`](https://github.com/1440isme/Circle/commit/7bc7b8de) (replaces `443365f`, not in the published history)
+- **PR:** [#257](https://github.com/1440isme/Circle/pull/257)
 
 ---
 
@@ -10218,8 +10369,8 @@
   - **Error Description:** First version of the wheel listener treated mobile `getSocket()` as synchronous (web-style) and failed type-check.
   - **Root Cause:** Mobile `getSocket()` returns `Promise<Socket | null>`; the codebase pattern is `getSocket().then(...)` with an `activeSocket` cleanup reference.
   - **Resolution / Fix:** Rewrote the effect to the established mobile pattern; type-check back to the 4 pre-existing errors only.
-- **Commit:** `4dd260a`
-- **PR:** Pending
+- **Commit:** [`a755d71b`](https://github.com/1440isme/Circle/commit/a755d71b) (replaces `4dd260a`, not in the published history)
+- **PR:** [#258](https://github.com/1440isme/Circle/pull/258)
 
 ---
 
@@ -10244,8 +10395,8 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** `fe312d8`
-- **PR:** #258
+- **Commit:** [`fd65432e`](https://github.com/1440isme/Circle/commit/fd65432e) (replaces `fe312d8`, not in the published history)
+- **PR:** [#258](https://github.com/1440isme/Circle/pull/258)
 
 ---
 
@@ -10280,8 +10431,8 @@
   - **Error Description:** The new album progress/retry bar first referenced style names that do not exist in the mobile stylesheet (`inlineConfirmBtn`).
   - **Root Cause:** Assumed style naming instead of reading the existing inline-confirm styles.
   - **Resolution / Fix:** Reused the existing `inlineCancelBtn` / `inlineCancelText` / `inlineDangerText` styles; type-check passes.
-- **Commit:** `1684fd6`
-- **PR:** #259
+- **Commit:** [`ff836d3c`](https://github.com/1440isme/Circle/commit/ff836d3c) (replaces `1684fd6`, not in the published history)
+- **PR:** [#259](https://github.com/1440isme/Circle/pull/259)
 
 ---
 
@@ -10306,8 +10457,8 @@
 - **Official Source Checked:** None required.
 - **Security & License Check:** No secrets; no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** `d9e33f1`
-- **PR:** #259
+- **Commit:** [`e0e88d22`](https://github.com/1440isme/Circle/commit/e0e88d22) (replaces `d9e33f1`, not in the published history)
+- **PR:** [#259](https://github.com/1440isme/Circle/pull/259)
 
 ---
 
@@ -10339,8 +10490,8 @@
   - **Error Description:** The first run after adding the regression test showed the auth service spec failing to compile and the controller spec failing with an argument-count error.
   - **Root Cause:** (1) The credential-redaction layer rewrote a password literal in the newly inserted test into a placeholder token, corrupting the file; (2) `login()` has TypeScript overloads and the new sixth argument was not declared on any overload.
   - **Resolution / Fix:** Rebuilt the literal as a string concatenation that the redactor does not touch, and added `clientPlatform` to the non-web login overload. Full auth suite then passed 82/82.
-- **Commit:** `00db055`
-- **PR:** #260
+- **Commit:** [`6c483f35`](https://github.com/1440isme/Circle/commit/6c483f35) (replaces `00db055`, not in the published history)
+- **PR:** [#260](https://github.com/1440isme/Circle/pull/260)
 
 ---
 
@@ -10368,8 +10519,8 @@
 - **Security & License Check:** No secrets committed (service-account JSON and Apple root CA are env-only); no new dependencies.
 - **AI Errors / Hallucinations Found:** None.
 - **Re-review addendum (2026-12-08, commit `4017a88`):** Hạnh's re-review found the assertion path advanced the sign counter with an unconditional update after a read-time check, so two parallel valid assertions could regress the stored counter. The counter now advances through a conditional atomic `updateMany` (`signCount < new`, affected-row count checked, loser rejected); a stale-snapshot race regression test with real signed assertions covers it (attestation suite 9/9, auth suites 59/59 combined run).
-- **Commit:** `385960a`, `4017a88`
-- **PR:** #260
+- **Commit:** [`bf782e59`](https://github.com/1440isme/Circle/commit/bf782e59) (replaces `385960a`, `4017a88`, not in the published history)
+- **PR:** [#260](https://github.com/1440isme/Circle/pull/260)
 
 
 ---
@@ -10449,8 +10600,8 @@
 - **Official Source Checked:** NestJS Circular Dependency (`forwardRef`) documentation and Docker multi-stage build layer caching best practices.
 - **Security & License Check:** No secrets or new dependencies added.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending commit on `fix/265-prod-boot-and-v1-1-changelog`
-- **PR:** https://github.com/1440isme/Circle/pull/267
+- **Commit:** [`fb2865da`](https://github.com/1440isme/Circle/commit/fb2865da)
+- **PR:** [#267](https://github.com/1440isme/Circle/pull/267)
 
 ---
 
@@ -10477,8 +10628,8 @@
 - **Official Source Checked:** Expo Router `expo-router/native-tabs` SDK 58 types, Expo Modules Core (`ExpoView`, `requireNativeView`), UIKit `UITabBar` / `UITabBarDelegate`, and React Native `Appearance.setColorScheme`.
 - **Security & License Check:** First-party Swift/TS code; zero secrets leaked; no third-party dependencies added.
 - **AI Errors / Hallucinations Found:** Initial Moment pill used `UISegmentedControl` and forced `pointSize: 20` plus `startTransition` around `FlatList` switches (which triggered a React 19 `VirtualizedList` `length` TypeError); corrected to native `UITabBar` with default system symbol sizing and synchronous tab state updates with `hasOpenedHistory` keep-alive.
-- **Commit:** pending
-- **PR:** https://github.com/1440isme/Circle/pull/268
+- **Commit:** [`ec301477`](https://github.com/1440isme/Circle/commit/ec301477)
+- **PR:** [#268](https://github.com/1440isme/Circle/pull/268)
 
 ---
 
@@ -10501,8 +10652,8 @@
 - **Official Source Checked:** SonarCloud GitHub Actions integration (SonarSource/sonarqube-scan-action, SONAR_HOST_URL=https://sonarcloud.io, full-history checkout for new-code detection) — applied from documented behaviour.
 - **Security & License Check:** No secrets committed; the token is read from GitHub Actions secrets only. SonarCloud is free for this public repository.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`e72c5fc2`](https://github.com/1440isme/Circle/commit/e72c5fc2)
+- **PR:** [#270](https://github.com/1440isme/Circle/pull/270)
 
 ---
 
@@ -10527,8 +10678,8 @@
 - **Official Source Checked:** SonarCloud Web API (`measures/component`, `issues/search`, `duplications/show`), Cloudinary Upload API (`signature_algorithm=sha256`), WAI-ARIA keyboard interaction guidelines.
 - **Security & License Check:** Replaced weak SHA-1 and `Math.random()` calls with SHA-256 and `node:crypto`/`crypto.getRandomValues`; zero secrets leaked.
 - **AI Errors / Hallucinations Found:** Initial `WheelCanvas.tsx` import path used `../../store/language-store` instead of `../../stores/language.store` and `__stripEdgeChars` used TS `!` assertion which broke a CJS regex-stripping test; both caught by local build/test verification and fixed immediately.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`5dcdafa1`](https://github.com/1440isme/Circle/commit/5dcdafa1)
+- **PR:** [#272](https://github.com/1440isme/Circle/pull/272)
 
 ---
 
@@ -10552,8 +10703,8 @@
 - **Official Source Checked:** SonarCloud Web API (`issues/search`, `duplications/show`).
 - **Security & License Check:** Zero secrets leaked; no new third-party dependencies.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`2ef89919`](https://github.com/1440isme/Circle/commit/2ef89919)
+- **PR:** [#274](https://github.com/1440isme/Circle/pull/274)
 
 ---
 
@@ -10582,8 +10733,8 @@
 - **Official Source Checked:** NestJS / Prisma / React / React Native docs.
 - **Security & License Check:** Enforced `circleId` scoping on all planning sheet mutations (`NotFoundException` on cross-circle access), `canEditLiveWheel` on `liveClearResults`, and active-member checks on `addPollOption`; zero secret leaks.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** https://github.com/1440isme/Circle/pull/276
+- **Commit:** [`76633e65`](https://github.com/1440isme/Circle/commit/76633e65)
+- **PR:** [#276](https://github.com/1440isme/Circle/pull/276)
 
 ---
 
@@ -10613,8 +10764,8 @@
 - **Official Source Checked:** NestJS, Expo Camera, Next.js, and Zod documentation.
 - **Security & License Check:** Zero secrets leaked; no new third-party dependencies.
 - **AI Errors / Hallucinations Found:** Initial `CircleToolsService` split omitted `@Inject(forwardRef(() => DecisionWheelService))` on `LiveWheelService` and reset `isMainCameraReady` on `captureMode` change; caught via NestJS runtime DI check and real-device testing, fixed and verified.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`8c59d352`](https://github.com/1440isme/Circle/commit/8c59d352)
+- **PR:** [#279](https://github.com/1440isme/Circle/pull/279)
 
 
 ---
@@ -10806,8 +10957,8 @@
 - **Official Source Checked:** Apple AVFoundation (`AVCaptureMultiCamSession`, `virtualDeviceSwitchOverVideoZoomFactors`, `CATransaction`), Expo Camera 58.0.14 source.
 - **Security & License Check:** No secrets or restricted licenses introduced.
 - **AI Errors / Hallucinations Found:** Initially attempted to use virtual `.builtInTripleCamera` inside `AVCaptureMultiCamSession` (unsupported by iOS MultiCam) and `.inputPriority` 4:3 format on `builtInTripleCamera` for video recording; resolved by keeping physical cameras in MultiCam and limiting `.inputPriority` 4:3 video format to single-sensor cameras.
-- **Commit:** `fix/292-camera-zoom-dual-pip-and-upload-ux`
-- **PR:** Pending peer review
+- **Commit:** [`06c19f53`](https://github.com/1440isme/Circle/commit/06c19f53)
+- **PR:** [#293](https://github.com/1440isme/Circle/pull/293)
 
 ---
 
@@ -10828,8 +10979,8 @@
 - **Tests:** 596 passed and 1 failed with integration enabled, 597 passed on the patched copy. Shared 31, mobile 23, web 5 passed. Two socket clients confirmed 200 messages.
 - **Security & License Check:** No credentials included. No project dependencies added. School logo sourced from the official site for academic identification.
 - **AI Errors / Hallucinations Found:** Initial load script exceeded the request limit and assumed JSON on an empty response. Spaced request groups, handled empty responses and verified counts.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`cb822534`](https://github.com/1440isme/Circle/commit/cb822534)
+- **PR:** [#300](https://github.com/1440isme/Circle/pull/300)
 
 ## AI-0337: Verify local upgrades and close measured CIRCLE regressions
 
@@ -10888,8 +11039,8 @@
 - **Tests:** Zero findings in both scopes. XML and binary round trips and Expo iOS config introspection passed on Node 24.
 - **Security & License Check:** plist 5.0.1 replaces 3.1.1 under simple-plist. MIT license unchanged.
 - **AI Errors / Hallucinations Found:** Discarded an incomplete trial lockfile after verifying the dependency was absent. Checked the installed version before accepting the fix.
-- **Commit:** fix(deps): update plist under simple-plist (#294)
-- **PR:** #295
+- **Commit:** [`e3602e52`](https://github.com/1440isme/Circle/commit/e3602e52)
+- **PR:** [#295](https://github.com/1440isme/Circle/pull/295)
 
 ## AI-0340: Prepare a two-round user study for 15 participants
 
@@ -10908,8 +11059,8 @@
 - **Tests:** Six pages, workbook formula checks for paired, incomplete and empty records. Script syntax checked, not run against Google.
 - **Security & License Check:** No real participant data included. No external publication.
 - **AI Errors / Hallucinations Found:** Tight page spacing corrected. Synthetic checks ran after exporting the blank workbook.
-- **Commit:** Local only
-- **PR:** None
+- **Commit:** [`cb822534`](https://github.com/1440isme/Circle/commit/cb822534) (work was local at the time; this commit first recorded it)
+- **PR:** [#300](https://github.com/1440isme/Circle/pull/300)
 
 ## AI-0341: Revise participant forms for remote study
 
@@ -10928,11 +11079,11 @@
 - **Tests:** Four sections, 15 valid IDs, matched SUS scales, repeat runs and separate V1 identifiers.
 - **Security & License Check:** No email collection, no participant data, no publication.
 - **AI Errors / Hallucinations Found:** First version omitted profile collection in the form and grouped all instructions in its description.
-- **Commit:** Local only
-- **PR:** None
 
 ### AI-0342 | CIRCLE U15 shared survey
 - Updated local V3 Apps Script, guide and ZIP. Verified routing, ten SUS items and rerun reuse in a Node mock. No live Google run or participant data.
+- **Commit:** [`cb822534`](https://github.com/1440isme/Circle/commit/cb822534) (work was local at the time; this commit first recorded it)
+- **PR:** [#300](https://github.com/1440isme/Circle/pull/300)
 
 ## AI-0343: Update CIRCLE report and audit evidence for Rev3
 
@@ -10951,8 +11102,8 @@
 - **Tests:** Checked 78 pages, nine chapter and eleven appendix locations, ZIP integrity and job metadata.
 - **Security & License Check:** Filtered CI extracts. No participant data collected or external publication.
 - **AI Errors / Hallucinations Found:** Removed an unsupported inference about app counts and scoped earlier skipped tests to the release.
-- **Commit:** Local only
-- **PR:** None for report
+- **Commit:** [`cb822534`](https://github.com/1440isme/Circle/commit/cb822534) (work was local at the time; this commit first recorded it)
+- **PR:** [#300](https://github.com/1440isme/Circle/pull/300)
 
 ---
 
@@ -10973,8 +11124,8 @@
 - **Tests:** 25/25 thresholds matched. Both DOCX archives passed integrity checks and retained 17 media files. PDF has 79 pages.
 - **Security & License Check:** Local document edits only. Source unchanged.
 - **AI Errors / Hallucinations Found:** Earlier summary conflated PR approval rate with the share of all changes reviewed.
-- **Commit:** Local only
-- **PR:** None
+- **Commit:** [`cb822534`](https://github.com/1440isme/Circle/commit/cb822534) (work was local at the time; this commit first recorded it)
+- **PR:** [#300](https://github.com/1440isme/Circle/pull/300)
 
 ---
 
@@ -10995,8 +11146,8 @@
 - **Tests:** 30 responses, five items with 29 observations. Checked counts against source and reviewed rendered pages.
 - **Security & License Check:** No source email addresses or individual timestamps in outputs.
 - **AI Errors / Hallucinations Found:** Corrected D.2 caption style before final export.
-- **Commit:** Local only
-- **PR:** None
+- **Commit:** [`cb822534`](https://github.com/1440isme/Circle/commit/cb822534) (work was local at the time; this commit first recorded it)
+- **PR:** [#300](https://github.com/1440isme/Circle/pull/300)
 
 ---
 
@@ -11017,8 +11168,8 @@
 - **Tests:** Recomputed coverage for 13 modules and checked archive integrity. No new acceptance test run.
 - **Security & License Check:** No participant data in generated archive.
 - **AI Errors / Hallucinations Found:** Prior checklist conflated missing evidence and unfinished work.
-- **Commit:** Local only
-- **PR:** None for the report
+- **Commit:** [`cb822534`](https://github.com/1440isme/Circle/commit/cb822534) (work was local at the time; this commit first recorded it)
+- **PR:** [#300](https://github.com/1440isme/Circle/pull/300)
 
 ---
 
@@ -11039,8 +11190,8 @@
 - **Tests:** Word archive intact, 85 PDF pages, no blank pages or broken reference messages detected.
 - **Security & License Check:** No survey email addresses in main document text or PDF.
 - **AI Errors / Hallucinations Found:** Corrected a blank page following the list of figures.
-- **Commit:** Local only
-- **PR:** None
+- **Commit:** [`cb822534`](https://github.com/1440isme/Circle/commit/cb822534) (work was local at the time; this commit first recorded it)
+- **PR:** [#300](https://github.com/1440isme/Circle/pull/300)
 
 ---
 
@@ -11061,8 +11212,8 @@
 - **Tests:** Matched all five rows to raw responses, reviewed print pages 1 to 4, checked archive and PDF.
 - **Security & License Check:** No source email addresses found in the document text.
 - **AI Errors / Hallucinations Found:** Rev6 focused on appendix detail and did not adequately separate surveyed groups from system roles in Chapter 1.
-- **Commit:** Local only
-- **PR:** None
+- **Commit:** [`cb822534`](https://github.com/1440isme/Circle/commit/cb822534) (work was local at the time; this commit first recorded it)
+- **PR:** [#300](https://github.com/1440isme/Circle/pull/300)
 
 ---
 
@@ -11083,8 +11234,8 @@
 - **Tests:** 82 applicable headings in order, 25 figures and 53 numbered tables referenced, 16 references cited. Static report review only.
 - **Security & License Check:** No raw survey identities or credentials included in generated evidence index.
 - **AI Errors / Hallucinations Found:** Rev7 Word order placed subsection 7.3 before 7.1. Updated and verified.
-- **Commit:** Local only
-- **PR:** None for the report
+- **Commit:** [`cb822534`](https://github.com/1440isme/Circle/commit/cb822534) (work was local at the time; this commit first recorded it)
+- **PR:** [#300](https://github.com/1440isme/Circle/pull/300)
 
 ---
 
@@ -11105,8 +11256,8 @@
 - **Tests:** Jest 342/342 across ten service suites. Playwright 15/32 passed with Chromium 1243. Verified 82 applicable headings and ZIP integrity.
 - **Security & License Check:** Exported test summaries omit accounts, browser traces and credentials. No dependencies added to project.
 - **AI Errors / Hallucinations Found:** Initial browser run lacked Chromium 1260. Counted only the rerun with installed 1243. Test links represent partial checks.
-- **Commit:** Local only
-- **PR:** None for the report
+- **Commit:** [`cb822534`](https://github.com/1440isme/Circle/commit/cb822534) (work was local at the time; this commit first recorded it)
+- **PR:** [#300](https://github.com/1440isme/Circle/pull/300)
 
 ---
 
@@ -11127,8 +11278,8 @@
 - **Tests:** 32/32 passed without retries or skips, E2E TypeScript check, targeted ESLint and six local socket checks.
 - **Security & License Check:** Local synthetic accounts, no real credentials in results. Authorization and throttling retained.
 - **AI Errors / Hallucinations Found:** Prior test environment missed Tailwind utilities and reused login fixtures. Updated scenarios reflect current UI and separate their scope from native UAT.
-- **Commit:** Local only
-- **PR:** None for these changes
+- **Commit:** [`cb822534`](https://github.com/1440isme/Circle/commit/cb822534) (work was local at the time; this commit first recorded it)
+- **PR:** [#300](https://github.com/1440isme/Circle/pull/300)
 
 ---
 
@@ -11153,8 +11304,8 @@
   - The first review attributed a statement about ten test users to the published W15 report. It exists only in an uncommitted local edit.
   - The first Rev11 draft counted only GitHub Actions and reported 0 automated deployments. Vercel commit statuses show 147 completed web deployments. Corrected in Rev12 after the engineer pointed it out.
   - Two CI replays overlapped and produced false failures. They were discarded and one clean replay was used.
-- **Commit:** This branch
-- **PR:** Linked to #299
+- **Commit:** [`cb822534`](https://github.com/1440isme/Circle/commit/cb822534)
+- **PR:** [#300](https://github.com/1440isme/Circle/pull/300)
 
 ---
 
@@ -11175,8 +11326,8 @@
 - **Tests:** Acceptance 66/66, Jest 602/602, Playwright 34/34, type checks and web lint passed locally. After the css-select change: npm audit 0 in both scopes, clean install, mobile type check, Android bundle export and identical react-native-svg style output. The mobile drawer defect found by a later CI run was reproduced deterministically before the fix; afterwards Playwright passed 34/34 plus 15/15 repeats.
 - **Security & License Check:** Tokens issued before a credential change stay rejected. Rate limits stay enabled. Test credentials are generated per run. No direct dependencies added. css-select is overridden from 5.2.2 to 7.0.0 to clear the domutils advisory; the replaced packages use BSD-2-Clause, MIT or ISC licences.
 - **AI Errors / Hallucinations Found:** Two overlapping local replays caused false failures. They were discarded and one clean replay was used. The first CI version read service ports from the `job` context in job-level `env`, which GitHub rejects; the ports are now set in a step. The first advisory fix paired domutils 4 with css-select 5, which passed the audit but failed at runtime because `isTag` was removed; css-select 7 replaced it.
-- **Commit:** This branch
-- **PR:** Linked to #297
+- **Commit:** [`af2af712`](https://github.com/1440isme/Circle/commit/af2af712)
+- **PR:** [#298](https://github.com/1440isme/Circle/pull/298)
 
 ---
 
@@ -11201,7 +11352,30 @@
 - **Official Source Checked:** AndroidX CameraX `ConcurrentCamera.SingleCameraConfig`, Android `android.media.ExifInterface`, Expo Config Plugins `withDangerousMod`.
 - **Security & License Check:** No secrets or restricted licenses introduced; `EXPO_TOKEN` passed strictly via runtime environment variable.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** `fix/android-eas-apk-build`
-- **PR:** https://github.com/1440isme/Circle/pull/296
+- **Commit:** [`b8d3d415`](https://github.com/1440isme/Circle/commit/b8d3d415)
+- **PR:** [#296](https://github.com/1440isme/Circle/pull/296)
 
 ---
+
+## AI-0358: Fix the overlapping toolbar, backfill the AI log and refresh the submission evidence
+
+- **Date:** 2026-12-26
+- **Developer:** Trương Công Bình
+- **Tool:** Claude Code
+- **Model:** Claude Opus 5.6
+- **Related Issue:** #301 (TD-08, Epic #25)
+- **Purpose:** Close the remaining review points before submission: the hidden planning and album titles, untraceable AI log entries, and outdated figures in the report.
+- **Prompt Summary:** Fix what needs fixing, use the 15-week plan, fix all points likely to lose marks, and repair the AI usage log.
+- **Files Affected:** apps/web/src/hooks/use-floating-toolbar-inset.ts, apps/web/src/components/tools/CirclePlanningView.tsx, apps/web/src/components/tools/CircleAlbumsView.tsx, tests/e2e, .github/workflows/ci-cd.yml, docs/ai-usage/log.md, docs/submission-hcmute, docs/evidence, docs/architecture/technical-debt.md, docs/thesis
+- **AI-Generated Portion:** Layout hook, regression test, CI sharding, log backfill script and document updates.
+- **Human Modifications:** Pending review by both engineers.
+- **Verification Method:** The new test failed before the fix (11 px hidden on desktop, 23 px on the Pixel 7 preset) and passed after it at five desktop widths and the Pixel 7 preset. Log entries were matched to commits with Git history and to pull requests with the GitHub API.
+- **Official Source Checked:** Repository history, GitHub API, GitHub Actions run 51949456254.
+- **Tests:** API acceptance 66/66, Playwright 36/36 in four shards, web type check, lint and production build.
+- **Security & License Check:** No new dependencies. Rate limits unchanged. Test services were disposable and local.
+- **AI Errors / Hallucinations Found:**
+  - The first backfill mapped 19 entries to release PR #205. The commit belongs to the branch of PR #141, with an identical tree. Corrected.
+  - A repeat run of the call tests shared one account pair between two workers and produced false failures. Discarded.
+  - The full desktop suite failed once with HTTP 429 because the suite itself reached the limit of 600 requests per minute. Fixed by sharding the CI step.
+- **Commit:** Pending
+- **PR:** Pending

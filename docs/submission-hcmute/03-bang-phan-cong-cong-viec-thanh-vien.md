@@ -56,4 +56,4 @@ Các PR dưới đây là những thay đổi tiêu biểu do từng thành viê
 
 **4. Phần việc đang tiếp tục**
 
-Đến ngày 26/12/2026, nhóm còn thực nghiệm hai vòng với người dùng, hợp nhất PR [#295](https://github.com/1440isme/Circle/pull/295) và [#298](https://github.com/1440isme/Circle/pull/298) và xác nhận lượt triển khai tự động đầu tiên lên VPS. Kết quả của các phần này được cập nhật khi có hồ sơ đối chiếu.
+Đến ngày 26/12/2026, nhóm còn thực nghiệm hai vòng với người dùng, phát hành các bản sửa đã hợp nhất vào `develop` và xác nhận lượt triển khai tự động đầu tiên lên VPS. Kết quả của các phần này được cập nhật khi có hồ sơ đối chiếu.
