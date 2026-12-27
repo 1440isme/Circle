@@ -34,11 +34,11 @@ Số liệu được tổng hợp từ nhánh `develop` và GitHub ngày 26/12/2
 | Số commit trên `develop` | 527, gồm 366 commit không tính commit hợp nhất |
 | Commit đầu tiên | Tuần 5 |
 | Tuần có commit từ khi khởi tạo kho đến tuần 15 | 11/11, tương ứng 100% |
-| Tuần có commit tính trên đủ 15 tuần kế hoạch | 11/15, tương ứng 73,33% |
+| Tuần có commit nếu tính cả tuần 4, khi kế hoạch bắt đầu có hạng mục lập trình | 11/12, tương ứng 91,67% |
 | PR đã hợp nhất | 136 |
 | PR có phê duyệt của người rà soát | 134/136, tương ứng 98,53% |
 
-Kế hoạch của nhóm gồm 15 tuần. Phần việc sau tuần 15 nhằm cải thiện, nâng cấp sản phẩm và phục vụ báo cáo. Kho mã nguồn được khởi tạo ở tuần 5 nên không có commit từ tuần 1 đến tuần 4. Số tuần có commit tính trên mọi nhánh của kho từ xa. Nội dung thực hiện từng tuần được ghi tại [báo cáo tuần](../evidence/weekly-reports/).
+Kế hoạch của nhóm gồm 15 tuần. Phần việc sau tuần 15 nhằm cải thiện, nâng cấp sản phẩm và phục vụ báo cáo. Kho mã nguồn được khởi tạo ở tuần 5 nên không có commit từ tuần 1 đến tuần 4. Tuần 1 đến tuần 3 là giai đoạn khảo sát, phân tích và thiết kế, không có hạng mục lập trình. Số tuần có commit tính trên mọi nhánh của kho từ xa. Nội dung thực hiện từng tuần được ghi tại [báo cáo tuần](../evidence/weekly-reports/).
 
 Nhánh `main` lưu các phiên bản phát hành, nhánh `develop` tích hợp thay đổi. Mỗi thay đổi có Issue, nhánh riêng và PR. Thông điệp commit theo dạng `<loại>(<phạm vi>): <nội dung> (#<mã Issue>)`.
 

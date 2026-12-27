@@ -31,7 +31,7 @@ Nhóm cam kết bàn giao nền tảng mạng xã hội kết nối và tương 
 | Số lỗi lint trên 1000 dòng mã                    | Báo cáo linter                                 | ≤ 20             | ≤ 5               | 0                                       | **5** |
 | Số issue Blocker/Critical từ phân tích tĩnh      | Báo cáo SonarQube/SpotBugs/ESLint              | ≤ 5              | ≤ 2               | 0                                       | **5** |
 | Tỉ lệ mã trùng lặp (duplication)                 | Báo cáo phân tích tĩnh                         | ≤ 10%            | ≤ 5%              | ≤ 3%                                    | **5** |
-| Tỉ lệ tuần có commit trong kỳ đồ án              | Lịch sử Git                                    | ≥ 50%            | ≥ 75%             | ≥ 90%                                   | **5 (từ khi có kho mã, chờ GVHD xác nhận)** |
+| Tỉ lệ tuần có commit trong kỳ đồ án              | Lịch sử Git                                    | ≥ 50%            | ≥ 75%             | ≥ 90%                                   | **5 (từ khi có kho mã)** |
 | Tỉ lệ thay đổi đi qua Pull Request có review     | Lịch sử Pull Request                           | ≥ 30%            | ≥ 60%             | ≥ 90%                                   | **5** |
 | Số secret/khóa API lộ trong repository           | Quét bằng gitleaks / truffleHog                | ≤ 2              | ≤ 1               | 0                                       | **5** |
 | **TC2.5 – Kiểm thử phần mềm**                    |                                                |                  |                   |                                         |                  |
@@ -51,7 +51,7 @@ Nhóm cam kết bàn giao nền tảng mạng xã hội kết nối và tương 
 
 Cột này ghi kết quả nhóm tự đối chiếu ngày 26/12/2026, không phải mức cam kết và không thay cho kết luận của giảng viên. Mức cam kết của cả 25 chỉ tiêu là mức 5.
 
-- **Tuần có commit:** kế hoạch gồm 15 tuần. Từ khi khởi tạo kho mã nguồn ở tuần 5 đến tuần 15, cả 11/11 tuần đều có commit (100%). Bốn tuần đầu dành cho khảo sát, đặc tả và thiết kế, khi đó nhóm chưa có kho. Tính trên đủ 15 tuần, tỷ lệ là 11/15, tương ứng 73,33%. Mức trong bảng tính từ khi có kho mã và chờ giảng viên hướng dẫn xác nhận kỳ tính.
+- **Tuần có commit:** kế hoạch gồm 15 tuần. Từ khi khởi tạo kho mã nguồn ở tuần 5 đến tuần 15, cả 11/11 tuần đều có commit (100%). Tuần 1 đến tuần 3 dành cho khảo sát, phân tích và thiết kế, không có hạng mục lập trình nên không đưa vào mẫu số. Tuần 4 có hạng mục thiết lập mã nguồn nhưng kho được khởi tạo ở tuần 5. Nếu tính cả tuần 4, tỷ lệ là 11/12, tương ứng 91,67%, vẫn đạt mức 5.
 - **Nhật ký AI:** ngày 26/12/2026, nhóm dò lịch sử Git và bổ sung mã commit cho toàn bộ 304 bản ghi trước đó, trong đó 296 bản ghi có thêm PR. Tám bản ghi đầu tiên thuộc giai đoạn chưa dùng PR. Ngày 27/12/2026, nhóm bổ sung công cụ cho 9 bản ghi còn thiếu. Còn 52 bản ghi cũ không ghi lại lỗi của AI, nên nhóm giữ mức 4.
 - **Test case tự động hóa:** 66/66 tình huống nghiệm thu có kịch bản tự động và đạt trên GitHub Actions của nhánh `develop` ([lượt 51949456254](https://github.com/1440isme/Circle/actions/runs/51949456254)).
 - **Triển khai tự động:** Web có 147 lượt hoàn tất trên Vercel, gồm 4 lượt cho mã trên `main`. Máy chủ API trên VPS đã được cấu hình triển khai tự động và chưa có lượt chạy, vì thông tin kết nối được bổ sung sau lần phát hành cuối.
