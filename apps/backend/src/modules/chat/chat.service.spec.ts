@@ -754,7 +754,7 @@ describe('ChatService — Module 4 Realtime Group Messaging', () => {
 
     it('TC-CHAT-021: should clear channel history EVERYONE by soft-deleting messages and broadcasting', async () => {
       mockPrisma.channel.findUnique.mockResolvedValue(mockChannel);
-      mockPrisma.circleMember.findUnique.mockResolvedValue(mockMember);
+      mockPrisma.circleMember.findUnique.mockResolvedValue({ ...mockMember, role: MemberRole.OWNER });
       mockPrisma.message.updateMany.mockResolvedValue({ count: 5 });
       mockPrisma.pinnedRecord.deleteMany.mockResolvedValue({ count: 0 });
 
@@ -771,6 +771,22 @@ describe('ChatService — Module 4 Realtime Group Messaging', () => {
         'channel-1',
         expect.objectContaining({ mode: 'EVERYONE' }),
       );
+    });
+
+    it('TC-CHAT-021b: should reject clearing history for EVERYONE when requester is not the Circle owner', async () => {
+      mockPrisma.message.updateMany.mockClear();
+      mockPrisma.pinnedRecord.deleteMany.mockClear();
+      mockGateway.broadcastChannelCleared.mockClear();
+      mockPrisma.channel.findUnique.mockResolvedValue(mockChannel);
+      mockPrisma.circleMember.findUnique.mockResolvedValue(mockMember);
+
+      await expect(
+        service.clearChannelHistory('user-1', 'channel-1', { mode: 'EVERYONE' }, 'vi'),
+      ).rejects.toThrow(ForbiddenException);
+
+      expect(mockPrisma.message.updateMany).not.toHaveBeenCalled();
+      expect(mockPrisma.pinnedRecord.deleteMany).not.toHaveBeenCalled();
+      expect(mockGateway.broadcastChannelCleared).not.toHaveBeenCalled();
     });
 
     it('TC-CHAT-022: should filter messages sent after member clearedChatAt in getChannelMessages', async () => {

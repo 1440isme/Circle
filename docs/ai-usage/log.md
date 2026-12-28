@@ -11379,3 +11379,31 @@
   - The full desktop suite failed once with HTTP 429 because the suite itself reached the limit of 600 requests per minute. Fixed by sharding the CI step.
 - **Commit:** [`8d694b0`](https://github.com/1440isme/Circle/commit/8d694b0)
 - **PR:** [#302](https://github.com/1440isme/Circle/pull/302)
+
+---
+
+## AI-0359: Push thesis report updates, survey aggregates, and owner-only clear history guard
+
+- **Date:** 2026-12-28 22:35:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini Helium (Medium)
+- **Related Issue:** N/A (thesis report handoff)
+- **Purpose:** Branch, commit, and push the pending thesis report updates (`BaoCao-TLCN-CIRCLE.docx`, `survey-results.csv`, memory logs) along with the `clearChannelHistory` owner-only guard and unit test, then open a PR into `develop` for peer review.
+- **Prompt Summary:** Push the current changes so Bình can continue editing the thesis report.
+- **Files Affected:**
+  - `docs/thesis/BaoCao-TLCN-CIRCLE.docx`
+  - `docs/research/survey-results.csv`
+  - `agentic/memory/MEMORY.md`
+  - `agentic/memory/2026-12-27.md`
+  - `apps/backend/src/modules/chat/chat.service.ts`
+  - `apps/backend/src/modules/chat/chat.service.spec.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Git branching/commit/PR workflow and `AI-0359` log entry. The content edits in the working tree were already present before this session.
+- **Human Modifications:** Confirmed committing all modified files (including `chat.service.ts` and `chat.service.spec.ts`) on a new branch with a PR targeting `develop`.
+- **Verification Method:** Attempted local `npx jest src/modules/chat/chat.service.spec.ts` (blocked by stale local Prisma client missing `lastReadChatAt`/`lastViewedMomentsAt` in `circles.service.ts`; to be verified by CI). Pre-commit hooks (`check-agent-map.sh`, `check-secrets.sh`) passed.
+- **Official Source Checked:** `AGENTS.md`, `agentic/skills/ai-log-entry.md`, repository git history.
+- **Security & License Check:** No secrets, credentials, or new dependencies introduced.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** Pending
+- **PR:** Pending
