@@ -59,6 +59,7 @@
 - [correction] **Release PR lên `main` phải kèm sẵn `CHANGELOG.md` ngay trong PR đó:** Mọi release PR từ `develop` lên `main` bắt buộc bổ sung sẵn mục version mới trong `CHANGELOG.md` ngay trong lần mở PR đầu tiên (làm 1 lần duy nhất trước khi merge, không tách sang PR bổ sung sau khi merge). — chốt bởi Bình, 2026-12-15.
 - [correction] **Cấm tạo Issue/PR qua GitHub App AI (No AI App Attribution):** Tuyệt đối không tạo Issue/PR qua GitHub App AI (như `Meta Muse AI`, sẽ để lại nhãn bất biến `with Meta Muse AI` trên GitHub); luôn dùng `gh` CLI bằng token cá nhân của kỹ sư. Nơi duy nhất ghi nhận sử dụng AI là `docs/ai-usage/log.md`. — chốt bởi Bình, 2026-12-06.
 - [correction] **Xử lý triệt để mục tiêu định lượng trong 1 PR (No Dripping PRs):** Khi nhận nhiệm vụ kéo chỉ số chất lượng (SonarCloud issues, Duplication, Coverage), bắt buộc tính đủ biên an toàn và dọn triệt để trong **1 PR duy nhất** thay vì làm rón rén qua nhiều PR nối tiếp gây mất thời gian review/merge của kỹ sư. — phê bình và chốt bởi Bình, 2026-12-12.
+- [correction] **Báo cáo đồ án lấy sản phẩm làm trục chính:** Khảo sát chỉ là điểm xuất phát. Tập trung mô tả nền tảng và những gì đã làm được, nối mỗi nhu cầu với chức năng đã có; vấn đề chưa có chức năng giải quyết (như tóm tắt hội thoại bằng AI) chỉ đưa vào hướng phát triển. Các đoạn và luận điểm phải liên kết chặt chẽ trong toàn báo cáo. — theo Hạnh, 2026-12-27.
 
 ## Decisions (chỉ mục — chi tiết ở ADR/topic)
 
