@@ -8,7 +8,7 @@ Phiên bản đối chiếu [e3602e52](https://github.com/1440isme/Circle/tree/e
 | --- | --- | --- | --- |
 | Đơn vị | Jest | Quy tắc nghiệp vụ, dịch vụ và xử lý lỗi. | Nằm trong 56 bộ đã chạy. |
 | Bộ điều khiển | Jest | 13 tệp kiểm tra bộ điều khiển, tham số và lời gọi dịch vụ. | Thuộc cùng tập Jest, không cộng thêm. |
-| Integration | Jest và PostgreSQL | Khôi phục xử lý ảnh, tạo và tham gia Circle, chuyển quyền, gửi và đọc tin, xóa lịch sử, bình chọn đồng thời, RSVP theo từng buổi. | 10 test case. Một test đạt trên CI của `develop`, chín test bổ sung ngày 28/12/2026 đạt tại máy cục bộ. |
+| Integration | Jest và PostgreSQL | Khôi phục xử lý ảnh, tạo và tham gia Circle, chuyển quyền, gửi và đọc tin, xóa lịch sử, bình chọn đồng thời, RSVP theo từng buổi. | 10 test case. Một test đạt trên CI của `develop`, chín test bổ sung ngày 28/12/2026 đạt ở lượt CI [52340918410](https://github.com/1440isme/Circle/actions/runs/52340918410) của PR số 303. |
 | API qua HTTP | Node.js | 65 tình huống nghiệm thu chạy trên máy chủ, PostgreSQL và Redis thật. | `tests/api/acceptance.cjs`, đạt 65/65 trên CI của `develop` ([lượt 51949456254](https://github.com/1440isme/Circle/actions/runs/51949456254)). |
 | Đầu cuối | Playwright | 12 tệp kịch bản về tài khoản, nhóm, trò chuyện, lịch, cuộc gọi và giao diện. | Đạt 34/34 lượt trên hai cấu hình trình duyệt, trên CI của `develop`. |
 | Phi chức năng | Node.js và k6 | Đo thời gian phản hồi và tỷ lệ lỗi dưới tải. | Hai lượt đo, tổng cộng 900 yêu cầu. |
