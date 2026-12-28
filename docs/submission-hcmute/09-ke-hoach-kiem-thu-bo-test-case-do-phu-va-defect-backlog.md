@@ -8,7 +8,7 @@ Phiên bản đối chiếu [e3602e52](https://github.com/1440isme/Circle/tree/e
 | --- | --- | --- | --- |
 | Đơn vị | Jest | Quy tắc nghiệp vụ, dịch vụ và xử lý lỗi. | Nằm trong 56 bộ đã chạy. |
 | Bộ điều khiển | Jest | 13 tệp kiểm tra bộ điều khiển, tham số và lời gọi dịch vụ. | Thuộc cùng tập Jest, không cộng thêm. |
-| Tích hợp dữ liệu | Jest và PostgreSQL | Khôi phục xử lý ảnh bị gián đoạn và ngăn xuất bản trùng. | Bị bỏ qua ở 1.1.2 trên CI. Đã chạy và đạt trên `develop`. |
+| Integration | Jest và PostgreSQL | Khôi phục xử lý ảnh, tạo và tham gia Circle, chuyển quyền, gửi và đọc tin, xóa lịch sử, bình chọn đồng thời, RSVP theo từng buổi. | 10 test case. Một test đạt trên CI của `develop`, chín test bổ sung ngày 28/12/2026 đạt tại máy cục bộ. |
 | API qua HTTP | Node.js | 65 tình huống nghiệm thu chạy trên máy chủ, PostgreSQL và Redis thật. | `tests/api/acceptance.cjs`, đạt 65/65 trên CI của `develop` ([lượt 51949456254](https://github.com/1440isme/Circle/actions/runs/51949456254)). |
 | Đầu cuối | Playwright | 12 tệp kịch bản về tài khoản, nhóm, trò chuyện, lịch, cuộc gọi và giao diện. | Đạt 34/34 lượt trên hai cấu hình trình duyệt, trên CI của `develop`. |
 | Phi chức năng | Node.js và k6 | Đo thời gian phản hồi và tỷ lệ lỗi dưới tải. | Hai lượt đo, tổng cộng 900 yêu cầu. |
@@ -21,45 +21,45 @@ Thực hiện thao tác theo [luồng UC](../requirements/use-cases.md), đối 
 
 | UC | YC | Ca A | Kết quả mong đợi | Ca B | Kết quả mong đợi |
 | --- | --- | --- | --- | --- | --- |
-| UC01 | YC01 | TC01A | Xác thực đúng OTP để kích hoạt tài khoản. | TC01B | Mã hết hạn không kích hoạt tài khoản. |
-| UC02 | – | TC02A | Thông tin hợp lệ tạo phiên cho đúng tài khoản. | TC02B | Sai mật khẩu không tạo phiên. |
-| UC03 | – | TC03A | Dùng mã hợp lệ để đặt mật khẩu mới rồi đăng nhập lại. | TC03B | Từ chối mã đã dùng hoặc hết hạn. |
-| UC04 | – | TC04A | Đổi tên hiển thị và kiểm tra sau khi tải lại. | TC04B | Từ chối dữ liệu sai định dạng. |
-| UC05 | – | TC05A | Thu hồi phiên đã chọn và kiểm tra khi làm mới phiên. | TC05B | Không thu hồi được phiên của người khác. |
-| UC06 | – | TC06A | Tìm người phù hợp để gửi lời mời vào nhóm. | TC06B | Không trả thông tin xác thực trong kết quả. |
-| UC07 | YC02 | TC07A | Tạo nhóm với người tạo là chủ nhóm và có kênh mặc định. | TC07B | Từ chối tên trống. |
-| UC08 | YC02 | TC08A | Tạo mã mời cho đúng nhóm và mở được thông tin lời mời. | TC08B | Người ngoài nhóm không tạo được lời mời. |
-| UC09 | YC03 | TC09A | Mã hợp lệ dẫn tới tư cách thành viên hoặc yêu cầu chờ duyệt theo thiết lập. | TC09B | Không tạo hai tư cách thành viên khi gửi lại. |
-| UC10 | YC03 | TC10A | Chủ nhóm duyệt yêu cầu và người được duyệt truy cập được nhóm. | TC10B | Thành viên không có quyền không thể duyệt thay. |
-| UC11 | – | TC11A | Cập nhật thuộc tính được phép và kiểm tra sau khi mở lại. | TC11B | Người ngoài nhóm không được sửa. |
-| UC12 | – | TC12A | Chuyển quyền cho thành viên hợp lệ và chỉ còn một chủ nhóm. | TC12B | Từ chối chuyển cho người ngoài nhóm. |
-| UC13 | – | TC13A | Thành viên rời nhóm mất quyền đọc nội dung nội bộ. | TC13B | Chủ nhóm phải xử lý quyền sở hữu trước khi rời. |
-| UC14 | – | TC14A | Chủ nhóm giải tán Circle và thành viên không còn truy cập được. | TC14B | Từ chối yêu cầu của thành viên thường. |
-| UC15 | YC06 | TC15A | Đăng ảnh vào Circle A và chỉ chia sẻ trong phạm vi đã chọn. | TC15B | Người chỉ thuộc Circle B không thấy ảnh. |
-| UC16 | YC06 | TC16A | Thành viên có quyền xem gửi biểu cảm, tải lại thấy trạng thái mới. | TC16B | Từ chối tương tác ngoài phạm vi hiển thị. |
-| UC17 | YC04 | TC17A | Gửi tin nhắn và xác nhận thiết bị thứ hai nhận đúng kênh. | TC17B | Từ chối tin trả lời tham chiếu kênh khác. |
-| UC18 | YC05 | TC18A | Mở tin, đánh dấu đã đọc và kiểm tra lại ở thiết bị gửi. | TC18B | Mở lại không nhân đôi người đã đọc. |
-| UC19 | YC07 | TC19A | Hai thành viên tham gia, trao đổi âm thanh và rời cuộc gọi. | TC19B | Người ngoài Circle không được tham gia. |
-| UC20 | YC10 | TC20A | Tạo album và tìm lại ảnh theo đúng nhóm. | TC20B | Không đọc album ngoài quyền. |
-| UC21 | YC08 | TC21A | Bỏ phiếu hợp lệ và kiểm tra số phiếu ở hai phiên. | TC21B | Không ghi phiếu sau khi đóng. |
-| UC22 | YC11 | TC22A | Quay và kiểm tra kết quả thuộc tập lựa chọn. | TC22B | Không cho người ngoài nhóm điều khiển. |
-| UC23 | YC09 | TC23A | Xác nhận buổi thứ hai của lịch lặp. | TC23B | Giữ nguyên phản hồi của buổi thứ nhất. |
-| UC24 | YC11 | TC24A | Cập nhật nội dung và đọc lại đúng ô của bảng. | TC24B | Không cập nhật ô thuộc bảng khác. |
-| UC25 | YC10 | TC25A | Dừng chia sẻ vị trí và kiểm tra ở thiết bị thứ hai. | TC25B | Sau khi dừng, vị trí mới không được phát tiếp. |
-| UC26 | YC12 | TC26A | Đăng bài và kiểm tra người đọc không thấy tên tác giả. | TC26B | Người ngoài nhóm không đọc được bài. |
-| UC27 | YC13 | TC27A | Đánh dấu thông báo đã đọc và kiểm tra số chưa đọc. | TC27B | Không thay đổi được thông báo của tài khoản khác. |
-| UC28 | – | TC28A | Gửi báo cáo hợp lệ và kiểm tra trạng thái xử lý. | TC28B | Không cho người khác rút báo cáo thay. |
-| UC29 | YC14 | TC29A | Tạo yêu cầu hỗ trợ và theo dõi trả lời. | TC29B | Người dùng khác không đọc được nội dung. |
-| UC30 | – | TC30A | Quản trị viên xem chỉ số thống kê theo dữ liệu kiểm thử. | TC30B | Tài khoản thường không xem được thống kê. |
-| UC31 | YC15 | TC31A | Quản trị viên thu hồi phiên của tài khoản được chọn. | TC31B | Phiên bị thu hồi không tiếp tục thao tác quản trị. |
-| UC32 | YC15 | TC32A | Ra quyết định và đối chiếu lịch sử xử lý. | TC32B | Không cho phép quyết định trái quyền. |
-| UC33 | YC14 | TC33A | Quản trị viên phản hồi và người gửi thấy đúng nội dung. | TC33B | Không gửi phản hồi vào vụ việc không có quyền xử lý. |
+| UC01 | YC01 | API-01A | Xác thực đúng OTP để kích hoạt tài khoản. | API-01B | Mã hết hạn không kích hoạt tài khoản. |
+| UC02 | – | API-02A | Thông tin hợp lệ tạo phiên cho đúng tài khoản. | API-02B | Sai mật khẩu không tạo phiên. |
+| UC03 | – | API-03A | Dùng mã hợp lệ để đặt mật khẩu mới rồi đăng nhập lại. | API-03B | Từ chối mã đã dùng hoặc hết hạn. |
+| UC04 | – | API-04A | Đổi tên hiển thị và kiểm tra sau khi tải lại. | API-04B | Từ chối dữ liệu sai định dạng. |
+| UC05 | – | API-05A | Thu hồi phiên đã chọn và kiểm tra khi làm mới phiên. | API-05B | Không thu hồi được phiên của người khác. |
+| UC06 | – | API-06A | Tìm người phù hợp để gửi lời mời vào nhóm. | API-06B | Không trả thông tin xác thực trong kết quả. |
+| UC07 | YC02 | API-07A | Tạo nhóm với người tạo là chủ nhóm và có kênh mặc định. | API-07B | Từ chối tên trống. |
+| UC08 | YC02 | API-08A | Tạo mã mời cho đúng nhóm và mở được thông tin lời mời. | API-08B | Người ngoài nhóm không tạo được lời mời. |
+| UC09 | YC03 | API-09A | Mã hợp lệ dẫn tới tư cách thành viên hoặc yêu cầu chờ duyệt theo thiết lập. | API-09B | Không tạo hai tư cách thành viên khi gửi lại. |
+| UC10 | YC03 | API-10A | Chủ nhóm duyệt yêu cầu và người được duyệt truy cập được nhóm. | API-10B | Thành viên không có quyền không thể duyệt thay. |
+| UC11 | – | API-11A | Cập nhật thuộc tính được phép và kiểm tra sau khi mở lại. | API-11B | Người ngoài nhóm không được sửa. |
+| UC12 | – | API-12A | Chuyển quyền cho thành viên hợp lệ và chỉ còn một chủ nhóm. | API-12B | Từ chối chuyển cho người ngoài nhóm. |
+| UC13 | – | API-13A | Thành viên rời nhóm mất quyền đọc nội dung nội bộ. | API-13B | Chủ nhóm phải xử lý quyền sở hữu trước khi rời. |
+| UC14 | – | API-14A | Chủ nhóm giải tán Circle và thành viên không còn truy cập được. | API-14B | Từ chối yêu cầu của thành viên thường. |
+| UC15 | YC06 | API-15A | Đăng ảnh vào Circle A và chỉ chia sẻ trong phạm vi đã chọn. | API-15B | Người chỉ thuộc Circle B không thấy ảnh. |
+| UC16 | YC06 | API-16A | Thành viên có quyền xem gửi biểu cảm, tải lại thấy trạng thái mới. | API-16B | Từ chối tương tác ngoài phạm vi hiển thị. |
+| UC17 | YC04 | API-17A | Gửi tin nhắn và xác nhận thiết bị thứ hai nhận đúng kênh. | API-17B | Từ chối tin trả lời tham chiếu kênh khác. |
+| UC18 | YC05 | API-18A | Mở tin, đánh dấu đã đọc và kiểm tra lại ở thiết bị gửi. | API-18B | Mở lại không nhân đôi người đã đọc. |
+| UC19 | YC07 | E2E-19A | Hai thành viên tham gia, trao đổi âm thanh và rời cuộc gọi. | API-19B | Người ngoài Circle không được tham gia. |
+| UC20 | YC10 | API-20A | Tạo album và tìm lại ảnh theo đúng nhóm. | API-20B | Không đọc album ngoài quyền. |
+| UC21 | YC08 | API-21A | Bỏ phiếu hợp lệ và kiểm tra số phiếu ở hai phiên. | API-21B | Không ghi phiếu sau khi đóng. |
+| UC22 | YC11 | API-22A | Quay và kiểm tra kết quả thuộc tập lựa chọn. | API-22B | Không cho người ngoài nhóm điều khiển. |
+| UC23 | YC09 | API-23A | Xác nhận buổi thứ hai của lịch lặp. | API-23B | Giữ nguyên phản hồi của buổi thứ nhất. |
+| UC24 | YC11 | API-24A | Cập nhật nội dung và đọc lại đúng ô của bảng. | API-24B | Không cập nhật ô thuộc bảng khác. |
+| UC25 | YC10 | API-25A | Dừng chia sẻ vị trí và kiểm tra ở thiết bị thứ hai. | API-25B | Sau khi dừng, vị trí mới không được phát tiếp. |
+| UC26 | YC12 | API-26A | Đăng bài và kiểm tra người đọc không thấy tên tác giả. | API-26B | Người ngoài nhóm không đọc được bài. |
+| UC27 | YC13 | API-27A | Đánh dấu thông báo đã đọc và kiểm tra số chưa đọc. | API-27B | Không thay đổi được thông báo của tài khoản khác. |
+| UC28 | – | API-28A | Gửi báo cáo hợp lệ và kiểm tra trạng thái xử lý. | API-28B | Không cho người khác rút báo cáo thay. |
+| UC29 | YC14 | API-29A | Tạo yêu cầu hỗ trợ và theo dõi trả lời. | API-29B | Người dùng khác không đọc được nội dung. |
+| UC30 | – | API-30A | Quản trị viên xem chỉ số thống kê theo dữ liệu kiểm thử. | API-30B | Tài khoản thường không xem được thống kê. |
+| UC31 | YC15 | API-31A | Quản trị viên thu hồi phiên của tài khoản được chọn. | API-31B | Phiên bị thu hồi không tiếp tục thao tác quản trị. |
+| UC32 | YC15 | API-32A | Ra quyết định và đối chiếu lịch sử xử lý. | API-32B | Không cho phép quyết định trái quyền. |
+| UC33 | YC14 | API-33A | Quản trị viên phản hồi và người gửi thấy đúng nội dung. | API-33B | Không gửi phản hồi vào vụ việc không có quyền xử lý. |
 
 ### Kết quả chạy tự động ngày 26/12/2026
 
-Tệp `tests/api/acceptance.cjs` kiểm tra 65 tình huống qua HTTP và Socket.IO. Tệp `tests/e2e/call-audio.spec.ts` kiểm tra TC19A với hai phiên trình duyệt và số gói âm thanh nhận được. Tổng cộng 66/66 tình huống có kịch bản tự động và đạt trên bản điều chỉnh từ e3602e52. [Kết quả từng mã](../evidence/testing/acceptance-results.csv).
+Tệp `tests/api/acceptance.cjs` kiểm tra 65 tình huống qua HTTP và Socket.IO. Tệp `tests/e2e/call-audio.spec.ts` kiểm tra E2E-19A với hai phiên trình duyệt và số gói âm thanh nhận được. Tổng cộng 66/66 tình huống có kịch bản tự động và đạt trên bản điều chỉnh từ e3602e52. [Kết quả từng mã](../evidence/testing/acceptance-results.csv).
 
-Trên bản e3602e52 chưa sửa, TC01A và TC03A không đạt vì phiên vừa cấp bị từ chối (xem mục 5). Sau khi sửa, toàn bộ tình huống đạt trên GitHub Actions ([lượt 51938827577](https://github.com/1440isme/Circle/actions/runs/51938827577), chặng 3b). Bản sửa và kịch bản nằm trong PR [#298](https://github.com/1440isme/Circle/pull/298), chờ duyệt và chưa được hợp nhất vào `develop`.
+Trên bản e3602e52 chưa sửa, API-01A và API-03A không đạt vì phiên vừa cấp bị từ chối (xem mục 5). Sau khi sửa, toàn bộ tình huống đạt trên GitHub Actions ([lượt 51938827577](https://github.com/1440isme/Circle/actions/runs/51938827577), chặng 3b). Bản sửa và kịch bản nằm trong PR [#298](https://github.com/1440isme/Circle/pull/298), chờ duyệt và chưa được hợp nhất vào `develop`.
 
 ## 3. Truy vết kiểm thử tự động
 
@@ -147,7 +147,7 @@ Số sau chữ L chỉ dòng khai báo trong tệp tương ứng ở thư mục 
 | storage | 81,97% | 494 / 600 | 82,33% |
 | support | 93,68% | 89 / 95 | 93,68% |
 
-Kiểm thử API hiệu năng nằm tại `tests/performance/api-latency.k6.js`. Độ phủ dòng, tỷ lệ lượt kiểm thử đạt và tỷ lệ ca nghiệm thu được tự động hóa là ba chỉ số riêng. Đếm một mã TC khi kịch bản tự động kiểm tra đủ điều kiện của mã đó, tính một lần cho nhiều thiết bị. Số ca Jest và số lượt Playwright không được cộng vào tử số của 66 tình huống. Trên bản điều chỉnh, toàn bộ 602/602 ca Jest của máy chủ đạt. Đánh giá kết thúc sau khi chạy lại các ca chưa đạt và đối chiếu danh sách lỗi với bản bàn giao.
+Kiểm thử API hiệu năng nằm tại `tests/performance/api-latency.k6.js`. Độ phủ dòng, tỷ lệ lượt kiểm thử đạt và tỷ lệ ca nghiệm thu được tự động hóa là ba chỉ số riêng. Đếm một test case nghiệm thu khi kịch bản tự động kiểm tra đủ điều kiện của mã đó, tính một lần cho nhiều thiết bị. Số ca Jest và số lượt Playwright không được cộng vào tử số của 66 tình huống. Trên bản điều chỉnh, toàn bộ 602/602 ca Jest của máy chủ đạt. Đánh giá kết thúc sau khi chạy lại các ca chưa đạt và đối chiếu danh sách lỗi với bản bàn giao.
 
 ## 5. Theo dõi lỗi
 
@@ -157,7 +157,7 @@ Kiểm thử API hiệu năng nằm tại `tests/performance/api-latency.k6.js`.
 | Xử lý hai lần khi chạm đổi khung hình | Chạm vào khung hình nhỏ trên di động. | 8a609101 | Đã bỏ thao tác trùng |
 | Thẻ cuộc gọi giữ màu của chủ đề cũ | Đổi màu Circle và mở lại tin cuộc gọi. | e9a36bd0 | Đã sửa trong mã |
 | Bỏ qua kiểm thử tích hợp ảnh trên CI | Chạy khi thiếu cơ sở dữ liệu kiểm thử. | Cấu hình CI | Theo dõi riêng |
-| Phiên vừa cấp sau khi kích hoạt hoặc đặt lại mật khẩu bị từ chối | Chạy TC01A và TC03A trên e3602e52. Yêu cầu đầu tiên trả về 401. | PR [#298](https://github.com/1440isme/Circle/pull/298) | Đã hợp nhất, chờ phát hành |
+| Phiên vừa cấp sau khi kích hoạt hoặc đặt lại mật khẩu bị từ chối | Chạy API-01A và API-03A trên e3602e52. Yêu cầu đầu tiên trả về 401. | PR [#298](https://github.com/1440isme/Circle/pull/298) | Đã hợp nhất, chờ phát hành |
 | Ngăn kéo nhóm trên màn hình hẹp tự đóng khi mở ngay sau lúc tải lại trang | Mở ngăn kéo trước khi danh sách Circle tải xong. CI ghi nhận tại [lượt 51940206592](https://github.com/1440isme/Circle/actions/runs/51940206592). | PR [#298](https://github.com/1440isme/Circle/pull/298) | Đã hợp nhất, chờ phát hành |
 | Thanh công cụ che tiêu đề bảng kế hoạch và tên album | Mở trang ở bề ngang 1366 px hoặc cấu hình Pixel 7. | `use-floating-toolbar-inset.ts` | Đã sửa, có kịch bản hồi quy `toolbar-overlap.spec.ts`, chờ duyệt |
 | Thông báo đẩy được gọi lặp | Ngắt sau khi ghi hộp thư và thử lại tác vụ. | Bản vá thử nghiệm | Đạt trên bản sao |

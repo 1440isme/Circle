@@ -6,9 +6,9 @@
 
 | Kết quả | Nội dung | Cách kiểm chứng |
 | --- | --- | --- |
-| Giới hạn nội dung theo Circle | Máy chủ kiểm tra tư cách thành viên trước khi trả nội dung. Người ngoài nhóm bị từ chối khi đọc khoảnh khắc, album, bài ẩn danh và khi tham gia cuộc gọi. | Các tình huống TC15B, TC16B, TC19B, TC20B, TC26B trong `tests/api/acceptance.cjs`. |
-| Phản hồi theo từng buổi của lịch lặp | Khóa duy nhất gồm sự kiện, người dùng và ngày diễn ra. Thay đổi buổi thứ hai không ghi đè buổi thứ nhất. | TC23A và TC23B, mô hình `CalendarEventRsvp`. |
-| Bài viết ẩn danh | Bảng `AnonymousPost` không có trường tác giả. Kết quả trả về không chứa mã hoặc tên người đăng. | TC26A, tệp `schema.prisma`. |
+| Giới hạn nội dung theo Circle | Máy chủ kiểm tra tư cách thành viên trước khi trả nội dung. Người ngoài nhóm bị từ chối khi đọc khoảnh khắc, album, bài ẩn danh và khi tham gia cuộc gọi. | Các tình huống API-15B, API-16B, API-19B, API-20B, API-26B trong `tests/api/acceptance.cjs`. |
+| Phản hồi theo từng buổi của lịch lặp | Khóa duy nhất gồm sự kiện, người dùng và ngày diễn ra. Thay đổi buổi thứ hai không ghi đè buổi thứ nhất. | API-23A và API-23B, mô hình `CalendarEventRsvp`. |
+| Bài viết ẩn danh | Bảng `AnonymousPost` không có trường tác giả. Kết quả trả về không chứa mã hoặc tên người đăng. | API-26A, tệp `schema.prisma`. |
 | Cuộc gọi nhóm qua WebRTC | Hai trình duyệt thiết lập kết nối, trao đổi gói âm thanh hai chiều và cập nhật danh sách khi một bên rời phòng. | `tests/e2e/call-audio.spec.ts`, `webrtc-two-users.spec.ts`. |
 | Khôi phục xử lý ảnh khi tiến trình dừng giữa chừng | Tác vụ tiếp tục sau khi khởi động lại, hộp thư chỉ có một bản ghi và thông báo đẩy chỉ gọi một lần. | `moment-processing.integration.spec.ts` chạy với PostgreSQL. |
 
