@@ -11407,3 +11407,27 @@
 - **AI Errors / Hallucinations Found:** None.
 - **Commit:** Pending
 - **PR:** Pending
+
+---
+
+## AI-0360: Revise the thesis report and add integration tests for the core circle flows
+
+- **Date:** 2026-12-28 23:55:00
+- **Developer:** Trương Công Bình
+- **Tool:** Claude Code
+- **Model:** Claude Opus 5.6
+- **Related Issue:** N/A (continues the thesis report handoff in PR #303)
+- **Purpose:** Bring the thesis report in line with the sample report and the group's actual references, and test the core flows on a real database.
+- **Prompt Summary:** Update table 1.6, shorten section 5.3, keep English technical terms and codes, stay within 150 pages, name Microsoft Teams and Apple Calendar as the calendar references, and stop citing the group's own dossier.
+- **Files Affected:** docs/thesis, docs/submission-hcmute (09, 12, 13), docs/evidence/testing/acceptance-results.csv, tests/api/acceptance.cjs, apps/backend/src/integration/core-flows.integration.spec.ts, agentic/memory
+- **AI-Generated Portion:** Report wording and tables, reference renumbering, nine integration tests, and the new test case codes.
+- **Human Modifications:** Bình edited the report between revisions, set the scope of each section, and chose the products named as calendar references. Pending review by Hạnh.
+- **Verification Method:** Report rendered to PDF (140 pages), with the table of contents page numbers and citation numbers checked by script. Two deliberate faults in the poll transaction and cache invalidation made the new tests fail, and the source was then restored.
+- **Official Source Checked:** Microsoft Support, Apple iPhone User Guide, Apple Developer Documentation (EventKit), Zalo, Google, Zoom and Discord help pages.
+- **Tests:** Backend Jest 612/612 and integration 10/10 on a local PostgreSQL 16 container. `tsc --noEmit` passed. The API acceptance suite was not rerun after its IDs were renamed, only syntax-checked.
+- **Security & License Check:** No new dependencies or secrets. The test database was disposable and local.
+- **AI Errors / Hallucinations Found:**
+  - Section 5.3 was first written at about three pages, too long for the report limit. Shortened to about 1.5 pages.
+  - The tool comparison first dropped Apple Calendar and listed Google Calendar and Notion, which were not the group's calendar references. Corrected after review by Bình.
+- **Commit:** [`70ccac7`](https://github.com/1440isme/Circle/commit/70ccac7), [`38fe22f`](https://github.com/1440isme/Circle/commit/38fe22f)
+- **PR:** [#303](https://github.com/1440isme/Circle/pull/303)
