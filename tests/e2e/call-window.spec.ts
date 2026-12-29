@@ -12,12 +12,21 @@ async function joinCall(page: Page) {
   else await join.click();
 }
 
+async function leaveCall(pages: Page[], label = 'Video Call') {
+  for (const client of pages) {
+    await stage(client, label).getByRole('button', { name: 'Rời phòng' }).click();
+    await expect(stage(client, label)).toBeHidden();
+  }
+}
+
 test.describe.configure({ mode: 'serial' });
 
 test('A minimized call keeps running while its member chats and changes page', async ({ page, browser, isMobile }) => {
   const guest = await browser.newPage();
   try {
     await Promise.all([openChat(page, 'mini'), openChat(guest, 'mini', 1)]);
+    const summaries = guest.getByText('Cuộc gọi video kết thúc', { exact: true });
+    const summaryCount = await summaries.count();
     await callButton(page, true).click();
     await joinCall(guest);
     await expect(stage(page).getByText('2 thành viên đang tham gia')).toBeVisible();
@@ -58,9 +67,10 @@ test('A minimized call keeps running while its member chats and changes page', a
     await mini.getByRole('button', { name: 'Mở rộng cuộc gọi' }).last().click();
     await expect(stage(page).getByText('2 thành viên đang tham gia')).toBeVisible();
 
-    await stage(page).getByRole('button', { name: 'Rời phòng' }).click();
+    await leaveCall([page]);
     await miniWindow(guest).getByRole('button', { name: 'Rời phòng' }).click();
     await expect(miniWindow(guest)).toBeHidden();
+    await expect(summaries).toHaveCount(summaryCount + 1);
   } finally {
     await guest.close();
   }
@@ -68,6 +78,8 @@ test('A minimized call keeps running while its member chats and changes page', a
 
 test('The always-on-top window shows the call and returns it to the page', async ({ page }) => {
   await openChat(page, 'mini');
+  const summaries = page.getByText('Cuộc gọi video kết thúc', { exact: true });
+  const summaryCount = await summaries.count();
   const isSupported = await page.evaluate(() => 'documentPictureInPicture' in window);
   test.skip(!isSupported, 'Document Picture-in-Picture is unavailable in this browser');
   await callButton(page, true).click();
@@ -91,6 +103,7 @@ test('The always-on-top window shows the call and returns it to the page', async
   await expect(miniWindow(page)).toBeVisible();
   await miniWindow(page).getByRole('button', { name: 'Rời phòng' }).click();
   await expect(miniWindow(page)).toBeHidden();
+  await expect(summaries).toHaveCount(summaryCount + 1);
 });
 
 test('Two members see each other full screen and larger calls fill the stage', async ({ page, browser }) => {
@@ -102,6 +115,8 @@ test('Two members see each other full screen and larger calls fill the stage', a
       .evaluateAll((videos) => videos.map((video) => video.parentElement!.getBoundingClientRect().toJSON() as DOMRect));
   try {
     await Promise.all([page, ...guests].map((client, index) => openChat(client, 'crowd', index)));
+    const summaries = page.getByText('Cuộc gọi video kết thúc', { exact: true });
+    const summaryCount = await summaries.count();
     await callButton(page, true).click();
     await joinCall(guests[0]);
     await expect(stage(page).locator('video')).toHaveCount(2);
@@ -123,6 +138,9 @@ test('Two members see each other full screen and larger calls fill the stage', a
     const covered = boxes.reduce((sum, box) => sum + box.width * box.height, 0);
     expect(covered / (width * height)).toBeGreaterThan(0.6);
     for (const box of boxes) expect(box.x >= 0 && box.right <= width + 1 && box.bottom <= height).toBe(true);
+
+    await leaveCall([...guests, page]);
+    await expect(summaries).toHaveCount(summaryCount + 1);
   } finally {
     await Promise.all(guests.map((guest) => guest.close()));
   }
@@ -134,6 +152,8 @@ test('Eight members stay connected in one call', async ({ page, browser }) => {
   const pages = [page, ...guests];
   try {
     await Promise.all(pages.map((client, index) => openChat(client, 'crowd', index)));
+    const summaries = page.getByText('Cuộc gọi thoại kết thúc', { exact: true });
+    const summaryCount = await summaries.count();
     await callButton(page).click();
     await Promise.all(guests.map(joinCall));
     for (const client of pages) {
@@ -142,6 +162,9 @@ test('Eight members stay connected in one call', async ({ page, browser }) => {
       await expect(room.getByText(/Đang kết nối|Mất kết nối/)).toHaveCount(0, { timeout: 30_000 });
       await expect(client.locator('audio')).toHaveCount(7);
     }
+
+    await leaveCall(pages, 'Voice Room');
+    await expect(summaries).toHaveCount(summaryCount + 1);
   } finally {
     await Promise.all(guests.map((guest) => guest.close()));
   }
