@@ -32,11 +32,3 @@ export function triggerSuccessHaptic(): void {
   if (!useMobileSoundStore.getState().hapticsEnabled) return;
   void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 }
-
-/**
- * Triggers a warning/error notification feedback.
- */
-export function triggerWarningHaptic(): void {
-  if (!useMobileSoundStore.getState().hapticsEnabled) return;
-  void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-}

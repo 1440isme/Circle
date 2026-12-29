@@ -4,7 +4,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Bell, LogOut, User as UserIcon, Sliders, AtSign, Menu, Users, CheckCircle2 } from 'lucide-react';
+import { Bell, LogOut, User as UserIcon, Sliders, AtSign, Menu } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCircleStore } from '../../stores/circle.store';
 import { useLanguageStore } from '../../stores/language.store';

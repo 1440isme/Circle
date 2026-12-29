@@ -1,3 +1,4 @@
+import { stripEdgeChars } from '@circle/shared';
 import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 import { ApiResponse, AuthResponseData, SessionEntity, PublicUserEntity } from '@circle/types';
@@ -17,7 +18,7 @@ export const DEFAULT_REQUEST_TIMEOUT_MS = 15_000;
 export function getApiBaseUrl(): string {
   // 1. Explicit production / remote HTTPS environment variable
   if (process.env.EXPO_PUBLIC_API_URL?.startsWith('https://')) {
-    const url = __stripEdgeChars(process.env.EXPO_PUBLIC_API_URL, '/');
+    const url = stripEdgeChars(process.env.EXPO_PUBLIC_API_URL, '/');
     return url.endsWith('/api/v1') ? url : `${url}/api/v1`;
   }
 
@@ -45,7 +46,7 @@ export function getApiBaseUrl(): string {
 
   // 4. Explicit local environment variable
   if (process.env.EXPO_PUBLIC_API_URL) {
-    const url = __stripEdgeChars(process.env.EXPO_PUBLIC_API_URL, '/');
+    const url = stripEdgeChars(process.env.EXPO_PUBLIC_API_URL, '/');
     return url.endsWith('/api/v1') ? url : `${url}/api/v1`;
   }
 
@@ -495,11 +496,4 @@ export async function searchPublicUsersApi(query?: string): Promise<PublicUserEn
     method: 'GET',
   });
   return res.data;
-}
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
 }

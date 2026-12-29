@@ -12,7 +12,6 @@ import {
   Send,
   Loader2,
   Quote,
-  Sparkles,
   Smile,
   AlertCircle,
 } from 'lucide-react';

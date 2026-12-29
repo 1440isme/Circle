@@ -13,6 +13,8 @@ import {
 import { mobileApiRequest } from '../services/api';
 import { getDeviceId, revokePushTokenApi } from '../services/notifications.service';
 import { useCircleStore } from './circle.store';
+import { disconnectMobileSocket } from '../services/socket';
+import { clearOfflineOutbox } from '../services/offline-outbox';
 
 interface AuthState {
   user: AuthUserData | null;
@@ -118,6 +120,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     } finally {
       await clearAuthTokens();
+      // The connection keeps the identity it was opened with, so the next account needs its own.
+      disconnectMobileSocket();
+      await clearOfflineOutbox().catch((error: unknown) => console.warn('Failed to clear pending changes:', error));
       useCircleStore.getState().setActiveCircle(null);
       useCircleStore.getState().resetEntryRedirect();
       set({

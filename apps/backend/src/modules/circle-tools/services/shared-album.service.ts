@@ -11,10 +11,10 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../database/prisma.service';
 import { CreateSharedAlbumDto, UpdateSharedAlbumDto, AddPhotosDto } from '../dto/circle-tools.dto';
 import { MediaHubPage, MediaHubResponse, MediaHubQuery } from '@circle/types';
-import { mediaHubExtension, matchesMediaHubFileType, mediaHubKind } from '@circle/shared';
+import { mediaHubExtension, matchesMediaHubFileType, mediaHubKind, stripEdgeChars } from '@circle/shared';
 import { ChatGateway } from '../../chat/chat.gateway';
 import { ImageKitStorageService, parsePrivateMedia } from '../../storage/imagekit-storage.service';
-import { CircleToolsSupportService, PUBLIC_TOOL_USER_SELECT, __stripEdgeChars } from './circle-tools-support.service';
+import { CircleToolsSupportService, PUBLIC_TOOL_USER_SELECT, } from './circle-tools-support.service';
 
 @Injectable()
 export class SharedAlbumService {
@@ -410,7 +410,7 @@ export class SharedAlbumService {
           const urls = message.content.match(query ? /https?:\/\/[^\s<]+/gi : /https?:\/\/[^\s<]+/g) ?? [];
           for (const [linkIndex, candidate] of urls.entries()) {
             if (seek?.id === message.id && linkIndex <= seek.linkIndex) continue;
-            const url = __stripEdgeChars(candidate, '.,;:)\]}"\'');
+            const url = stripEdgeChars(candidate, '.,;:)\]}"\'');
             let domain: string;
             try {
               domain = new URL(url).hostname.replace(/^www\./, '');

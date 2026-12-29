@@ -3,18 +3,15 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
-import { MessageSquare, Pin, Users, Hash, WifiOff, Phone, Video, Radio, PhoneCall, PhoneOff, Calendar, Search, X, Loader2, MoreVertical, Trash2, Volume2, VolumeX, ChevronRight } from 'lucide-react';
-import { MessageEntity, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, MessageType, CircleNotificationSettings } from '@circle/types';
+import { Pin, Hash, WifiOff, Phone, Video, Search, X, Loader2, MoreVertical, Trash2, ChevronRight } from 'lucide-react';
+import { MessageEntity, CursorPaginatedMessages, CallType, ClearChatMode, MessageType } from '@circle/types';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
-import { useSoundStore } from '../../stores/sound.store';
 import { getPinnedMessagePreview, isSpecialSystemMessage, isHiddenChatEmbedMessage } from '@circle/shared';
 import {
   playMessageSentSound,
   playReactionPopSound,
-  playIncomingCallChime,
-  stopIncomingCallChime,
   playRoomJoinSound,
 } from '../../utils/sound-effects';
 import {
@@ -31,7 +28,7 @@ import {
   useClearChatMutation,
 } from '../../hooks/use-chat-queries';
 import { useCircleMembersQuery, useCircleDetailQuery } from '../../hooks/use-circle-queries';
-import { useInitiateCallMutation, useJoinCallMutation } from '../../hooks/use-call-queries';
+import { getCallStartError, useInitiateCallMutation } from '../../hooks/use-call-queries';
 import { subscribeSocketConnection, subscribeSocketReconnect, sendMessageRead, getSocket } from '../../lib/socket';
 import { MessageList } from './MessageList';
 import { apiRequest } from '../../lib/api';
@@ -109,7 +106,6 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   const activeCircle = useCircleStore((s) => s.activeCircle);
   const setActiveCircle = useCircleStore((s) => s.setActiveCircle);
   const setActiveCallStageSession = useCircleStore((s) => s.setActiveCallStageSession);
-  const setActiveCircleView = useCircleStore((s) => s.setActiveCircleView);
 
   const { data: circleDetail } = useCircleDetailQuery(circleId);
   const circleTheme = activeCircle?.themeColor || circleDetail?.themeColor || 'sage';
@@ -172,58 +168,13 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
     useCircleStore.getState().setNotificationChannelId(null);
   }, [channelId, notificationMessageId, notificationChannelId]);
 
-  const [incomingCallAlert, setIncomingCallAlert] = useState<{
-    callSessionId: string;
-    circleId: string;
-    circleName: string;
-    callType: CallType;
-    caller: {
-      userId: string;
-      displayName: string;
-      avatarUrl: string | null;
-    };
-  } | null>(null);
-  const dismissedCallSessionIdsRef = useRef<Set<string>>(new Set());
-
-  const dismissIncomingCall = useCallback(() => {
-    stopIncomingCallChime();
-    setIncomingCallAlert((prev) => {
-      if (prev?.callSessionId) {
-        dismissedCallSessionIdsRef.current.add(prev.callSessionId);
-      }
-      return null;
-    });
-  }, []);
-
-  const { data: circleNotifSettings } = useQuery({
-    queryKey: ['notifications', 'circle-settings', circleId],
-    queryFn: async () =>
-      (await apiRequest<CircleNotificationSettings>(`/notifications/circles/${circleId}/settings`)).data,
-    enabled: Boolean(circleId && user?.id),
-    staleTime: 60_000,
-  });
-  const callsMutedRef = useRef(false);
   useEffect(() => {
-    let muted = Boolean(circleNotifSettings?.muteCalls);
-    try {
-      if (circleNotifSettings !== undefined) {
-        localStorage.setItem(`circle_${circleId}_calls_muted`, String(muted));
-      } else {
-        const stored = localStorage.getItem(`circle_${circleId}_calls_muted`);
-        if (stored !== null) muted = stored === 'true';
-      }
-    } catch {}
-    callsMutedRef.current = muted;
-  }, [circleId, circleNotifSettings]);
-
-  useEffect(() => {
-    if (!isHeaderMenuOpen && !isSearchOpen && !pendingRecallId && !incomingCallAlert) return;
+    if (!isHeaderMenuOpen && !isSearchOpen && !pendingRecallId) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsHeaderMenuOpen(false);
         setIsSearchOpen(false);
         setPendingRecallId(null);
-        dismissIncomingCall();
       }
     };
     const handleMouseDown = (e: MouseEvent) => {
@@ -237,7 +188,7 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
       window.removeEventListener('keydown', handleKeyDown);
       document.removeEventListener('mousedown', handleMouseDown);
     };
-  }, [isHeaderMenuOpen, isSearchOpen, pendingRecallId, incomingCallAlert, dismissIncomingCall]);
+  }, [isHeaderMenuOpen, isSearchOpen, pendingRecallId]);
 
   useEffect(() => {
     if (!chatError) return;
@@ -246,24 +197,17 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
   }, [chatError]);
 
   const initiateCallMutation = useInitiateCallMutation();
-  const joinCallMutation = useJoinCallMutation();
   const { data: circleMembers = [] } = useCircleMembersQuery(circleId);
-  const soundEnabled = useSoundStore((s) => s.soundEnabled);
-  const toggleSound = useSoundStore((s) => s.toggleSound);
 
   const handleStartCall = useCallback(async (callType: CallType) => {
     try {
-      stopIncomingCallChime();
       playRoomJoinSound();
-      const res: any = await initiateCallMutation.mutateAsync({ circleId, callType });
-      const session = res?.callSession || res;
-      if (session && session.id) {
-        setActiveCallStageSession(session);
-      }
-    } catch (err: any) {
-      console.error('Error starting call:', err);
+      const { callSession } = await initiateCallMutation.mutateAsync({ circleId, callType });
+      setActiveCallStageSession(callSession);
+    } catch (error) {
+      setChatError(getCallStartError(error, t));
     }
-  }, [circleId, initiateCallMutation, setActiveCallStageSession]);
+  }, [circleId, initiateCallMutation, setActiveCallStageSession, t]);
 
   useEffect(() => {
     const unsub = subscribeSocketConnection((connected) => {
@@ -279,32 +223,6 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
 
     const socket = getSocket();
     if (socket) {
-      const handleIncomingCall = (payload: any) => {
-        // Only show incoming call popup if it is for the current circle, not initiated by current user, not dismissed, and calls are not muted
-        if (payload.circleId === circleId && payload.caller?.userId !== user?.id) {
-          if (payload.callSessionId && dismissedCallSessionIdsRef.current.has(payload.callSessionId)) {
-            return;
-          }
-          let isCallsMuted = callsMutedRef.current;
-          try {
-            const storedMuted = localStorage.getItem(`circle_${circleId}_calls_muted`);
-            if (storedMuted !== null) isCallsMuted = storedMuted === 'true';
-          } catch {}
-          if (isCallsMuted) {
-            return;
-          }
-          playIncomingCallChime();
-          setIncomingCallAlert(payload);
-        }
-      };
-
-      const handleCallEnded = (payload: any) => {
-        if (payload.circleId === circleId) {
-          stopIncomingCallChime();
-          setIncomingCallAlert(null);
-        }
-      };
-
       const handleThemeUpdated = (payload: { circleId: string; themeColor: string }) => {
         if (payload.circleId === circleId) {
           const current = useCircleStore.getState().activeCircle;
@@ -391,19 +309,14 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
         );
       };
 
-      socket.on('call:incoming', handleIncomingCall);
-      socket.on('call:ended', handleCallEnded);
       socket.on('circle:theme_updated', handleThemeUpdated);
       socket.on('chat:channel-cleared', handleChannelCleared);
       socket.on('circle:poll-voted', handlePollVoted);
       socket.on('circle:poll-closed', handlePollVoted);
 
       return () => {
-        stopIncomingCallChime();
         unsub();
         unsubReconnect();
-        socket.off('call:incoming', handleIncomingCall);
-        socket.off('call:ended', handleCallEnded);
         socket.off('circle:theme_updated', handleThemeUpdated);
         socket.off('chat:channel-cleared', handleChannelCleared);
         socket.off('circle:poll-voted', handlePollVoted);
@@ -412,7 +325,6 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
     }
 
     return () => {
-      stopIncomingCallChime();
       unsub();
       unsubReconnect();
     };
@@ -445,7 +357,9 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
     try {
       const stored = localStorage.getItem(`circle_${circleId}_read_receipts`);
       if (stored === 'false') return;
-    } catch {}
+    } catch {
+      // Storage can be blocked. The default then applies.
+    }
 
     let latestUnread: MessageEntity | null = null;
     for (let i = messages.length - 1; i >= 0; i--) {
@@ -706,7 +620,9 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
             }
             seenPollIds.add(data.pollId);
           }
-        } catch {}
+        } catch {
+          // Malformed content is ignored and the fallback is shown.
+        }
       }
       result.unshift(msg);
     }
@@ -1009,7 +925,9 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
             try {
               const stored = localStorage.getItem(`circle_${circleId}_typing_indicator`);
               if (stored === 'false') return;
-            } catch {}
+            } catch {
+              // Storage can be blocked. The default then applies.
+            }
             if (isTyping) {
               const now = Date.now();
               if (now - lastTypingEmitRef.current < TYPING_EMIT_THROTTLE_MS) return;
@@ -1049,88 +967,6 @@ export const ChannelChatView: React.FC<ChannelChatViewProps> = ({
 
       {/* Live Spin Wheel Group Activity Overlay */}
       <LiveWheelOverlay circleId={circleId} />
-
-      {/* Realtime Incoming Call Ringing Dialog */}
-      {incomingCallAlert && (
-        <div role="dialog" aria-modal="true" aria-label={incomingCallAlert.callType === CallType.VIDEO ? t.calls.incomingVideoCall : t.calls.incomingAudioCall} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fadeIn">
-          <div className="relative w-full max-w-sm overflow-hidden rounded-3xl border border-white/10 bg-circle-charcoal/95 p-6 text-white shadow-2xl animate-scaleUp">
-            {/* Header with pulsating icon */}
-            <div className="flex flex-col items-center text-center">
-              <div className="relative mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-white/10 text-white">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/20 opacity-75"></span>
-                {incomingCallAlert.callType === CallType.VIDEO ? (
-                  <Video className="relative h-10 w-10 text-white animate-bounce" />
-                ) : (
-                  <PhoneCall className="relative h-10 w-10 text-white animate-bounce" />
-                )}
-              </div>
-
-              <span className="text-xs font-semibold uppercase tracking-wider text-white/80">
-                {incomingCallAlert.callType === CallType.VIDEO ? t.calls.incomingVideoCall : t.calls.incomingAudioCall}
-              </span>
-
-              <h3 className="mt-1 text-xl font-bold text-white">
-                {incomingCallAlert.caller?.displayName || t.calls.circleMemberDefault}
-              </h3>
-
-              <p className="mt-1 text-xs text-white/70">
-                {t.calls.callingInGroup} <span className="font-semibold text-white">{incomingCallAlert.circleName}</span>
-              </p>
-            </div>
-
-            {/* Action Buttons: Decline & Accept */}
-            <div className="mt-8 flex items-center justify-center gap-6">
-              {/* Decline button */}
-              <button
-                type="button"
-                onClick={dismissIncomingCall}
-                className="flex flex-col items-center gap-1.5 group"
-              >
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-circle-danger/20 group-hover:bg-circle-danger/30 text-circle-danger border border-circle-danger/30 transition-all active:scale-95 shadow-lg shadow-circle-danger/10">
-                  <PhoneOff className="h-6 w-6" />
-                </div>
-                <span className="text-xs font-medium text-white/70 group-hover:text-white">{t.calls.ignoreCall}</span>
-              </button>
-
-              {/* Accept button */}
-              <button
-                type="button"
-                data-testid="accept-incoming-call-btn"
-                onClick={async () => {
-                  stopIncomingCallChime();
-                  try {
-                    await joinCallMutation.mutateAsync({
-                      callSessionId: incomingCallAlert.callSessionId,
-                    });
-                  } catch (e) {
-                    console.error('Error joining call session in backend:', e);
-                  }
-                  const targetCallSession: CallSessionDetailEntity = {
-                    id: incomingCallAlert.callSessionId,
-                    circleId: incomingCallAlert.circleId,
-                    callType: incomingCallAlert.callType,
-                    status: 'ACTIVE' as any,
-                    startedAt: new Date().toISOString(),
-                    participants: [],
-                    circle: {
-                      id: incomingCallAlert.circleId,
-                      name: incomingCallAlert.circleName,
-                    } as any,
-                  };
-                  setIncomingCallAlert(null);
-                  setActiveCallStageSession(targetCallSession);
-                }}
-                className="flex flex-col items-center gap-1.5 group"
-              >
-                <div className="flex h-14 w-14 items-center justify-center rounded-full bg-circle-primary text-circle-charcoal hover:bg-circle-success transition-all active:scale-95 shadow-lg shadow-circle-success/25">
-                  <Phone className="h-6 w-6" />
-                </div>
-                <span className="text-xs font-semibold text-white group-hover:text-circle-success">{t.calls.joinCallAction}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

@@ -22,9 +22,6 @@ import {
   LiveWheelSession,
   LiveSpinWheelInput,
   UpdateLiveWheelSettingsInput,
-  WheelFolderEntity,
-  CreateWheelFolderInput,
-  UpdateWheelFolderInput,
   SpinWheelResult,
   AnonymousPostEntity,
   AnonymousPostReactionResult,
@@ -401,95 +398,6 @@ export function useDeleteAllWheelsMutation(circleId: string) {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
-    },
-  });
-}
-
-export function useWheelFoldersQuery(circleId: string | null) {
-  return useQuery({
-    queryKey: TOOLS_KEYS.wheelFolders(circleId || ''),
-    queryFn: async () => {
-      if (!circleId) return [];
-      const res = await apiRequest<WheelFolderEntity[]>(
-        `/circles/${circleId}/wheels/folders`,
-      );
-      return res.data;
-    },
-    enabled: !!circleId,
-  });
-}
-
-export function useCreateWheelFolderMutation(circleId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: CreateWheelFolderInput) => {
-      const res = await apiRequest<WheelFolderEntity>(
-        `/circles/${circleId}/wheels/folders`,
-        {
-          method: 'POST',
-          body: JSON.stringify(input),
-        },
-      );
-      return res.data;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
-    },
-  });
-}
-
-export function useRestoreWheelFolderMutation(circleId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (folderId: string) => {
-      const res = await apiRequest<DecisionWheelEntity[]>(
-        `/circles/${circleId}/wheels/folders/${folderId}/restore`,
-        {
-          method: 'POST',
-        },
-      );
-      return res.data;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
-      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
-    },
-  });
-}
-
-export function useDeleteWheelFolderMutation(circleId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (folderId: string) => {
-      const res = await apiRequest<{ success: boolean }>(
-        `/circles/${circleId}/wheels/folders/${folderId}`,
-        {
-          method: 'DELETE',
-        },
-      );
-      return res.data;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
-    },
-  });
-}
-
-export function useUpdateWheelFolderMutation(circleId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ folderId, input }: { folderId: string; input: UpdateWheelFolderInput }) => {
-      const res = await apiRequest<WheelFolderEntity>(
-        `/circles/${circleId}/wheels/folders/${folderId}`,
-        {
-          method: 'PUT',
-          body: JSON.stringify(input),
-        },
-      );
-      return res.data;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
     },
   });
 }
@@ -1758,7 +1666,9 @@ export function useVotePollMutation(circleId: string) {
                   };
                   return false;
                 }
-              } catch {}
+              } catch {
+                // Malformed content is ignored and the fallback is shown.
+              }
             }
             return true;
           });
@@ -1806,7 +1716,9 @@ export function useClosePollMutation(circleId: string) {
                   };
                   return false;
                 }
-              } catch {}
+              } catch {
+                // Malformed content is ignored and the fallback is shown.
+              }
             }
             return true;
           });

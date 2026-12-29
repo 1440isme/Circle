@@ -5,7 +5,6 @@ import React, { useState, useRef, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import {
   Send,
-  Paperclip,
   Image as ImageIcon,
   Smile,
   X,
@@ -19,7 +18,6 @@ import {
   Check,
   Vote,
   MapPin,
-  Navigation,
   AlertTriangle,
   Compass,
   BarChart2,
@@ -28,14 +26,12 @@ import {
   Camera,
 } from 'lucide-react';
 import { MessageEntity, MessageType } from '@circle/types';
-import { getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, maxStorageBytesForContentType, AS_FILE_FRAGMENT } from '@circle/shared';
+import { getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, maxStorageBytesForContentType } from '@circle/shared';
 import { useLanguageStore } from '../../stores/language.store';
-import { useThemeStore } from '../../stores/theme.store';
 import { useUploadMedia } from '../../hooks/use-upload-media';
 import { useCircleAttachment } from '../../hooks/use-circle-attachment';
 import { useAuthStore } from '../../stores/auth.store';
 import { createPreviewUrl, revokePreviewUrl } from '../../lib/image-optimizer';
-import { Emoji } from '../ui/Emoji';
 const FullEmojiPickerModal = dynamic(
   () => import('../ui/FullEmojiPickerModal').then((m) => m.FullEmojiPickerModal),
   { ssr: false, loading: () => null },
@@ -85,8 +81,6 @@ interface ChatComposerProps {
   }) => Promise<void>;
   reportTyping: (isTyping: boolean) => void;
 }
-
-const EMOJI_LIST = ['👍', '❤️', '😂', '🎉', '🔥', '✨', '👏', '😍', '🚀', '💡', '💯', '🙌'];
 
 export const ChatComposer: React.FC<ChatComposerProps> = ({
   circleId,
@@ -232,7 +226,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
     });
   };
 
-  const { uploadMedia, isUploading, progress } = useUploadMedia();
+  const { uploadMedia, isUploading } = useUploadMedia();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -322,7 +316,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         try {
           mediaRecorderRef.current.stop();
-        } catch {}
+        } catch {
+          // It has already stopped or been released.
+        }
       }
       mediaRecorderRef.current = null;
       cleanupVoiceResources();
@@ -654,7 +650,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         } else {
           localStorage.removeItem(`circle_draft_${channelId}`);
         }
-      } catch {}
+      } catch {
+        // Storage can be blocked. The default then applies.
+      }
     }
 
     // Detect mention trigger (@name query)
@@ -713,7 +711,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         if (channelId) {
           try {
             localStorage.removeItem(`circle_draft_${channelId}`);
-          } catch {}
+          } catch {
+            // Storage can be blocked or full. The value then lasts for this session only.
+          }
         }
 
         await (onSendMessage as any)({
@@ -749,7 +749,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       if (channelId) {
         try {
           localStorage.removeItem(`circle_draft_${channelId}`);
-        } catch {}
+        } catch {
+          // Storage can be blocked or full. The value then lasts for this session only.
+        }
       }
 
       setContent('');

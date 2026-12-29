@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { X, Pin, FileText, Download, Camera } from 'lucide-react';
+import { X, Pin, FileText, Camera } from 'lucide-react';
 import { MessageEntity, MessageType } from '@circle/types';
 import { useLanguageStore } from '../../stores/language.store';
 import { parseMomentReplyMetadata } from './MomentCardChatEmbed';

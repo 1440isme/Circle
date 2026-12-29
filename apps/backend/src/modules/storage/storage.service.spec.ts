@@ -128,6 +128,18 @@ describe('StorageService', () => {
       )).rejects.toMatchObject({ status: 429 });
     });
 
+    it('counts the files that another process wrote to the shared volume', async () => {
+      const other = new StorageService(config);
+      await service.saveDirectUpload('user_abc', 'attachments', 'first.pdf', 'application/pdf', Buffer.alloc(1));
+      await other.saveDirectUpload('user_abc', 'attachments', 'second.pdf', 'application/pdf', Buffer.alloc(10));
+      const later = Date.now() + 61_000;
+      jest.spyOn(Date, 'now').mockReturnValue(later);
+      await expect(service.saveDirectUpload(
+        'user_abc', 'attachments', 'over.pdf', 'application/pdf', Buffer.alloc(1),
+      )).rejects.toMatchObject({ status: 429 });
+      jest.restoreAllMocks();
+    });
+
     it('preserves existing files when an upload reuses their key', async () => {
       const original = Buffer.from('original');
       const uploaded = await service.saveDirectUpload('user_abc', 'attachments', 'first.pdf', 'application/pdf', original);

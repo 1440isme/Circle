@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { stripEdgeChars } from '@circle/shared';
 import { MapPin, ExternalLink } from 'lucide-react';
 
 interface EventLocationDisplayProps {
@@ -36,7 +37,7 @@ export function parseEventLocation(raw: string): ParsedLocation {
     rawUrl.startsWith('http://') || rawUrl.startsWith('https://') ? rawUrl : `https://${rawUrl}`;
 
   const isFullUrl = trimmed === rawUrl;
-  const textPrefix = __stripEdgeChars(trimmed
+  const textPrefix = stripEdgeChars(trimmed
     .replace(rawUrl, '')
     .trim(), '-–—: \t\r\n')
     .trim();
@@ -83,10 +84,3 @@ export const EventLocationDisplay: React.FC<EventLocationDisplayProps> = ({
     </div>
   );
 };
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
-}

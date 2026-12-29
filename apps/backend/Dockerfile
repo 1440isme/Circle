@@ -41,6 +41,6 @@ COPY --from=builder /app/apps/backend/package.json ./apps/backend/package.json
 
 EXPOSE 4000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
-  CMD curl -fsS http://127.0.0.1:4000/api/v1/health || exit 1
+  CMD curl -fsS http://127.0.0.1:4000/api/v1/health/live || exit 1
 
 CMD ["sh", "-c", "npx prisma migrate deploy --schema=apps/backend/prisma/schema.prisma && node apps/backend/dist/apps/backend/src/main.js"]

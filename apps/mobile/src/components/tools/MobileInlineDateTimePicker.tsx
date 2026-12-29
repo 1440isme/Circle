@@ -1,4 +1,3 @@
-import React from 'react';
 import { Platform, View, StyleProp, ViewStyle, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import * as Haptics from 'expo-haptics';

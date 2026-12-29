@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { promisify } from 'node:util';
-import { CIRCLE_ATTACHMENT_ROUTE, Locale, locales, parseCircleAttachment } from '@circle/shared';
+import { CIRCLE_ATTACHMENT_ROUTE, Locale, locales, parseCircleAttachment, stripEdgeChars } from '@circle/shared';
 import { DirectUploadResponse, StorageMediaVariant } from '@circle/types';
 import { MemberStatus } from '@prisma/client';
 import { PrismaService } from '../../database/prisma.service';
@@ -76,7 +76,7 @@ export class ImageKitStorageService {
 
   constructor(config: ConfigService, private readonly prisma: PrismaService) {
     this.enabled = config.get('IMAGEKIT_CIRCLE_ATTACHMENTS_ENABLED') === 'true';
-    this.endpoint = __stripEdgeChars(config.get<string>('IMAGEKIT_URL_ENDPOINT', '').trim(), '/');
+    this.endpoint = stripEdgeChars(config.get<string>('IMAGEKIT_URL_ENDPOINT', '').trim(), '/');
     this.privateKey = config.get<string>('IMAGEKIT_PRIVATE_KEY', '').trim();
     if (this.enabled && (!/^https:\/\/ik\.imagekit\.io\/[\w-]+$/.test(this.endpoint) ||
       !this.privateKey.startsWith('private_'))) {
@@ -613,10 +613,4 @@ export class ImageKitStorageService {
     const signature = createHmac('sha1', this.privateKey).update(path + expiry).digest('hex');
     return `${this.endpoint}/${path}?ik-t=${expiry}&ik-s=${signature}`;
   }
-}
-
-function __stripEdgeChars(value: string, chars: string): string {
-  let e = value.length;
-  while (e > 0 && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(0, e);
 }

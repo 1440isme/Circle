@@ -1,4 +1,3 @@
-import React from 'react';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import { IconButton } from './IconButton';
 import { Button } from './Button';

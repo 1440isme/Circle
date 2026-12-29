@@ -26,7 +26,6 @@ import {
   Luggage,
   ListTodo,
   MapPin,
-  Sparkles,
   Edit3,
   User,
   Calendar,
@@ -1773,7 +1772,9 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                             if (el && focusedCellIdRef.current !== cell.id) {
                                               focusedCellIdRef.current = cell.id;
                                               const len = el.value.length;
-                                              try { el.setSelectionRange(len, len); } catch {}
+                                              try { el.setSelectionRange(len, len); } catch {
+                                                // This input type has no text selection.
+                                              }
                                             }
                                           }}
                                           onChange={(e) => handleCellChange(cell.id, e.target.value)}

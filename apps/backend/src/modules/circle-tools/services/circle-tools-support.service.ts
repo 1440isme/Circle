@@ -260,11 +260,3 @@ export class CircleToolsSupportService {
     return Boolean(session.allowMembersToEdit);
   }
 }
-
-export function __stripEdgeChars(value: string, chars: string): string {
-  let start = 0;
-  let end = value.length;
-  while (start < end && chars.includes(value[start]!)) start += 1;
-  while (end > start && chars.includes(value[end - 1]!)) end -= 1;
-  return value.slice(start, end);
-}

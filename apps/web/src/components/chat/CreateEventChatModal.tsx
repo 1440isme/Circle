@@ -5,14 +5,7 @@ import { createPortal } from 'react-dom';
 import {
   X,
   Calendar,
-  Clock,
-  MapPin,
-  AlignLeft,
-  Repeat,
-  Bell,
   ArrowRight,
-  Check,
-  ChevronDown,
   Loader2,
 } from 'lucide-react';
 import { CalendarEventType } from '@circle/types';
@@ -27,12 +20,8 @@ import {
   RecurrenceConfig,
   RecurrenceFrequency,
   createDefaultRecurrenceConfig,
-  getDefaultWeeklyDays,
-  getWeekdayNumber,
-  getNthOrderFromDate,
-  formatRecurrenceSummary,
   formatDateKey,
-  serializeRecurrence, applyRecurrenceFrequencyPreset, locales, getUiExt } from '@circle/shared';
+  serializeRecurrence, applyRecurrenceFrequencyPreset, getUiExt } from '@circle/shared';
 
 interface CreateEventChatModalProps {
   isOpen: boolean;

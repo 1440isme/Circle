@@ -11,7 +11,6 @@ import {
 } from '@circle/shared';
 import {
   forgotPasswordApi,
-  getCurrentUserApi,
   getUserSessionsApi,
   loginApi,
   LoginPayload,
@@ -122,20 +121,6 @@ export function useUpdateProfileMutation() {
     onSuccess: (data: AuthUserData) => {
       setUser(data);
       queryClient.setQueryData(AUTH_KEYS.me, data);
-    },
-  });
-}
-
-export function useCurrentUserQuery() {
-  const { isAuthenticated, setUser } = useAuthStore();
-
-  return useQuery({
-    queryKey: AUTH_KEYS.me,
-    queryFn: getCurrentUserApi,
-    enabled: isAuthenticated,
-    select: (data: AuthUserData) => {
-      setUser(data);
-      return data;
     },
   });
 }

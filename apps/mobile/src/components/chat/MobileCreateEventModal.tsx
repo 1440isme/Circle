@@ -67,18 +67,7 @@ const WHEEL_ITEM_HEIGHT = 38;
 const WHEEL_VISIBLE_HEIGHT = 228;
 const WHEEL_PADDING = (WHEEL_VISIBLE_HEIGHT - WHEEL_ITEM_HEIGHT) / 2;
 
-
-
-
-
-
-
-
-
-
-
 const WEEKDAY_SHORT_EN = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
 
 export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   visible,
@@ -115,20 +104,11 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
   >(null);
 
   // Month navigation in date picker
-  const [, setPickerMonthDate] = useState(() => new Date());
-
-
 
   // Month & Year Drum-roll picker state
-  const [, setIsPickerMonthYearOpen] = useState(false);
-
-
 
   // End repeat picker state
   const [isEndRepeatPickerOpen, setIsEndRepeatPickerOpen] = useState(false);
-  const [, setEndRepeatPickerMonthDate] = useState(() => new Date());
-
-
 
   // Recurrence states
   const [recurrenceConfig, setRecurrenceConfig] = useState<RecurrenceConfig>(() =>
@@ -152,8 +132,6 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
   // Wheel scroll refs
 
-
-
   // Reset form when modal opens
   useEffect(() => {
     if (visible) {
@@ -169,10 +147,7 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
       setEndDate(now);
       setEndHour(23);
       setEndMinute(59);
-      setPickerMonthDate(now);
-      setEndRepeatPickerMonthDate(now);
       setActivePickerTarget(null);
-      setIsPickerMonthYearOpen(false);
       setIsEndRepeatPickerOpen(false);
       setIsRepeatModalOpen(false);
       setIsCustomRepeatOpen(false);
@@ -185,7 +160,6 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
   const closeAllPickers = () => {
     setActivePickerTarget(null);
-    setIsPickerMonthYearOpen(false);
     setIsEndRepeatPickerOpen(false);
   };
 
@@ -206,23 +180,11 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
 
     if (activePickerTarget === target) {
       setActivePickerTarget(null);
-      setIsPickerMonthYearOpen(false);
     } else {
       setActivePickerTarget(target);
-      setIsPickerMonthYearOpen(false);
       setIsEndRepeatPickerOpen(false);
-
-      if (target === 'start_date') {
-        setPickerMonthDate(new Date(startDate.getFullYear(), startDate.getMonth(), 1));
-      } else if (target === 'end_date') {
-        setPickerMonthDate(new Date(endDate.getFullYear(), endDate.getMonth(), 1));
-      }
     }
   };
-
-
-
-
 
   const repeatOptions = useMemo(
     () => [
@@ -909,10 +871,6 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
                           }));
                           return;
                         }
-                        const baseD = recurrenceConfig.endDate || startDate;
-                        setEndRepeatPickerMonthDate(
-                          new Date(baseD.getFullYear(), baseD.getMonth(), 1)
-                        );
                         setIsEndRepeatPickerOpen((prev) => !prev);
                       }}
                     >

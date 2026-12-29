@@ -86,7 +86,7 @@
       "expo-location",
       "expo-media-library",
       "expo-local-authentication",
-      "expo-video",
+      ["expo-video", { "supportsPictureInPicture": true }],
       "expo-audio",
       "./plugins/with-webrtc-proguard"
     ],

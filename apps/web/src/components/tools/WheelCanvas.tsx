@@ -37,7 +37,9 @@ export class WheelAudioEngine {
       gain.connect(ctx.destination);
       osc.start();
       osc.stop(ctx.currentTime + 0.035);
-    } catch {}
+    } catch {
+      // It has already stopped or been released.
+    }
   }
 
   playFanfare() {
@@ -59,7 +61,9 @@ export class WheelAudioEngine {
         osc.start(start);
         osc.stop(start + 0.55);
       });
-    } catch {}
+    } catch {
+      // It has already stopped or been released.
+    }
   }
 }
 

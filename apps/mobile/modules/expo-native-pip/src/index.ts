@@ -1,53 +1,23 @@
 import { Platform } from 'react-native';
-import { requireOptionalNativeModule } from 'expo';
+import { requireOptionalNativeModule, type NativeModule } from 'expo';
 
-interface ExpoNativePipNativeModule {
-  isSupported(): boolean;
-  setAutoEnterEnabled(enabled: boolean, aspectWidth?: number, aspectHeight?: number): boolean;
-  enterPictureInPicture(aspectWidth?: number, aspectHeight?: number): boolean;
-  exitPictureInPicture(): boolean;
+declare class ExpoNativePipModule extends NativeModule<{
+  onPipChange(event: { isInPictureInPicture: boolean }): void;
+}> {
+  setCallActive(isActive: boolean): void;
 }
 
-const nativeModule: ExpoNativePipNativeModule | null =
-  Platform.OS === 'ios' || Platform.OS === 'android'
-    ? requireOptionalNativeModule<ExpoNativePipNativeModule>('ExpoNativePip')
-    : null;
+// iOS shows the call through the picture-in-picture support of react-native-webrtc instead.
+const nativeModule =
+  Platform.OS === 'android' ? requireOptionalNativeModule<ExpoNativePipModule>('ExpoNativePip') : null;
 
-export const isNativePipSupported = (): boolean => {
-  try {
-    return nativeModule?.isSupported() ?? false;
-  } catch {
-    return false;
-  }
-};
+/** While active, leaving the app shrinks it to a system window instead of cutting the camera and microphone. */
+export function setCallPictureInPicture(isActive: boolean): void {
+  // Builds made before this function existed still contain the module without it.
+  nativeModule?.setCallActive?.(isActive);
+}
 
-export const setCallPipAutoEnterEnabled = (
-  enabled: boolean,
-  aspectWidth = 9,
-  aspectHeight = 16,
-): boolean => {
-  try {
-    return nativeModule?.setAutoEnterEnabled(enabled, aspectWidth, aspectHeight) ?? false;
-  } catch {
-    return false;
-  }
-};
-
-export const enterCallPictureInPicture = (
-  aspectWidth = 9,
-  aspectHeight = 16,
-): boolean => {
-  try {
-    return nativeModule?.enterPictureInPicture(aspectWidth, aspectHeight) ?? false;
-  } catch {
-    return false;
-  }
-};
-
-export const exitCallPictureInPicture = (): boolean => {
-  try {
-    return nativeModule?.exitPictureInPicture() ?? false;
-  } catch {
-    return false;
-  }
-};
+export function addPictureInPictureListener(listener: (isInPictureInPicture: boolean) => void): () => void {
+  const subscription = nativeModule?.addListener('onPipChange', (event) => listener(event.isInPictureInPicture));
+  return () => subscription?.remove();
+}

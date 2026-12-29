@@ -18,7 +18,6 @@ import {
   X,
   ChevronLeft,
   ChevronDown,
-  Calendar,
   FolderOpen,
   UploadCloud,
   Loader2,
@@ -28,11 +27,8 @@ import {
   Globe,
   Copy,
   Check,
-  ExternalLink,
   Search,
-  Filter,
   Camera,
-  User,
   Pencil,
   CheckSquare,
   ChevronRight,
@@ -40,7 +36,7 @@ import {
   MessageSquare,
   EyeOff,
 } from 'lucide-react';
-import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, mediaHubDateBounds, mediaHubKind, toThumbnailPreviewUrl, type MediaHubFileType, locales, getUiExt } from '@circle/shared';
+import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, mediaHubDateBounds, mediaHubKind, toThumbnailPreviewUrl, type MediaHubFileType, getUiExt, stripEdgeChars } from '@circle/shared';
 import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
 import { useFloatingToolbarInset } from '../../hooks/use-floating-toolbar-inset';
 import { useRouter } from 'next/navigation';
@@ -767,7 +763,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
   const isRecalling = recallMessage.isPending;
 
   const [activeTab, setActiveTab] = useState<HubTab>('media');
-  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSenderId, setSelectedSenderId] = useState('ALL');
   const [selectedFileType, setSelectedFileType] = useState<FileTypeFilter>('ALL');
@@ -805,7 +800,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
   const [albumError, setAlbumError] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [confirmDeleteAlbumId, setConfirmDeleteAlbumId] = useState<string | null>(null);
   const [pendingAlbumRecallId, setPendingAlbumRecallId] = useState<string | null>(null);
   const [brokenCovers, setBrokenCovers] = useState<Record<string, boolean>>({});
 
@@ -878,13 +872,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     ...Array.from(sourceChannels, (id) => [hiddenMessagesStorageKey(id), hiddenMessagesStorageKey(id, accountId)]).flat(),
   ] : []);
   const hiddenItemIds = useMemo(() => new Set(hiddenIds), [hiddenIds]);
-
-  const formatDisplayDate = (d: string) => {
-    if (!d) return '';
-    const parts = d.split('-');
-    if (parts.length !== 3) return d;
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
-  };
 
   // Compute unique senders / uploaders across all resources for the filter dropdown
   const uniqueSenders = useMemo(() => {
@@ -1098,9 +1085,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     }
   }, [previewHubId, previewHubFile]);
 
-
-
-
   const createAlbumMutation = useCreateAlbumMutation(circleId);
   const updateAlbumMutation = useUpdateAlbumMutation(circleId);
   const deleteAlbumMutation = useDeleteAlbumMutation(circleId);
@@ -1300,13 +1284,11 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     setAlbumError(null);
     try {
       await deleteAlbumMutation.mutateAsync(albumId);
-      setConfirmDeleteAlbumId(null);
       if (selectedAlbumId === albumId) {
         setSelectedAlbumId(null);
       }
     } catch (err: any) {
       setAlbumError(err?.message || t.collab.deleteAlbumError);
-      setConfirmDeleteAlbumId(null);
     }
   };
 
@@ -1463,12 +1445,10 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
   const handleCopyLink = async (id: string, url: string) => {
     try {
-      const cleanUrl = __stripEdgeChars(url.trim(), '.,;:)\]}"\'');
+      const cleanUrl = stripEdgeChars(url.trim(), '.,;:)\]}"\'');
       await navigator.clipboard.writeText(cleanUrl);
-      setCopiedLinkId(id);
       setImageSearchNotice(t.collab.copyLinkSuccess || 'Đã sao chép liên kết!');
       setTimeout(() => {
-        setCopiedLinkId(null);
         setImageSearchNotice(null);
       }, 2000);
     } catch (err) {
@@ -1755,7 +1735,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               className="pointer-events-auto"
               onClick={() => {
                 setSelectedAlbumId(null);
-                setConfirmDeleteAlbumId(null);
                 setAlbumError(null);
                 setIsAlbumSelectMode(false);
                 setSelectedAlbumPhotoIds(new Set());
@@ -2162,7 +2141,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
             </div>
           ) : null}
 
-
         </div>
 
         {/* Floating Bottom Action Bar cho Album Multi-select */}
@@ -2523,13 +2501,11 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                         creatorUser?.profile?.displayName ||
                         album.creator?.nickname ||
                         t.collab.memberDefault;
-                      const creatorAvatar = creatorUser?.profile?.avatarUrl;
 
                       return (
                         <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                           key={album.id}
                           onClick={() => {
-                            setConfirmDeleteAlbumId(null);
                             setAlbumError(null);
                             setSelectedAlbumId(album.id);
                           }}
@@ -3084,18 +3060,8 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
         </div>
       )}
 
-
-
-
       {hubConfirmations}
       {hubPreview}
     </div>
   );
 };
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
-}

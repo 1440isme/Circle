@@ -1,4 +1,3 @@
-import React from 'react';
 import { MobileCenterPopupModal } from '../ui/MobileCenterPopupModal';
 
 export interface MobileReminderOption<T extends string | number = string | number> {

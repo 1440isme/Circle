@@ -11,10 +11,6 @@ import {
   UpdateWheelInput,
   LiveWheelSession,
   LiveSpinWheelInput,
-  WheelFolderEntity,
-  CreateWheelFolderInput,
-  UpdateWheelFolderInput,
-  SpinWheelResult,
   AnonymousPostEntity,
   AnonymousPostReactionResult,
   AnonymousPostPage,
@@ -156,93 +152,6 @@ export async function updateWheelApi(
   });
   return res.data;
 }
-
-export async function spinAllWheelsApi(
-  circleId: string,
-): Promise<SpinWheelResult[]> {
-  const res = await mobileApiRequest<SpinWheelResult[]>(
-    `/circles/${circleId}/wheels/spin-all`,
-    {
-      method: 'POST',
-    },
-  );
-  return res.data;
-}
-
-export async function spinWheelApi(
-  circleId: string,
-  wheelId: string,
-): Promise<SpinWheelResult> {
-  const res = await mobileApiRequest<SpinWheelResult>(
-    `/circles/${circleId}/wheels/${wheelId}/spin`,
-    {
-      method: 'POST',
-    },
-  );
-  return res.data;
-}
-
-
-export async function getWheelFoldersApi(
-  circleId: string,
-): Promise<WheelFolderEntity[]> {
-  const res = await mobileApiRequest<WheelFolderEntity[]>(
-    `/circles/${circleId}/wheels/folders`,
-  );
-  return res.data;
-}
-
-export async function createWheelFolderApi(
-  circleId: string,
-  input: CreateWheelFolderInput,
-): Promise<WheelFolderEntity> {
-  const res = await mobileApiRequest<WheelFolderEntity>(
-    `/circles/${circleId}/wheels/folders`,
-    {
-      method: 'POST',
-      body: JSON.stringify(input),
-    },
-  );
-  return res.data;
-}
-
-export async function restoreWheelFolderApi(
-  circleId: string,
-  folderId: string,
-): Promise<DecisionWheelEntity[]> {
-  const res = await mobileApiRequest<DecisionWheelEntity[]>(
-    `/circles/${circleId}/wheels/folders/${folderId}/restore`,
-    {
-      method: 'POST',
-    },
-  );
-  return res.data;
-}
-
-export async function updateWheelFolderApi(
-  circleId: string,
-  folderId: string,
-  input: UpdateWheelFolderInput,
-): Promise<WheelFolderEntity> {
-  const res = await mobileApiRequest<WheelFolderEntity>(
-    `/circles/${circleId}/wheels/folders/${folderId}`,
-    {
-      method: 'PUT',
-      body: JSON.stringify(input),
-    },
-  );
-  return res.data;
-}
-
-export async function deleteWheelFolderApi(
-  circleId: string,
-  folderId: string,
-): Promise<void> {
-  await mobileApiRequest(`/circles/${circleId}/wheels/folders/${folderId}`, {
-    method: 'DELETE',
-  });
-}
-
 
 export async function deleteAllWheelsApi(circleId: string, defaultTitle?: string): Promise<void> {
   const url = defaultTitle
@@ -481,7 +390,6 @@ export async function createCalendarEventApi(
   return res.data;
 }
 
-
 export async function getCalendarEventDetailApi(
   circleId: string,
   eventId: string,
@@ -544,27 +452,12 @@ export async function respondCalendarEventRsvpApi(
   return res.data;
 }
 
-export const respondEventRsvpApi = respondCalendarEventRsvpApi;
-
 // =============================================================================
 export async function getUpcomingCalendarEventsApi(
   circleId: string,
 ): Promise<CalendarEventEntity[]> {
   const res = await mobileApiRequest<CalendarEventEntity[]>(
     `/circles/${circleId}/calendar-events/upcoming`,
-  );
-  return res.data;
-}
-
-export async function shareCalendarEventToChatApi(
-  circleId: string,
-  eventId: string,
-): Promise<{ success: boolean; messageId: string }> {
-  const res = await mobileApiRequest<{ success: boolean; messageId: string }>(
-    `/circles/${circleId}/calendar-events/${eventId}/share-to-chat`,
-    {
-      method: 'POST',
-    },
   );
   return res.data;
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { useLanguageStore } from '@/stores/language.store';
 

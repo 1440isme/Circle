@@ -14,10 +14,8 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
-  MapPin,
   Flag,
   Trash2,
-  Navigation,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
@@ -39,7 +37,7 @@ import { useSendMessageMutation } from '../../hooks/use-chat-queries';
 import { useCircleDetailQuery } from '../../hooks/use-circle-queries';
 import { MessageType } from '@circle/types';
 import { getAvatarInitials, normalizeAvatarUrl } from '@circle/shared';
-import { calculateDistanceMeters, formatDistance, locales, getUiExt } from '@circle/shared';
+import { calculateDistanceMeters, formatDistance, getUiExt } from '@circle/shared';
 import { LocationSearchInput } from './LocationSearchInput';
 import { Pill, PillGroup, PillSegment } from '../ui/Pill';
 
@@ -417,7 +415,9 @@ export const CircleLocationView: React.FC<CircleLocationViewProps> = ({ circleId
         if (bounds.isValid()) {
           map.fitBounds(bounds, { padding: [60, 60], maxZoom: 16 });
         }
-      } catch {}
+      } catch {
+        // The map keeps its position when it is not laid out yet.
+      }
     }
   }, [activeLocations, currentCoords, meetingPoint, t, user, getRemainingTime]);
 

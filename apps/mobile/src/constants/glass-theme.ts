@@ -12,7 +12,6 @@
  *    Chiều cao chạm tối thiểu >= 44px.
  * ============================================================ */
 
-
 export interface GlassTheme {
   dark: boolean;
   colors: {
@@ -129,8 +128,4 @@ export const darkFlat: GlassTheme = darkGlass;
 
 export function getGlassTheme(isDark: boolean, _uiStyle?: any): GlassTheme {
   return isDark ? darkGlass : lightGlass;
-}
-
-export function getAppDesignTheme(isDark: boolean, _uiStyle?: any): GlassTheme {
-  return getGlassTheme(isDark);
 }

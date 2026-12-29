@@ -112,6 +112,7 @@ jobs:
       TURNSTILE_ENABLED: "false"
       NEXT_PUBLIC_API_URL: http://localhost:4000/api/v1
       NEXT_PUBLIC_SOCKET_URL: http://localhost:4000
+      TURN_SERVER_URL: turn:127.0.0.1:3478
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -130,7 +131,7 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Generate credentials for this run
         run: |
-          for name in CIRCLE_E2E_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET WEB_LOGIN_PROXY_SECRET; do
+          for name in CIRCLE_E2E_PASSWORD JWT_ACCESS_SECRET JWT_REFRESH_SECRET WEB_LOGIN_PROXY_SECRET TURN_AUTH_SECRET; do
             value="$(openssl rand -hex 32)Z8!"
             echo "::add-mask::$value"
             echo "$name=$value" >> "$GITHUB_ENV"
@@ -145,6 +146,11 @@ jobs:
         run: |
           npx prisma migrate deploy --schema=apps/backend/prisma/schema.prisma
           node tests/e2e/seed-local.cjs
+      - name: Start a TURN relay for the relay-only call
+        run: |
+          docker run -d --name turn --network host coturn/coturn:4.19.1-alpine -n --log-file=stdout --no-tls \
+            --realm=circle.test --fingerprint --listening-ip=127.0.0.1 --relay-ip=127.0.0.1 --allow-loopback-peers \
+            --use-auth-secret --static-auth-secret="$TURN_AUTH_SECRET"
       - name: Start API and Web
         run: |
           (cd apps/backend && NODE_ENV=development PORT=4000 npm run start:prod > "$RUNNER_TEMP/api.log" 2>&1 &)
@@ -157,18 +163,18 @@ jobs:
           ACCEPTANCE_REPORT: ${{ runner.temp }}/acceptance.json
         run: node tests/api/acceptance.cjs
       # Request limits stay enabled. One full project run gets close to the 600 requests per minute allowed for
-      # a single IP address, so each project runs in two shards and counters are cleared before each shard.
+      # a single IP address, so each project runs in three shards and counters are cleared before each shard.
       - name: Browser E2E, desktop
         run: |
-          for shard in 1 2; do
+          for shard in 1 2 3; do
             docker exec ${{ job.services.redis.id }} redis-cli flushall
-            PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report/desktop-$shard" npx playwright test --project=chromium-desktop --shard="$shard/2"
+            PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report/desktop-$shard" npx playwright test --project=chromium-desktop --shard="$shard/3"
           done
       - name: Browser E2E, Pixel 7 preset
         run: |
-          for shard in 1 2; do
+          for shard in 1 2 3; do
             docker exec ${{ job.services.redis.id }} redis-cli flushall
-            PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report/pixel-7-$shard" npx playwright test --project=mobile-chrome --shard="$shard/2"
+            PLAYWRIGHT_HTML_OUTPUT_DIR="playwright-report/pixel-7-$shard" npx playwright test --project=mobile-chrome --shard="$shard/3"
           done
       - name: Upload acceptance report and server logs
         if: always()
@@ -269,7 +275,13 @@ jobs:
           git diff --quiet HEAD --
           git pull --ff-only origin main
           test "$(git rev-parse HEAD)" = "$2"
-          docker compose -f docker-compose.prod.yml up -d --build --wait --wait-timeout 180 --no-deps backend
-          docker compose -f docker-compose.prod.yml ps backend
+          compose() { docker compose -f docker-compose.prod.yml "$@"; }
+          # Keep the running version and its data, so scripts/rollback.sh can restore both.
+          running=$(docker inspect -f '{{.Image}}' circle-prod-backend 2>/dev/null || true)
+          if [ -n "$running" ]; then docker tag "$running" circle-backend:previous; fi
+          ./scripts/backup-database.sh
+          compose up -d --build --wait --wait-timeout 180 --no-deps backend coturn
+          compose exec -T backend curl -fsS http://127.0.0.1:4000/api/v1/health
+          compose ps backend coturn
           printf 'Deployment completed for %s at %s\n' "$2" "$(date -u +%FT%TZ)"
           REMOTE

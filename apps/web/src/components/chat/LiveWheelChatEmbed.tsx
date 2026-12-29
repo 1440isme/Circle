@@ -65,7 +65,9 @@ export const LiveWheelChatEmbed: React.FC<LiveWheelChatEmbedProps> = ({
     let joinedSession: LiveWheelSession | null = null;
     try {
       joinedSession = await joinMutation.mutateAsync({ sessionId: payload.sessionId });
-    } catch {}
+    } catch {
+      // The stage opens anyway and shows the current state of the session.
+    }
 
     // Dispatch event để mở overlay trực tiếp trên thiết bị của người bấm
     if (typeof window !== 'undefined') {

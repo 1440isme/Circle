@@ -60,7 +60,9 @@ export const MomentPipView: React.FC<MomentPipViewProps> = ({
 
     try {
       (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    } catch {}
+    } catch {
+      // The pointer was already released.
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -84,7 +86,9 @@ export const MomentPipView: React.FC<MomentPipViewProps> = ({
 
     try {
       (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
-    } catch {}
+    } catch {
+      // The pointer was already released.
+    }
 
     const moved = hasMovedRef.current;
     dragStartRef.current = null;

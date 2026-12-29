@@ -49,10 +49,6 @@ export function subscribeSocketReconnect(listener: () => void): () => void {
   };
 }
 
-export function isMobileSocketConnected(): boolean {
-  return !!socket?.connected;
-}
-
 export async function getMobileSocket(): Promise<Socket | null> {
   const { accessToken } = await getAuthTokens();
   if (!accessToken) {
@@ -119,9 +115,6 @@ export async function getMobileSocket(): Promise<Socket | null> {
 }
 
 export const getSocket = getMobileSocket;
-export function getSocketSync(): Socket | null {
-  return socket;
-}
 
 export function disconnectMobileSocket(): void {
   if (socket) {

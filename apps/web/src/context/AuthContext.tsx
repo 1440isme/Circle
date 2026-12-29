@@ -6,6 +6,8 @@ import { useAuthStore } from '../stores/auth.store';
 import { useLoginMutation, useRegisterMutation, useLogoutMutation } from '../hooks/use-auth-mutations';
 import { LoginPayload, RegisterPayload, WebLoginResult } from '../lib/auth';
 
+import { disconnectSocket } from '../lib/socket';
+import { useCircleStore } from '../stores/circle.store';
 import { useLanguageStore } from '../stores/language.store';
 import { useThemeStore } from '../stores/theme.store';
 
@@ -55,6 +57,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const register = async (payload: RegisterPayload) => {
     return registerMutation.mutateAsync(payload);
   };
+
+  const userId = user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    // The connection and the call keep the identity they were opened with, so the next account needs its own.
+    return () => {
+      useCircleStore.getState().setActiveCallStageSession(null);
+      disconnectSocket();
+    };
+  }, [userId]);
 
   const logout = async () => {
     return logoutMutation.mutateAsync();

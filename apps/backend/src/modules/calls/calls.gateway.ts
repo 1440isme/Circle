@@ -8,10 +8,39 @@ import {
   OnGatewayDisconnect,
 } from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpException, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { CallsService } from './calls.service';
-import { CallType } from '@circle/types';
+import {
+  CallEndedPayload,
+  CallIncomingEventPayload,
+  CallJoinErrorCode,
+  CallJoinRequest,
+  CallJoinResponse,
+  CallMediaState,
+  CallMediaStatePayload,
+  CallParticipantJoinedPayload,
+  CallParticipantLeftPayload,
+  CallQualityReport,
+  CallType,
+  MessageEntity,
+  WebRtcSignalPayload,
+} from '@circle/types';
 import { corsOriginCallback } from '../../common/config/security.config';
+
+/** A member who loses the network keeps their place for this long before the others see them leave. */
+export const RECONNECT_GRACE_MS = 15_000;
+/** Members without a live socket for this long are removed, for example after a server restart. */
+export const STALE_PARTICIPANT_MS = 60_000;
+
+const callRoom = (callSessionId: string) => `call:${callSessionId}`;
+const circleRoom = (circleId: string) => `circle:${circleId}`;
+const getErrorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+function getJoinErrorCode(error: unknown): CallJoinErrorCode {
+  const response = error instanceof HttpException ? error.getResponse() : null;
+  const code = typeof response === 'object' && response !== null && 'code' in response ? response.code : null;
+  return code === 'CALL_FULL' || code === 'CALL_ENDED' || code === 'FORBIDDEN' ? code : 'UNKNOWN';
+}
 
 @WebSocketGateway({
   cors: {
@@ -21,45 +50,100 @@ import { corsOriginCallback } from '../../common/config/security.config';
   namespace: '/',
 })
 @Injectable()
-export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
+export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect, OnModuleInit, OnModuleDestroy {
   @WebSocketServer()
   server!: Server;
 
   private readonly logger = new Logger(CallsGateway.name);
-  private socketCallSessions = new Map<string, Set<string>>();
+  private readonly socketCallSessions = new Map<string, Set<string>>();
+  private readonly graceTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private sweepTimer?: ReturnType<typeof setInterval>;
 
   constructor(private readonly callsService: CallsService) {}
+
+  onModuleInit() {
+    this.sweepTimer = setInterval(() => void this.removeStaleParticipants(), STALE_PARTICIPANT_MS);
+    this.sweepTimer.unref();
+  }
+
+  onModuleDestroy() {
+    clearInterval(this.sweepTimer);
+    this.graceTimers.forEach((timer) => clearTimeout(timer));
+    this.graceTimers.clear();
+  }
 
   handleConnection(client: Socket) {
     this.socketCallSessions.set(client.id, new Set());
   }
 
-  async handleDisconnect(client: Socket) {
+  handleDisconnect(client: Socket) {
     const sessions = this.socketCallSessions.get(client.id);
     this.socketCallSessions.delete(client.id);
-    const userId = client.data?.userId;
-    if (!userId || !sessions || sessions.size === 0) return;
+    const userId: string | undefined = client.data?.userId;
+    if (!userId || !sessions) return;
 
     for (const callSessionId of sessions) {
-      try {
-        const result = await this.callsService.leaveCall(userId, callSessionId);
-        client.to(`call:${callSessionId}`).emit('call:participant-left', {
-          callSessionId,
-          userId,
-        });
-
-        if (result.isCallEnded) {
-          this.broadcastCallEnded(
-            result.circleId,
-            callSessionId,
-            result.endedAt || new Date().toISOString(),
-            result.summaryMessage,
-          );
-        }
-      } catch (err: any) {
-        this.logger.debug(`Cleanup on disconnect for call ${callSessionId}: ${err.message}`);
-      }
+      const key = `${callSessionId}:${userId}`;
+      this.cancelGrace(key);
+      const timer = setTimeout(() => {
+        this.graceTimers.delete(key);
+        void this.removeIfAbsent(callSessionId, userId);
+      }, RECONNECT_GRACE_MS);
+      timer.unref();
+      this.graceTimers.set(key, timer);
     }
+  }
+
+  private cancelGrace(key: string) {
+    clearTimeout(this.graceTimers.get(key));
+    this.graceTimers.delete(key);
+  }
+
+  private async getUserIdsInCall(callSessionId: string): Promise<Set<string>> {
+    const sockets = await this.server.in(callRoom(callSessionId)).fetchSockets();
+    return new Set(sockets.map((socket) => socket.data.userId as string));
+  }
+
+  private async removeIfAbsent(callSessionId: string, userId: string) {
+    try {
+      if ((await this.getUserIdsInCall(callSessionId)).has(userId)) return;
+      await this.leaveAndBroadcast(userId, callSessionId);
+    } catch (error) {
+      this.logger.warn(`Could not remove absent user from call ${callSessionId}: ${getErrorMessage(error)}`);
+    }
+  }
+
+  /** Frees places held by clients that never came back, which would otherwise fill the call. */
+  async removeStaleParticipants() {
+    if (!this.server) return;
+    try {
+      const participants = await this.callsService.listActiveParticipants(
+        new Date(Date.now() - STALE_PARTICIPANT_MS),
+      );
+      for (const { callSessionId, userId } of participants) {
+        if (!this.graceTimers.has(`${callSessionId}:${userId}`)) await this.removeIfAbsent(callSessionId, userId);
+      }
+    } catch (error) {
+      this.logger.warn(`Could not check stale call participants: ${getErrorMessage(error)}`);
+    }
+  }
+
+  /** Leaves the call and tells both the call and the Circle, so member counts stay correct everywhere. */
+  async leaveAndBroadcast(userId: string, callSessionId: string) {
+    const result = await this.callsService.leaveCall(userId, callSessionId);
+    if (this.server) {
+      const payload: CallParticipantLeftPayload = { callSessionId, userId };
+      this.server.to([callRoom(callSessionId), circleRoom(result.circleId)]).emit('call:participant-left', payload);
+    }
+    if (result.isCallEnded) {
+      this.broadcastCallEnded(
+        result.circleId,
+        callSessionId,
+        result.endedAt ?? new Date().toISOString(),
+        result.summaryMessage,
+      );
+    }
+    return result;
   }
 
   /**
@@ -76,90 +160,45 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
     }
 
     try {
-      const callType = data.callType || CallType.AUDIO;
-      const result = await this.callsService.initiateCall(
-        userId,
-        data.circleId,
-        callType,
-      );
+      const result = await this.callsService.initiateCall(userId, data.circleId, data.callType ?? CallType.AUDIO);
+      const { callSession } = result;
+      await client.join(callRoom(callSession.id));
+      this.socketCallSessions.get(client.id)?.add(callSession.id);
 
-      // Join socket to call room
-      void client.join(`call:${result.callSession.id}`);
-      this.socketCallSessions.get(client.id)?.add(result.callSession.id);
-
-      const incomingPayload = {
-        callSessionId: result.callSession.id,
-        circleId: data.circleId,
-        circleName: result.callSession.circle?.name || 'Vòng tròn',
-        callType: result.callSession.callType,
-        caller: {
-          userId,
-          displayName: client.data.displayName || 'Thành viên',
-          avatarUrl: client.data.user?.avatarUrl || null,
-        },
-        startedAt: result.callSession.startedAt,
-      };
-
-      const mutedUserIds =
-        typeof this.callsService.getCallMutedUserIds === 'function'
-          ? await this.callsService.getCallMutedUserIds(data.circleId)
-          : [];
-      const mutedRooms = mutedUserIds.map((uid) => `user:${uid}`);
-
-      if (mutedRooms.length > 0 && typeof this.server?.to === 'function') {
-        const exclusions = [client.id, ...mutedRooms].filter(Boolean) as string[];
-        this.server.to(`circle:${data.circleId}`).except(exclusions).emit('call:incoming', incomingPayload);
-      } else {
-        // Broadcast incoming call event to all members in the circle room
-        client.to(`circle:${data.circleId}`).emit('call:incoming', incomingPayload);
+      if (result.isNewCall) {
+        await this.broadcastIncomingCall(
+          data.circleId,
+          {
+            callSessionId: callSession.id,
+            circleId: data.circleId,
+            circleName: callSession.circle?.name || 'Vòng tròn',
+            callType: callSession.callType,
+            caller: {
+              userId,
+              displayName: client.data.displayName || 'Thành viên',
+              avatarUrl: client.data.avatarUrl || null,
+            },
+            startedAt: callSession.startedAt,
+          },
+          client.id,
+        );
       }
-
-      this.logger.debug(
-        `Call initiated: session ${result.callSession.id} in circle ${data.circleId} by user ${userId}`,
-      );
-
       return { success: true, data: result };
-    } catch (err: any) {
-      this.logger.error(`Error initiating call: ${err.message}`);
-      return { success: false, error: err.message };
+    } catch (error) {
+      this.logger.error(`Error initiating call: ${getErrorMessage(error)}`);
+      return { success: false, error: getErrorMessage(error) };
     }
   }
 
   /**
    * Broadcasts incoming call notification to all non-muted circle members.
    */
-  async broadcastIncomingCall(
-    circleId: string,
-    payload: {
-      callSessionId: string;
-      circleId: string;
-      circleName: string;
-      callType: CallType;
-      caller: {
-        userId: string;
-        displayName: string;
-        avatarUrl: string | null;
-      };
-      startedAt: Date | string;
-    },
-    excludeSocketId?: string,
-  ) {
+  async broadcastIncomingCall(circleId: string, payload: CallIncomingEventPayload, excludeSocketId?: string) {
     if (!this.server) return;
-    const mutedUserIds =
-      typeof this.callsService.getCallMutedUserIds === 'function'
-        ? await this.callsService.getCallMutedUserIds(circleId)
-        : [];
-    const exclusions = [
-      ...(excludeSocketId ? [excludeSocketId] : []),
-      ...mutedUserIds.map((uid) => `user:${uid}`),
-    ];
-    if (exclusions.length === 1) {
-      this.server.to(`circle:${circleId}`).except(exclusions[0]!).emit('call:incoming', payload);
-    } else if (exclusions.length > 1) {
-      this.server.to(`circle:${circleId}`).except(exclusions).emit('call:incoming', payload);
-    } else {
-      this.server.to(`circle:${circleId}`).emit('call:incoming', payload);
-    }
+    const mutedUserIds = await this.callsService.getCallMutedUserIds(circleId);
+    const exclusions = mutedUserIds.map((userId) => `user:${userId}`);
+    if (excludeSocketId) exclusions.push(excludeSocketId);
+    this.server.to(circleRoom(circleId)).except(exclusions).emit('call:incoming', payload);
   }
 
   /**
@@ -168,88 +207,96 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   @SubscribeMessage('call:join')
   async handleJoinCall(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { callSessionId: string },
-  ) {
-    const userId = client.data.userId;
+    @MessageBody() data: CallJoinRequest,
+  ): Promise<CallJoinResponse> {
+    const userId: string | undefined = client.data.userId;
     if (!userId || !data?.callSessionId) {
-      return { success: false, error: 'Unauthorized or missing callSessionId' };
+      return { success: false, error: 'Unauthorized or missing callSessionId', code: 'UNKNOWN' };
     }
+    const { callSessionId, resume } = data;
 
     try {
-      const participant = await this.callsService.joinCall(
-        userId,
-        data.callSessionId,
-      );
+      const { circleId, participant, participantUserIds } = await this.callsService.joinCall(userId, callSessionId);
+      this.cancelGrace(`${callSessionId}:${userId}`);
+      if (resume === false) await this.replaceOtherClients(client, userId, callSessionId);
 
-      // Join the socket room for this call session
-      void client.join(`call:${data.callSessionId}`);
-      this.socketCallSessions.get(client.id)?.add(data.callSessionId);
+      await client.join(callRoom(callSessionId));
+      this.socketCallSessions.get(client.id)?.add(callSessionId);
 
-      // Notify existing participants in the call room
-      client.to(`call:${data.callSessionId}`).emit('call:participant-joined', {
-        callSessionId: data.callSessionId,
-        participant,
-      });
+      const payload: CallParticipantJoinedPayload = { callSessionId, participant, resumed: resume };
+      client.to([callRoom(callSessionId), circleRoom(circleId)]).emit('call:participant-joined', payload);
 
-      this.logger.debug(
-        `User ${userId} joined call room call:${data.callSessionId}`,
-      );
+      return { success: true, participant, participantUserIds };
+    } catch (error) {
+      const code = getJoinErrorCode(error);
+      if (code === 'UNKNOWN') this.logger.error(`Error joining call: ${getErrorMessage(error)}`);
+      return { success: false, error: getErrorMessage(error), code };
+    }
+  }
 
-      return { success: true, participant };
-    } catch (err: any) {
-      this.logger.error(`Error joining call: ${err.message}`);
-      return { success: false, error: err.message };
+  /** Signals are addressed per member, so a second device takes the call over from the first. */
+  private async replaceOtherClients(client: Socket, userId: string, callSessionId: string) {
+    const sockets = await this.server.in(callRoom(callSessionId)).fetchSockets();
+    for (const socket of sockets) {
+      if (socket.id === client.id || socket.data.userId !== userId) continue;
+      socket.emit('call:replaced', { callSessionId });
+      socket.leave(callRoom(callSessionId));
+      this.socketCallSessions.get(socket.id)?.delete(callSessionId);
     }
   }
 
   /**
-   * Relays WebRTC signaling payloads (SDP offer/answer, ICE candidates) between peers.
+   * Relays WebRTC signaling payloads (SDP offer/answer, ICE candidates) between members of a call.
    */
   @SubscribeMessage('webrtc:signal')
-  handleWebRtcSignal(
-    @ConnectedSocket() client: Socket,
-    @MessageBody()
-    data: {
-      callSessionId: string;
-      targetUserId?: string;
-      signal: any;
-    },
-  ) {
-    const senderUserId = client.data.userId;
+  handleWebRtcSignal(@ConnectedSocket() client: Socket, @MessageBody() data: WebRtcSignalPayload) {
+    const senderUserId: string | undefined = client.data.userId;
     if (!senderUserId || !data?.callSessionId || !data?.signal) {
       return { success: false, error: 'Invalid signal payload' };
     }
-
-    const payload = {
-      callSessionId: data.callSessionId,
-      senderUserId,
-      signal: data.signal,
-    };
-
-    if (data.targetUserId) {
-      // Direct 1-on-1 signaling targeting a specific peer
-      this.server.to(`user:${data.targetUserId}`).emit('webrtc:signal', payload);
-    } else {
-      // Mesh broadcast to all other participants in the call room
-      client.to(`call:${data.callSessionId}`).emit('webrtc:signal', payload);
+    if (!client.rooms.has(callRoom(data.callSessionId))) {
+      return { success: false, error: 'Join the call before sending signals' };
     }
 
+    const { callSessionId, targetUserId, signal } = data;
+    const payload: WebRtcSignalPayload = { callSessionId, senderUserId, signal };
+    const recipients = targetUserId ? this.server.to(`user:${targetUserId}`) : client.to(callRoom(callSessionId));
+    recipients.emit('webrtc:signal', payload);
     return { success: true };
   }
 
   /**
-   * Relays mesh-ready presence to peers in call room.
+   * Shows the other members whether the microphone, camera and screen share of a member are on.
    */
-  @SubscribeMessage('call:mesh-ready')
-  handleMeshReady(
+  @SubscribeMessage('call:media-state')
+  handleMediaState(
     @ConnectedSocket() client: Socket,
-    @MessageBody() data: { callSessionId: string; userId: string },
+    @MessageBody() data: CallMediaState & { callSessionId: string },
   ) {
-    if (!data?.callSessionId) return { success: false };
-    client.to(`call:${data.callSessionId}`).emit('call:mesh-ready', {
+    const userId: string | undefined = client.data.userId;
+    if (!userId || !data?.callSessionId || !client.rooms.has(callRoom(data.callSessionId))) {
+      return { success: false };
+    }
+    const payload: CallMediaStatePayload = {
       callSessionId: data.callSessionId,
-      userId: data.userId || client.data.userId,
-    });
+      userId,
+      audioMuted: Boolean(data.audioMuted),
+      videoMuted: Boolean(data.videoMuted),
+      screenSharing: Boolean(data.screenSharing),
+    };
+    client.to(callRoom(data.callSessionId)).emit('call:media-state', payload);
+    return { success: true };
+  }
+
+  /** Records whether media goes through the TURN relay, with delay and loss. No member is named. */
+  @SubscribeMessage('call:quality')
+  handleQualityReport(@ConnectedSocket() client: Socket, @MessageBody() data: CallQualityReport) {
+    if (!data?.callSessionId || !client.rooms.has(callRoom(data.callSessionId))) return { success: false };
+    const number = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : '-');
+    this.logger.log(
+      `Call quality ${data.callSessionId}: peers=${number(data.peers)} relayed=${number(data.relayed)} ` +
+        `rttMs=${number(data.averageRttMs)} lossPercent=${number(data.packetLossPercent)}`,
+    );
     return { success: true };
   }
 
@@ -260,17 +307,13 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
     circleId: string,
     callSessionId: string,
     endedAt: string,
-    summaryMessage?: any,
+    summaryMessage?: MessageEntity | null,
   ) {
     if (!this.server) return;
-    const payload = { callSessionId, circleId, endedAt };
-    this.server.to(`call:${callSessionId}`).emit('call:ended', payload);
-    this.server.to(`circle:${circleId}`).emit('call:ended', payload);
-
-    if (summaryMessage && summaryMessage.channelId) {
-      this.server
-        .to(`channel:${summaryMessage.channelId}`)
-        .emit('chat:message', summaryMessage);
+    const payload: CallEndedPayload = { callSessionId, circleId, endedAt };
+    this.server.to([callRoom(callSessionId), circleRoom(circleId)]).emit('call:ended', payload);
+    if (summaryMessage) {
+      this.server.to(`channel:${summaryMessage.channelId}`).emit('chat:message', summaryMessage);
     }
   }
 
@@ -278,48 +321,26 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
    * Handles user leaving an ongoing call session.
    */
   @SubscribeMessage('call:leave')
-  async handleLeaveCall(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() data: { callSessionId: string },
-  ) {
-    const userId = client.data.userId;
+  async handleLeaveCall(@ConnectedSocket() client: Socket, @MessageBody() data: { callSessionId: string }) {
+    const userId: string | undefined = client.data.userId;
     if (!userId || !data?.callSessionId) {
       return { success: false, error: 'Unauthorized or missing callSessionId' };
     }
+    const { callSessionId } = data;
 
     try {
-      this.socketCallSessions.get(client.id)?.delete(data.callSessionId);
-      const result = await this.callsService.leaveCall(
-        userId,
-        data.callSessionId,
-      );
-
-      // Leave call room
-      void client.leave(`call:${data.callSessionId}`);
-
-      // Notify remaining peers
-      client.to(`call:${data.callSessionId}`).emit('call:participant-left', {
-        callSessionId: data.callSessionId,
-        userId,
-      });
-
-      if (result.isCallEnded) {
-        this.broadcastCallEnded(
-          result.circleId,
-          data.callSessionId,
-          result.endedAt || new Date().toISOString(),
-          result.summaryMessage,
-        );
+      // Closing the call on a device that never got in must not remove the device that is in it.
+      if (!client.rooms.has(callRoom(callSessionId)) && (await this.getUserIdsInCall(callSessionId)).has(userId)) {
+        return { success: true, isCallEnded: false };
       }
-
-      this.logger.debug(
-        `User ${userId} left call session ${data.callSessionId} (ended: ${result.isCallEnded})`,
-      );
-
-      return { success: true, isCallEnded: result.isCallEnded };
-    } catch (err: any) {
-      this.logger.error(`Error leaving call: ${err.message}`);
-      return { success: false, error: err.message };
+      this.cancelGrace(`${callSessionId}:${userId}`);
+      this.socketCallSessions.get(client.id)?.delete(callSessionId);
+      await client.leave(callRoom(callSessionId));
+      const { isCallEnded } = await this.leaveAndBroadcast(userId, callSessionId);
+      return { success: true, isCallEnded };
+    } catch (error) {
+      this.logger.error(`Error leaving call: ${getErrorMessage(error)}`);
+      return { success: false, error: getErrorMessage(error) };
     }
   }
 
@@ -327,37 +348,20 @@ export class CallsGateway implements OnGatewayConnection, OnGatewayDisconnect {
    * Explicitly terminates a call session.
    */
   @SubscribeMessage('call:end')
-  async handleEndCall(
-    @ConnectedSocket() client: Socket,
-    @MessageBody() data: { callSessionId: string },
-  ) {
-    const userId = client.data.userId;
+  async handleEndCall(@ConnectedSocket() client: Socket, @MessageBody() data: { callSessionId: string }) {
+    const userId: string | undefined = client.data.userId;
     if (!userId || !data?.callSessionId) {
       return { success: false, error: 'Unauthorized or missing callSessionId' };
     }
 
     try {
       this.socketCallSessions.get(client.id)?.delete(data.callSessionId);
-      const result = await this.callsService.endCall(
-        userId,
-        data.callSessionId,
-      );
-
-      this.broadcastCallEnded(
-        result.circleId,
-        data.callSessionId,
-        result.endedAt,
-        result.summaryMessage,
-      );
-
-      this.logger.debug(
-        `Call session ${data.callSessionId} ended by user ${userId}`,
-      );
-
+      const result = await this.callsService.endCall(userId, data.callSessionId);
+      this.broadcastCallEnded(result.circleId, data.callSessionId, result.endedAt, result.summaryMessage);
       return { success: true };
-    } catch (err: any) {
-      this.logger.error(`Error ending call: ${err.message}`);
-      return { success: false, error: err.message };
+    } catch (error) {
+      this.logger.error(`Error ending call: ${getErrorMessage(error)}`);
+      return { success: false, error: getErrorMessage(error) };
     }
   }
 }

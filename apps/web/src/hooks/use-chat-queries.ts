@@ -157,7 +157,9 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
           // Play subtle audio chime for incoming messages from other members
           try {
             playMessageReceivedSound();
-          } catch {}
+          } catch {
+            // A browser may block sound before the first click.
+          }
 
           return {
             ...oldData,

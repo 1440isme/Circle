@@ -76,7 +76,7 @@
 | `/polls` | Circle workspace → `MobilePollView` | 🚧 WIP |
 | `/location` | Circle workspace → `MobileLocationView` | 🚧 WIP |
 | `/calendar` | Circle workspace → `MobileCalendarView` | 🚧 WIP |
-| `/wheel` | Circle workspace → `MobileWheelView` | 🚧 WIP |
+| `/wheel` | Circle workspace → `MobileLiveWheelOverlay` | 🚧 WIP |
 | `/anonymous` | Circle workspace → `MobileAnonymousView` | 🚧 WIP |
 | `/support` | `app/support.tsx` | 🚧 WIP |
 | `/admin/**` | No mobile destination | Intentional web-only exception |
@@ -115,4 +115,4 @@
 
 | Feature | Description | Mobile Screen | Test Status |
 |---|---|---|---|
-| Mobile WebRTC Call | Circle audio/video, incoming call links, local media controls, and remote video | `src/components/call/MobileCallStageModal.tsx` | ⚠️ Partial |
+| Mobile WebRTC Call | Circle audio/video, incoming call links, local media controls, and remote video | `src/components/call/MobileCallOverlay.tsx` | ⚠️ Partial |

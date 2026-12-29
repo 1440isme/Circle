@@ -67,13 +67,7 @@ export class RedisIoAdapter extends IoAdapter {
     const pubClient = new Redis(redisUrl, {
       lazyConnect: true,
       maxRetriesPerRequest: null,
-      retryStrategy: (times: number) => {
-        if (times > 5) {
-          this.adapterLogger.warn('Socket.IO Redis adapter reconnection failed after 5 attempts.');
-          return null;
-        }
-        return Math.min(times * 200, 2000);
-      },
+      retryStrategy: (times: number) => Math.min(times * 200, 2000),
     });
     const subClient = pubClient.duplicate();
 

@@ -44,7 +44,6 @@ export default function RegisterPage() {
   const [apiError, setApiError] = useState<string | null>(null);
 
   // Live validation helpers
-  const isLengthValid = password.length >= 8;
   const isMatchValid = password.length > 0 && password === confirmPassword;
 
   const handleSubmit = async (e: React.FormEvent) => {

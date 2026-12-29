@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Link2, ChevronRight } from 'lucide-react';
 import { useCircleStore } from '@/stores/circle.store';

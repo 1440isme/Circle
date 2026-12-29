@@ -12,7 +12,7 @@ export async function login(page: Page, scenario: string, index = 0) {
   const result = page.waitForResponse(r => r.url().endsWith('/api/auth/login') && r.request().method() === 'POST');
   await page.locator('button[type=submit]').click();
   expect((await result).status()).toBe(200);
-  await expect(page.locator('header').getByRole('button', { name: actors[index].name })).toBeVisible({ timeout: 20000 });
+  await expect(page.locator('header').getByRole('button', { name: 'QA ' + index })).toBeVisible({ timeout: 20000 });
 }
 
 export async function openChat(page: Page, scenario: string, index = 0) {

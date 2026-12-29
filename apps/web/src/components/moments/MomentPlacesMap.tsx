@@ -150,7 +150,9 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
       resizeObserver.disconnect();
       try {
         map.remove();
-      } catch {}
+      } catch {
+        // It has already stopped or been released.
+      }
       if ((container as any)._leaflet_id) {
         delete (container as any)._leaflet_id;
       }
