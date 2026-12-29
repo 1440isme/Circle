@@ -139,7 +139,9 @@ const MomentVideoPlayerNative: React.FC<MomentVideoPlayerNativeProps> = React.me
         try {
           player.currentTime = 0;
           player.pause();
-        } catch {}
+        } catch {
+          // It has already stopped or been released.
+        }
         onFirstFrame?.();
       }
     });
@@ -156,7 +158,9 @@ const MomentVideoPlayerNative: React.FC<MomentVideoPlayerNativeProps> = React.me
         if (firstFrameOnly) {
           try {
             player.pause();
-          } catch {}
+          } catch {
+            // It has already stopped or been released.
+          }
         }
         onFirstFrame?.();
       } : undefined}

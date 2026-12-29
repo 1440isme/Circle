@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { MapPin, Navigation, ExternalLink } from 'lucide-react';
+import { Navigation } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 
@@ -40,7 +40,6 @@ export const ChatLocationCard: React.FC<ChatLocationCardProps> = ({
   const [imageError, setImageError] = useState(false);
 
   const displayTitle = title || t.collab.locationCardTitle;
-  const displayAddress = address || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
   const googleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
 
   const mapboxStyle = isDark ? 'dark-v11' : 'streets-v12';

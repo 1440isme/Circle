@@ -15,7 +15,9 @@ import {
   PresignedUploadResponse,
   DirectUploadResponse,
 } from '@circle/types';
-import { Locale, locales, maxStorageBytesForContentType } from '@circle/shared';
+import { Locale, locales, maxStorageBytesForContentType, stripEdgeChars } from '@circle/shared';
+
+const LOCAL_USAGE_TTL_MS = 60_000;
 
 @Injectable()
 export class StorageService {
@@ -32,6 +34,7 @@ export class StorageService {
   private readonly localRoot: string;
   private readonly localCapacityBytes: number;
   private localUsedBytes: number | undefined;
+  private localUsageMeasuredAt = 0;
 
   constructor(private readonly configService: ConfigService) {
     this.accountId = this.configService.get<string>('CLOUDFLARE_R2_ACCOUNT_ID', '');
@@ -179,7 +182,7 @@ export class StorageService {
   getPublicUrl(key: string): string {
     if (this.isR2Configured) {
       if (this.publicDomain) {
-        const base = __stripEdgeChars(this.publicDomain, '/');
+        const base = stripEdgeChars(this.publicDomain, '/');
         return `${base}/${key}`;
       }
       return `https://${this.bucketName}.${this.accountId}.r2.cloudflarestorage.com/${key}`;
@@ -271,9 +274,13 @@ export class StorageService {
     const contentTypePath = `${diskPath}.content-type`;
 
     try {
-      // Keep the quota check and disk write synchronous on the single local backend instance.
-      const currentSize = this.localUsedBytes ?? this.measureLocalBytes(this.localRoot);
-      this.localUsedBytes = currentSize;
+      // The check and the write are synchronous within a process. Measuring again every minute also counts
+      // the files of other processes that share the volume.
+      if (this.localUsedBytes === undefined || Date.now() - this.localUsageMeasuredAt > LOCAL_USAGE_TTL_MS) {
+        this.localUsedBytes = this.measureLocalBytes(this.localRoot);
+        this.localUsageMeasuredAt = Date.now();
+      }
+      const currentSize = this.localUsedBytes;
       const metadataSize = Buffer.byteLength(contentType);
       if (currentSize + buffer.length + metadataSize > this.localCapacityBytes) {
         throw new HttpException(t.capacityReached, HttpStatus.TOO_MANY_REQUESTS);
@@ -362,10 +369,4 @@ export class StorageService {
       return null;
     }
   }
-}
-
-function __stripEdgeChars(value: string, chars: string): string {
-  let e = value.length;
-  while (e > 0 && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(0, e);
 }

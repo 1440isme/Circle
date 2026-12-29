@@ -87,7 +87,7 @@ import {
   getEffectiveCircleCapacity,
   getActiveCircleMute,
   MessageBubbleThemes,
-  MessageTheme,
+  MessageTheme, stripEdgeChars,
 } from '@circle/shared';
 import { CircleNotificationSettings, CircleMuteDuration, UpdateCircleNotificationSettingsInput, MemberRole, PublicUserEntity, ModerationReason } from '@circle/types';
 import { sendMobileCircleThemeUpdate } from '../../services/socket';
@@ -534,7 +534,7 @@ export function CircleManagementModal() {
   const inviteCode = circle?.inviteCode || '';
   const webOrigin = (() => {
     const envWeb = process.env.EXPO_PUBLIC_WEB_URL?.trim();
-    if (envWeb) return __stripEdgeChars(envWeb, '/');
+    if (envWeb) return stripEdgeChars(envWeb, '/');
     const apiUrl = getApiBaseUrl();
     if (/localhost|127\.0\.0\.1|^https?:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(apiUrl)) {
       return apiUrl.replace(/\/api\/v1\/?$/, '').replace(/:4000$/, ':3000');
@@ -3423,10 +3423,3 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
-}

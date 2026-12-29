@@ -1,27 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const vm = require('node:vm');
-
-function loadInviteModule() {
-  const srcPath = path.join(__dirname, '..', 'src', 'utils', 'circle-invite.ts');
-  const raw = fs.readFileSync(srcPath, 'utf8');
-  const js = raw
-    .replace(/export function /g, 'function ')
-    .replace(/:\s*string(\s*\??)/g, '$1')
-    .replace(/\)\s*:\s*string\s*\{/g, ') {')
-    .replace(/origin\?/g, 'origin');
-
-  const sandbox = { module: { exports: {} } };
-  vm.runInNewContext(
-    `${js}\nmodule.exports = { extractInviteCode, buildCircleInviteLink };`,
-    sandbox,
-  );
-  return sandbox.module.exports;
-}
-
-const { extractInviteCode, buildCircleInviteLink } = loadInviteModule();
+const { extractInviteCode, buildCircleInviteLink } = require('../dist');
 
 test('extractInviteCode extracts raw codes and strips invalid chars', () => {
   assert.equal(extractInviteCode('  ab12-cd34  '), 'AB12CD34');

@@ -39,7 +39,7 @@ import {
   isNetworkOrOfflineError,
 } from '../../services/offline-outbox';
 import { GroupPollEntity, MessageType } from '@circle/types';
-import { formatPollDeadlineInput, getDefaultPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, getUiExt } from '@circle/shared';
+import { formatPollDeadlineInput, hasPollEnded, nextPollDeadlineDelay, getUiExt } from '@circle/shared';
 import { ColorTheme } from '../../constants/theme';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
@@ -600,15 +600,7 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
     return () => clearTimeout(timer);
   }, [polls, pollClock]);
 
-
-
-  const [, setQuestion] = useState('');
-  const [, setDeadline] = useState('');
   const [votersPoll, setVotersPoll] = useState<GroupPollEntity | null>(null);
-  const [, setOptions] = useState<string[]>(['', '']);
-  const [, setIsMultipleChoice] = useState(false);
-  const [, setIsAnonymous] = useState(false);
-  const [, setFormError] = useState<string | null>(null);
 
   const showNotice = (message: string, type: 'success' | 'error' = 'error') => {
     if (statusTimerRef.current) clearTimeout(statusTimerRef.current);
@@ -673,12 +665,6 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
 
   const handleOpenCreateModal = () => {
     setEditingPoll(null);
-    setDeadline(getDefaultPollDeadlineInput().replace('T', ' '));
-    setIsMultipleChoice(false);
-    setIsAnonymous(false);
-    setFormError(null);
-    setQuestion('');
-    setOptions(['', '']);
     setIsCreateModalOpen(true);
   };
 
@@ -690,22 +676,8 @@ export const MobilePollView: React.FC<MobilePollViewProps> = ({
     const initialDeadline = formatPollDeadlineInput(poll.deadline).replace('T', ' ');
     const contentLocked = poll.totalVotes > 0;
     setEditingPoll({ poll, contentLocked, initialDeadline });
-    setFormError(null);
-    setQuestion(poll.question);
-    setIsMultipleChoice(Boolean(poll.isMultipleChoice));
-    setIsAnonymous(Boolean(poll.isAnonymous));
-    setOptions(poll.options.map((option) => option.optionText));
-    setDeadline(initialDeadline);
     setIsCreateModalOpen(true);
   };
-
-
-
-
-
-
-
-
 
   const handleAddPollOption = useCallback(async (pollId: string, optionText: string) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);

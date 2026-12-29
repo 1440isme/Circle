@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, LayoutChangeEvent, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { createAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import { createAudioPlayer } from 'expo-audio';
 import type { AudioPlayer, AudioStatus } from 'expo-audio';
 import { Pause, Play, Volume2 } from 'lucide-react-native';
 import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { MOBILE_PALETTE } from '../../constants/theme';
+import { setMessageAudioMode } from '../../services/audio-mode.service';
 import { getStorageItem, setStorageItem } from '../../services/storage';
 import { triggerSendHaptic as triggerLightHaptic } from '../../services/sound.service';
 
@@ -335,14 +336,7 @@ export const MobileVoiceMessagePlayer: React.FC<MobileVoiceMessagePlayerProps> =
       return;
     }
 
-    try {
-      await setAudioModeAsync({
-        allowsRecording: false,
-        playsInSilentMode: true,
-      });
-    } catch {
-      // Non-fatal audio mode hint
-    }
+    await setMessageAudioMode(false);
 
     let url = resolvedUrl;
     if (!url && resolveSrc) {

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { View, TouchableOpacity, ActivityIndicator, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Users, Lock, Globe, CheckCircle2, Clock, AlertCircle, X, RefreshCw } from 'lucide-react-native';

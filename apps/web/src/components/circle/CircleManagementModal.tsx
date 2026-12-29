@@ -11,9 +11,7 @@ import {
   Copy,
   Check,
   AlertTriangle,
-  Image as ImageIcon,
   Save,
-  Link as LinkIcon,
   Share2,
   Pencil,
   Sliders,
@@ -28,19 +26,14 @@ import {
   ChevronRight,
   UserCheck,
   Camera,
-  Upload,
-  Loader2,
   Phone,
   Video,
-  Shield,
   ShieldCheck,
   Bot,
   Keyboard,
-  UserMinus,
   VolumeX,
   Volume2,
   Trash2,
-  Palette,
   MoreVertical,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
@@ -60,7 +53,6 @@ import {
   useUpdateMemberNicknameMutation,
   useAddCircleMembersMutation,
   useDeleteCircleMutation,
-  useCreateReportMutation,
 } from '@/hooks/use-circle-queries';
 import { useClearChatMutation } from '@/hooks/use-chat-queries';
 import { useUploadMedia } from '@/hooks/use-upload-media';
@@ -252,7 +244,9 @@ export const CircleManagementModal: React.FC = () => {
           if (storedMutedMembers) {
             try {
               setMutedMemberIds(JSON.parse(storedMutedMembers));
-            } catch {}
+            } catch {
+              // Malformed content is ignored and the fallback is shown.
+            }
           }
         } catch {
           // Ignore localStorage error
@@ -297,7 +291,6 @@ export const CircleManagementModal: React.FC = () => {
   const updateNicknameMutation = useUpdateMemberNicknameMutation(circleId);
   const addMembersMutation = useAddCircleMembersMutation(circleId);
   const deleteCircleMutation = useDeleteCircleMutation(circleId);
-  const createReportMutation = useCreateReportMutation(circleId);
 
   const handleCopyCode = (code: string) => {
     void navigator.clipboard.writeText(code);
@@ -581,7 +574,9 @@ export const CircleManagementModal: React.FC = () => {
     setReadReceipts(next);
     try {
       localStorage.setItem(`circle_${circleId}_read_receipts`, String(next));
-    } catch {}
+    } catch {
+      // Storage can be blocked or full. The value then lasts for this session only.
+    }
   };
 
   const handleToggleTypingIndicator = () => {
@@ -589,7 +584,9 @@ export const CircleManagementModal: React.FC = () => {
     setShowTypingIndicator(next);
     try {
       localStorage.setItem(`circle_${circleId}_typing_indicator`, String(next));
-    } catch {}
+    } catch {
+      // Storage can be blocked or full. The value then lasts for this session only.
+    }
     void saveNotificationSettings({ showTypingIndicator: next });
   };
 
@@ -598,7 +595,9 @@ export const CircleManagementModal: React.FC = () => {
     setAllowAiProcessing(next);
     try {
       localStorage.setItem(`circle_${circleId}_ai_processing`, String(next));
-    } catch {}
+    } catch {
+      // Storage can be blocked or full. The value then lasts for this session only.
+    }
   };
 
   const applyNotificationPrefs = (
@@ -622,13 +621,17 @@ export const CircleManagementModal: React.FC = () => {
     setIsCallsMuted(nextCallsMuted);
     try {
       localStorage.setItem(`circle_${targetCircleId}_calls_muted`, String(nextCallsMuted));
-    } catch {}
+    } catch {
+      // Storage can be blocked or full. The value then lasts for this session only.
+    }
     if (data.showTypingIndicator !== undefined) {
       const nextTyping = Boolean(data.showTypingIndicator);
       setShowTypingIndicator(nextTyping);
       try {
         localStorage.setItem(`circle_${targetCircleId}_typing_indicator`, String(nextTyping));
-      } catch {}
+      } catch {
+        // Storage can be blocked or full. The value then lasts for this session only.
+      }
     }
   };
 
@@ -683,7 +686,9 @@ export const CircleManagementModal: React.FC = () => {
     setIsCallsMuted(next);
     try {
       localStorage.setItem(`circle_${circleId}_calls_muted`, String(next));
-    } catch {}
+    } catch {
+      // Storage can be blocked or full. The value then lasts for this session only.
+    }
     void saveNotificationSettings({ muteCalls: next });
   };
 
@@ -694,7 +699,9 @@ export const CircleManagementModal: React.FC = () => {
     setMutedMemberIds(next);
     try {
       localStorage.setItem(`circle_${circleId}_muted_members`, JSON.stringify(next));
-    } catch {}
+    } catch {
+      // Storage can be blocked or full. The value then lasts for this session only.
+    }
   };
 
   const handleSubmitReport = async (e: React.FormEvent) => {
@@ -810,17 +817,6 @@ export const CircleManagementModal: React.FC = () => {
   ]);
 
   if (!isManageModalOpen || !activeCircle) return null;
-
-  const getDurationLabel = (dur: string) => {
-    switch (dur) {
-      case '15m': return t.circle.notificationMute15m;
-      case '1h': return t.circle.notificationMute1h;
-      case '8h': return t.circle.notificationMute8h;
-      case '24h': return t.circle.notificationMute24h;
-      case 'forever': return t.circle.muteUntilTurnOn;
-      default: return dur;
-    }
-  };
 
   // Filtered members for member muting search
   const filteredMuteMembers = members.filter((m) => {

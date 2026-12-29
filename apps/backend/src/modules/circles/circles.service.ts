@@ -14,7 +14,6 @@ import {
   MemberStatus,
   CircleMembershipAction,
   ChannelType,
-  FriendshipStatus,
 } from '@prisma/client';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../database/prisma.service';
@@ -41,7 +40,6 @@ import {
   HomeSummaryCircleItem,
   HomeSummaryResponse,
   NotificationType,
-  SelectableFriendItem,
 } from '@circle/types';
 
 import { ModerationService, reportSchema } from '../moderation/moderation.service';
@@ -299,55 +297,6 @@ export class CirclesService {
         memberCount: 1,
       },
     };
-  }
-
-  /**
-   * Retrieves list of selectable friends for quick Circle creation
-   */
-  async getSelectableFriends(userId: string): Promise<SelectableFriendItem[]> {
-    // Look up accepted friendships
-    const friendships = await this.prisma.friendship.findMany({
-      where: {
-        OR: [{ senderId: userId }, { receiverId: userId }],
-        status: FriendshipStatus.ACCEPTED,
-      },
-      include: {
-        sender: { include: { profile: true } },
-        receiver: { include: { profile: true } },
-      },
-    });
-
-    if (friendships.length > 0) {
-      return friendships.map((f) => {
-        const friend = f.senderId === userId ? f.receiver : f.sender;
-        return {
-          id: friend.id,
-          email: friend.email,
-          displayName: friend.profile?.displayName || friend.email.split('@')[0] || friend.email,
-          handle: friend.profile?.handle || null,
-          avatarUrl: friend.profile?.avatarUrl || null,
-        };
-      });
-    }
-
-    // Fallback: If no accepted friends exist yet, query other active users in the system
-    // so that the user is never blocked when testing friend selection
-    const platformUsers = await this.prisma.user.findMany({
-      where: {
-        id: { not: userId },
-        deletedAt: null,
-      },
-      include: { profile: true },
-      take: 20,
-    });
-
-    return platformUsers.map((u) => ({
-      id: u.id,
-      email: u.email,
-      displayName: u.profile?.displayName || u.email.split('@')[0] || u.email,
-      handle: u.profile?.handle || null,
-      avatarUrl: u.profile?.avatarUrl || null,
-    }));
   }
 
   /**

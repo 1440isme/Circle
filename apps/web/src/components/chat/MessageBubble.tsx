@@ -3,7 +3,6 @@
 import NextImage from 'next/image';
 import React, { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
-import { createPortal } from 'react-dom';
 import { Avatar } from '../ui/Avatar';
 import {
   Flag,
@@ -13,7 +12,6 @@ import {
   Download,
   Clock,
   Check,
-  AlertCircle,
   Video,
   Phone,
   PhoneCall,
@@ -23,10 +21,8 @@ import {
   Pencil,
   Trash2,
   Ban,
-  EyeOff,
   MoreVertical,
   Copy,
-  X,
   XCircle,
   Navigation,
   Maximize2,
@@ -49,7 +45,7 @@ const MediaPreviewModal = dynamic(
 import { MessageEntity, MessageType, CalendarEventMessagePayload } from '@circle/types';
 import { CalendarEventChatEmbed } from './CalendarEventChatEmbed';
 import { LiveWheelChatEmbed } from './LiveWheelChatEmbed';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, isHiddenChatEmbedMessage, getRichReplyPreviewData, AS_FILE_FRAGMENT } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, isHiddenChatEmbedMessage, getRichReplyPreviewData, AS_FILE_FRAGMENT, stripEdgeChars } from '@circle/shared';
 import { useCircleAttachment } from '../../hooks/use-circle-attachment';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
@@ -101,8 +97,6 @@ interface MessageBubbleProps {
   onJumpToMessage?: (messageId: string) => void;
   onStartCall?: (callType: 'AUDIO' | 'VIDEO') => void;
 }
-
-const QUICK_EMOJIS = ['👍', '❤️', '😂', '🔥', '🎉'];
 
 const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   message,
@@ -309,7 +303,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   if (isCalendarEvent) {
     try {
       calendarEventData = JSON.parse(message.content!.replace('[CALENDAR_EVENT]:', ''));
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
 
   const isGroupPoll = Boolean(message.content?.startsWith('[GROUP_POLL]:'));
@@ -317,7 +313,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   if (isGroupPoll) {
     try {
       groupPollData = JSON.parse(message.content!.replace('[GROUP_POLL]:', ''));
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
 
   const isPlanningSheet = Boolean(message.content?.startsWith('[PLANNING_SHEET]:'));
@@ -325,7 +323,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   if (isPlanningSheet) {
     try {
       planningSheetData = JSON.parse(message.content!.replace('[PLANNING_SHEET]:', ''));
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
 
   const isLocationPin = Boolean(message.content?.startsWith('[LOCATION_PIN]:'));
@@ -333,7 +333,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   if (isLocationPin) {
     try {
       locationPinData = JSON.parse(message.content!.replace('[LOCATION_PIN]:', ''));
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
 
   const isVoiceMessage = Boolean(
@@ -354,7 +356,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   if (isCallSummary) {
     try {
       callSummaryData = JSON.parse(message.content!.replace('[CALL_SUMMARY]:', ''));
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
 
   const isLiveWheel = Boolean(message.content?.startsWith('[LIVE_WHEEL]:'));
@@ -362,7 +366,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   if (isLiveWheel) {
     try {
       liveWheelData = JSON.parse(message.content!.replace('[LIVE_WHEEL]:', ''));
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
 
   const isBorderlessMessage = isLocationPin || isImageMessage || isFileMessage;
@@ -384,7 +390,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
     }
     const match = message.content.match(/(?:https?:\/\/|www\.)[^\s<]+/i);
     if (!match?.[0]) return null;
-    const cleaned = __stripEdgeChars(match[0], ".,;:!?'\"]");
+    const cleaned = stripEdgeChars(match[0], ".,;:!?'\"]");
     return cleaned.startsWith('http') ? cleaned : `https://${cleaned}`;
   }, [
     message.type,
@@ -457,7 +463,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
     return parts.map((part, i) => {
       if (!part) return null;
       if (/^(?:https?:\/\/|www\.)/i.test(part)) {
-        const cleanUrl = __stripEdgeChars(part, ".,;:!?'\"]");
+        const cleanUrl = stripEdgeChars(part, ".,;:!?'\"]");
         const trailing = part.slice(cleanUrl.length);
         const href = cleanUrl.startsWith('http') ? cleanUrl : `https://${cleanUrl}`;
         return (
@@ -1171,7 +1177,10 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                                 url: imageUrl,
                               });
                               return;
-                            } catch {}
+                            } catch (error) {
+                              // Closing the share sheet is a choice. Other failures fall back to the next step.
+                              if (error instanceof Error && error.name === 'AbortError') return;
+                            }
                           }
                           if (navigator.clipboard) {
                             void navigator.clipboard.writeText(imageUrl);
@@ -1446,10 +1455,3 @@ function areMessageBubblePropsEqual(
 }
 
 export const MessageBubble = React.memo(MessageBubbleInner, areMessageBubblePropsEqual);
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
-}

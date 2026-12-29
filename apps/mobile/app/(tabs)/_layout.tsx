@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';

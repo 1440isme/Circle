@@ -29,7 +29,7 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { SetPasswordDto } from './dto/set-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AuthResponseData, AuthTokens, AuthUserData, GlobalRole, PublicUserEntity, SessionEntity } from '@circle/types';
-import { Locale, locales } from '@circle/shared';
+import { Locale, locales, stripEdgeChars } from '@circle/shared';
 import { TurnstileService } from './turnstile.service';
 import {
   AttestationService,
@@ -113,7 +113,7 @@ export class AuthService {
    * Generates a unique default user handle identifier (e.g. user_e7b1a2).
    */
   async generateDefaultHandle(displayName: string): Promise<string> {
-    const baseSlug = __stripEdgeChars(displayName
+    const baseSlug = stripEdgeChars(displayName
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
@@ -1285,11 +1285,4 @@ return 'ok'`;
 
     return { message: t.auth.revokeAllOtherSuccess };
   }
-}
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
 }

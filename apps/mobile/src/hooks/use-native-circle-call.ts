@@ -1,18 +1,40 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { NativeModules, Platform } from 'react-native';
-import type { MediaStream, RTCIceCandidate, RTCPeerConnection } from 'react-native-webrtc';
-import { setAudioModeAsync } from 'expo-audio';
+import type { MediaStream, MediaStreamTrack } from 'react-native-webrtc';
+import {
+  CallMesh,
+  type CallEndReason,
+  type CallMeshSnapshot,
+  type CallPeer,
+  type RtcConnection,
+  type RtcTrack,
+} from '@circle/shared';
 import { CallType, type IceServerConfig } from '@circle/types';
-import { setCallPipAutoEnterEnabled } from '../../modules/expo-native-pip/src';
+import { setCallPictureInPicture } from '../../modules/expo-native-pip/src';
+import { endCallAudioMode, setCallAudioMode } from '../services/audio-mode.service';
 import { getMobileSocket } from '../services/socket';
 
 type WebRtc = typeof import('react-native-webrtc');
-type ConnectionState = 'connecting' | 'waiting' | 'connected' | 'unsupported' | 'media-error' | 'connection-error';
-type Signal =
-  | { type: 'offer' | 'answer'; sdp: string }
-  | { candidate: ReturnType<RTCIceCandidate['toJSON']> };
-type RoomEvent = { callSessionId: string; userId?: string };
-type Peer = { connection: RTCPeerConnection; pending: RTCIceCandidate[]; offering: boolean };
+
+export type NativeCallPeer = CallPeer<MediaStream>;
+export type NativeCallFailure = Exclude<CallEndReason, 'ended'> | 'media-denied' | 'unsupported';
+
+interface UseNativeCircleCallOptions {
+  /** Null while there is no call. */
+  callSessionId: string | null;
+  callType: CallType;
+  userId: string | undefined;
+  /** Undefined while the relay servers are loading. Connecting without them fails behind strict NAT. */
+  iceServers: IceServerConfig[] | undefined;
+  onEnded: () => void;
+}
+
+const EMPTY_SNAPSHOT: CallMeshSnapshot<MediaStream> = {
+  status: 'joining',
+  peers: [],
+  localSpeaking: false,
+  connectedAt: null,
+};
 
 export function isNativeCircleCallSupported() {
   return (Platform.OS === 'ios' || Platform.OS === 'android') && Boolean(NativeModules.WebRTCModule);
@@ -22,233 +44,195 @@ function loadWebRtc(): WebRtc | null {
   if (!isNativeCircleCallSupported()) return null;
   try {
     return require('react-native-webrtc');
-  } catch {
+  } catch (error) {
+    console.warn('[Call] The WebRTC module did not load:', error);
     return null;
   }
 }
 
-export function useNativeCircleCall(
-  callSessionId: string | null,
-  callType: CallType,
-  userId: string | undefined,
-  iceServers: IceServerConfig[] | undefined,
-  onEnded: () => void,
-) {
+async function captureLocalMedia(rtc: WebRtc, withVideo: boolean): Promise<MediaStream> {
+  if (withVideo) {
+    try {
+      return await rtc.mediaDevices.getUserMedia({ audio: true, video: { facingMode: 'user' } });
+    } catch (error) {
+      // A missing or blocked camera must not keep a member with a working microphone out of the call.
+      console.warn('[Call] Camera unavailable, joining with the microphone only:', error);
+    }
+  }
+  return rtc.mediaDevices.getUserMedia({ audio: true, video: false });
+}
+
+function releaseStream(stream: MediaStream | null) {
+  stream?.getTracks().forEach((track) => track.stop());
+  stream?.release();
+}
+
+export function useNativeCircleCall({ callSessionId, callType, userId, iceServers, onEnded }: UseNativeCircleCallOptions) {
+  const isVideoCall = callType === CallType.VIDEO;
   const [RTCView, setRTCView] = useState<WebRtc['RTCView']>();
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-  const [remoteStreams, setRemoteStreams] = useState<Record<string, MediaStream>>({});
-  const [connectionState, setConnectionState] = useState<ConnectionState>('connecting');
+  const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
+  const [failure, setFailure] = useState<NativeCallFailure | null>(null);
   const [isAudioMuted, setIsAudioMuted] = useState(false);
-  const [isVideoMuted, setIsVideoMuted] = useState(callType === CallType.AUDIO);
-  const endRef = useRef(onEnded);
+  const [isVideoMuted, setIsVideoMuted] = useState(!isVideoCall);
+  const [isSpeakerOn, setIsSpeakerOn] = useState(isVideoCall);
+  const [isFrontCamera, setIsFrontCamera] = useState(true);
+  const [attempt, setAttempt] = useState(0);
+
+  const meshRef = useRef<CallMesh<MediaStream> | null>(null);
+  const localRef = useRef<MediaStream | null>(null);
   const iceServersRef = useRef(iceServers);
-  endRef.current = onEnded;
-  iceServersRef.current = iceServers;
-
+  const onEndedRef = useRef(onEnded);
   useEffect(() => {
-    if (!callSessionId || !userId) return;
-    setConnectionState('connecting');
-    setIsAudioMuted(false);
-    setIsVideoMuted(callType === CallType.AUDIO);
-    const rtc = loadWebRtc();
-    if (!rtc) {
-      setConnectionState('unsupported');
-      return;
-    }
-    setRTCView(() => rtc.RTCView);
+    iceServersRef.current = iceServers;
+    onEndedRef.current = onEnded;
+  }, [iceServers, onEnded]);
 
-    let cancelled = false;
-    let local: MediaStream | null = null;
-    let unsubscribe: (() => void) | undefined;
-    const peers = new Map<string, Peer>();
+  const isReady = iceServers !== undefined;
+  useEffect(() => {
+    if (!callSessionId || !userId || !isReady) return;
+    let isCurrent = true;
+    setSnapshot(EMPTY_SNAPSHOT);
+    setFailure(null);
+    setIsAudioMuted(false);
+    setIsVideoMuted(!isVideoCall);
+    setIsSpeakerOn(isVideoCall);
+    setIsFrontCamera(true);
+
+    const release = () => {
+      if (!localRef.current) return;
+      releaseStream(localRef.current);
+      localRef.current = null;
+      setLocalStream(null);
+      setCallPictureInPicture(false);
+      void endCallAudioMode();
+    };
 
     const start = async () => {
-      try {
-        await setAudioModeAsync({
-          allowsRecording: true,
-          playsInSilentMode: true,
-          shouldPlayInBackground: true,
-          interruptionMode: 'doNotMix',
-          shouldRouteThroughEarpiece: callType === CallType.AUDIO,
-        });
-      } catch {
-        // Non-fatal fallback if audio mode API is unavailable on current runtime
-      }
-      if (callType === CallType.VIDEO) {
-        setCallPipAutoEnterEnabled(true, 9, 16);
-      }
-      try {
-        local = await rtc.mediaDevices.getUserMedia({
-          audio: true,
-          video: callType === CallType.VIDEO ? { facingMode: 'user' } : false,
-        });
-      } catch {
-        if (!cancelled) setConnectionState('media-error');
+      const rtc = loadWebRtc();
+      if (!rtc) {
+        setFailure('unsupported');
         return;
       }
-      if (cancelled) {
-        local.getTracks().forEach((track) => track.stop());
-        local.release();
+      setRTCView(() => rtc.RTCView);
+
+      let stream: MediaStream;
+      try {
+        stream = await captureLocalMedia(rtc, isVideoCall);
+      } catch (error) {
+        console.warn('[Call] Microphone unavailable:', error);
+        if (isCurrent) setFailure('media-denied');
         return;
       }
-      const stream = local;
+      const socket = isCurrent ? await getMobileSocket().catch(() => null) : null;
+      if (!isCurrent || !socket) {
+        releaseStream(stream);
+        if (isCurrent) setFailure('failed');
+        return;
+      }
+
+      const hasCamera = stream.getVideoTracks().length > 0;
+      localRef.current = stream;
       setLocalStream(stream);
-      const socket = await getMobileSocket().catch(() => null);
-      if (cancelled) return;
-      if (!socket) {
-        setConnectionState('connection-error');
-        return;
-      }
+      setIsVideoMuted(!hasCamera);
+      setCallPictureInPicture(true);
+      void setCallAudioMode(isVideoCall);
 
-      const send = (targetUserId: string, signal: Signal) => {
-        if (!cancelled && socket.connected) {
-          socket.emit('webrtc:signal', { callSessionId, targetUserId, signal });
-        }
-      };
-      const getPeer = (peerId: string) => {
-        const existing = peers.get(peerId);
-        if (existing) return existing;
-        const servers = iceServersRef.current;
-        const connection = new rtc.RTCPeerConnection({
-          iceServers: servers?.length ? servers : [{ urls: 'stun:stun.l.google.com:19302' }],
-        });
-        const peer: Peer = { connection, pending: [], offering: false };
-        peers.set(peerId, peer);
-        stream.getTracks().forEach((track) => connection.addTrack(track, stream));
-        connection.addEventListener('icecandidate', ({ candidate }) => {
-          if (candidate) send(peerId, { candidate: candidate.toJSON() });
-        });
-        connection.addEventListener('track', ({ streams, track }) => {
-          if (cancelled || peers.get(peerId) !== peer) return;
-          const media = streams[0] ?? (track ? new rtc.MediaStream([track]) : null);
-          if (media) setRemoteStreams((current) => ({ ...current, [peerId]: media }));
-        });
-        connection.onconnectionstatechange = () => {
-          if (cancelled || peers.get(peerId) !== peer) return;
-          if (connection.connectionState === 'connected') setConnectionState('connected');
-          if (connection.connectionState === 'failed') setConnectionState('connection-error');
-        };
-        return peer;
-      };
-      const dropPeer = (peerId: string) => {
-        const peer = peers.get(peerId);
-        peers.delete(peerId);
-        peer?.connection.close();
-        setRemoteStreams((current) => {
-          const next = { ...current };
-          delete next[peerId];
-          return next;
-        });
-        if (peers.size === 0) setConnectionState('waiting');
-      };
-      const onSignal = async (event: RoomEvent & { senderUserId: string; signal: Signal }) => {
-        const { senderUserId, signal } = event;
-        if (cancelled || event.callSessionId !== callSessionId || !senderUserId || senderUserId === userId || !signal) return;
-        try {
-          const peer = getPeer(senderUserId);
-          const connection = peer.connection;
-          if ('candidate' in signal) {
-            const candidate = new rtc.RTCIceCandidate(signal.candidate);
-            if (connection.remoteDescription) await connection.addIceCandidate(candidate);
-            else peer.pending.push(candidate);
-            return;
-          }
-          if (signal.type === 'offer' && (peer.offering || connection.signalingState !== 'stable')) {
-            if (userId.localeCompare(senderUserId) >= 0) return;
-            await connection.setLocalDescription({ type: 'rollback', sdp: '' });
-          }
-          if (signal.type === 'answer' && connection.signalingState !== 'have-local-offer') return;
-          await connection.setRemoteDescription(signal);
-          for (const candidate of peer.pending.splice(0)) {
-            await connection.addIceCandidate(candidate).catch(() => undefined);
-          }
-          if (signal.type === 'offer') {
-            const answer = await connection.createAnswer();
-            await connection.setLocalDescription(answer);
-            send(senderUserId, { type: 'answer', sdp: answer.sdp });
-          }
-        } catch {
-          if (!cancelled) setConnectionState('connection-error');
-        }
-      };
-      const onPeerJoined = async (event: RoomEvent & { participant?: { member?: { userId?: string } } }) => {
-        const peerId = event.participant?.member?.userId;
-        if (cancelled || event.callSessionId !== callSessionId || !peerId || peerId === userId) return;
-        const peer = getPeer(peerId);
-        const connection = peer.connection;
-        if (peer.offering || connection.signalingState !== 'stable' || connection.connectionState === 'connected') return;
-        peer.offering = true;
-        try {
-          const offer = await connection.createOffer({ iceRestart: connection.connectionState === 'failed' });
-          if (connection.signalingState !== 'stable' || cancelled) return;
-          await connection.setLocalDescription(offer);
-          send(peerId, { type: 'offer', sdp: offer.sdp });
-        } catch {
-          if (!cancelled) setConnectionState('connection-error');
-        } finally {
-          peer.offering = false;
-        }
-      };
-      const onPeerLeft = (event: RoomEvent) => {
-        if (event.callSessionId === callSessionId && event.userId) dropPeer(event.userId);
-      };
-      const onCallEnded = (event: RoomEvent) => {
-        if (event.callSessionId === callSessionId) endRef.current();
-      };
-      const onDisconnect = () => setConnectionState('connecting');
-      const join = async () => {
-        try {
-          const result = await socket.timeout(5000).emitWithAck('call:join', { callSessionId });
-          if (!cancelled) setConnectionState((current) => current === 'connected' ? current : result?.success ? 'waiting' : 'connection-error');
-        } catch {
-          if (!cancelled) setConnectionState('connection-error');
-        }
-      };
-      socket.on('webrtc:signal', onSignal);
-      socket.on('call:participant-joined', onPeerJoined);
-      socket.on('call:participant-left', onPeerLeft);
-      socket.on('call:ended', onCallEnded);
-      socket.on('disconnect', onDisconnect);
-      socket.on('connect', join);
-      if (socket.connected) void join();
-      unsubscribe = () => {
-        socket.off('webrtc:signal', onSignal);
-        socket.off('call:participant-joined', onPeerJoined);
-        socket.off('call:participant-left', onPeerLeft);
-        socket.off('call:ended', onCallEnded);
-        socket.off('disconnect', onDisconnect);
-        socket.off('connect', join);
-      };
+      const mesh = new CallMesh<MediaStream>({
+        callSessionId,
+        userId,
+        socket,
+        localStream: stream,
+        localTracks: stream.getTracks(),
+        receiveVideo: isVideoCall,
+        // The native type covers the shared subset. Only its event and overload types differ.
+        createConnection: () =>
+          new rtc.RTCPeerConnection({ iceServers: iceServersRef.current }) as unknown as RtcConnection<MediaStream>,
+        createStream: (track: RtcTrack) => new rtc.MediaStream([track as MediaStreamTrack]),
+        onChange: setSnapshot,
+        onEnd: (reason) => {
+          meshRef.current = null;
+          release();
+          if (reason === 'ended') onEndedRef.current();
+          else setFailure(reason);
+        },
+      });
+      meshRef.current = mesh;
+      mesh.start({ audioMuted: false, videoMuted: !hasCamera, screenSharing: false });
     };
-
     void start();
-    return () => {
-      cancelled = true;
-      if (callType === CallType.VIDEO) {
-        setCallPipAutoEnterEnabled(false);
-      }
-      unsubscribe?.();
-      peers.forEach(({ connection }) => connection.close());
-      local?.getTracks().forEach((track) => track.stop());
-      local?.release();
-      setLocalStream(null);
-      setRemoteStreams({});
-    };
-  }, [callSessionId, callType, userId]);
 
-  const toggleAudio = () => {
-    const track = localStream?.getAudioTracks()[0];
+    return () => {
+      isCurrent = false;
+      meshRef.current?.close();
+      meshRef.current = null;
+      release();
+    };
+  }, [attempt, callSessionId, isReady, isVideoCall, userId]);
+
+  const leave = () => {
+    if (meshRef.current) meshRef.current.close();
+    // Whoever starts a call has a place from the first moment, before the microphone is ready.
+    else if (!failure || failure === 'media-denied' || failure === 'unsupported') {
+      void getMobileSocket()
+        .then((socket) => socket?.emit('call:leave', { callSessionId }))
+        .catch((error: unknown) => console.warn('[Call] Could not report leaving:', error));
+    }
+    meshRef.current = null;
+  };
+
+  const toggleAudio = useCallback(() => {
+    const track = localRef.current?.getAudioTracks()[0];
     if (!track) return;
     track.enabled = !track.enabled;
     setIsAudioMuted(!track.enabled);
-  };
+    meshRef.current?.setMediaState({ audioMuted: !track.enabled });
+  }, []);
 
-  const toggleVideo = () => {
-    const track = localStream?.getVideoTracks()[0];
+  const toggleVideo = useCallback(() => {
+    const track = localRef.current?.getVideoTracks()[0];
     if (!track) return;
     track.enabled = !track.enabled;
     setIsVideoMuted(!track.enabled);
-  };
+    meshRef.current?.setMediaState({ videoMuted: !track.enabled });
+  }, []);
 
-  return { RTCView, localStream, remoteStreams, connectionState, isAudioMuted, isVideoMuted, toggleAudio, toggleVideo };
+  const switchCamera = useCallback(async () => {
+    const track = localRef.current?.getVideoTracks()[0];
+    if (!track) return;
+    const facingMode = track.getSettings().facingMode === 'environment' ? 'user' : 'environment';
+    try {
+      await track.applyConstraints({ facingMode });
+      setIsFrontCamera(facingMode === 'user');
+    } catch (error) {
+      console.warn('[Call] Could not switch the camera:', error);
+    }
+  }, []);
+
+  const toggleSpeaker = useCallback(() => {
+    setIsSpeakerOn(!isSpeakerOn);
+    void setCallAudioMode(!isSpeakerOn);
+  }, [isSpeakerOn]);
+
+  const retry = useCallback(() => setAttempt((current) => current + 1), []);
+
+  return {
+    ...snapshot,
+    RTCView,
+    failure,
+    localStream,
+    hasCamera: Boolean(localStream?.getVideoTracks().length),
+    isAudioMuted,
+    isVideoMuted,
+    isSpeakerOn,
+    isFrontCamera,
+    toggleAudio,
+    toggleVideo,
+    toggleSpeaker,
+    switchCamera,
+    leave,
+    retry,
+  };
 }
+
+export type NativeCircleCall = ReturnType<typeof useNativeCircleCall>;

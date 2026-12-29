@@ -80,6 +80,8 @@ services:
     build:
       context: .
       dockerfile: apps/backend/Dockerfile
+    # The deployment keeps the last image as circle-backend:previous for scripts/rollback.sh.
+    image: circle-backend:latest
     container_name: circle-prod-backend
     restart: unless-stopped
     depends_on:
@@ -102,6 +104,12 @@ services:
       APP_URL: https://${DOMAIN}
       STORAGE_LOCAL_PATH: /app/uploads
       STORAGE_LOCAL_CAPACITY_BYTES: ${STORAGE_LOCAL_CAPACITY_BYTES:-8000000000}
+      # Object storage. Set all five to keep uploads outside this server, for example to run several backends.
+      CLOUDFLARE_R2_ACCOUNT_ID: ${CLOUDFLARE_R2_ACCOUNT_ID:-}
+      CLOUDFLARE_R2_ACCESS_KEY_ID: ${CLOUDFLARE_R2_ACCESS_KEY_ID:-}
+      CLOUDFLARE_R2_SECRET_ACCESS_KEY: ${CLOUDFLARE_R2_SECRET_ACCESS_KEY:-}
+      CLOUDFLARE_R2_BUCKET_NAME: ${CLOUDFLARE_R2_BUCKET_NAME:-}
+      CLOUDFLARE_R2_PUBLIC_DOMAIN: ${CLOUDFLARE_R2_PUBLIC_DOMAIN:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
@@ -129,19 +137,19 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:support@${DOMAIN}}
       STUN_SERVER_URL: ${STUN_SERVER_URL:-stun:stun.l.google.com:19302}
-      # WebRTC TURN relay: set TURN_SERVER_URL (e.g. turn:turn.${DOMAIN}:3478) and TURN_AUTH_SECRET
-      # when running the optional `coturn` profile (`--profile turn`) or an external TURN provider.
-      TURN_SERVER_URL: ${TURN_SERVER_URL:-}
-      TURN_AUTH_SECRET: ${TURN_AUTH_SECRET:-}
+      # WebRTC TURN relay: the `coturn` service below. Separate several URLs with commas.
+      TURN_SERVER_URL: ${TURN_SERVER_URL:-turn:api.${DOMAIN}:3478?transport=udp,turn:api.${DOMAIN}:3478?transport=tcp}
+      TURN_AUTH_SECRET: ${TURN_AUTH_SECRET:?TURN_AUTH_SECRET required}
       TURN_USERNAME: ${TURN_USERNAME:-}
       TURN_CREDENTIAL: ${TURN_CREDENTIAL:-}
-      MAX_MESH_PARTICIPANTS: ${MAX_MESH_PARTICIPANTS:-6}
+      MAX_MESH_PARTICIPANTS: ${MAX_MESH_PARTICIPANTS:-12}
     mem_limit: 768m
     logging: *default-logging
     volumes:
       - circle_prod_uploads:/app/uploads
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:4000/api/v1/health"]
+      # Releases up to 1.1.2 have no /health/live. The second check keeps a rollback to them healthy.
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:4000/api/v1/health/live || curl -fsS http://127.0.0.1:4000/api/v1/health"]
       interval: 15s
       timeout: 5s
       retries: 5
@@ -201,45 +209,45 @@ services:
     networks:
       - circle-prod
 
-  # Optional self-hosted TURN server for WebRTC NAT traversal.
-  # Enable with: docker compose -f docker-compose.prod.yml --profile turn up -d
+  # Self-hosted TURN relay for members behind a strict NAT or firewall.
+  # Open 3478/udp, 3478/tcp and TURN_MIN_PORT-TURN_MAX_PORT/udp in the server firewall.
   coturn:
     image: coturn/coturn:4.19.1-alpine
     container_name: circle-prod-coturn
-    profiles: [turn]
     restart: unless-stopped
     network_mode: host
     mem_limit: 128m
     logging: *default-logging
     environment:
-      TURN_AUTH_SECRET: ${TURN_AUTH_SECRET:-}
+      TURN_AUTH_SECRET: ${TURN_AUTH_SECRET:?TURN_AUTH_SECRET required}
       TURN_EXTERNAL_IP: ${TURN_EXTERNAL_IP:-}
     entrypoint: ["/bin/sh", "-ec"]
     command:
       - |
-        test -n "$$TURN_AUTH_SECRET" || { echo "TURN_AUTH_SECRET is required for coturn" >&2; exit 1; }
-        if [ -n "$$TURN_EXTERNAL_IP" ]; then
-          exec turnserver -n "$$@" --static-auth-secret="$$TURN_AUTH_SECRET" --external-ip="$$TURN_EXTERNAL_IP"
-        else
-          exec turnserver -n "$$@" --static-auth-secret="$$TURN_AUTH_SECRET"
-        fi
+        exec turnserver -n "$$@" --static-auth-secret="$$TURN_AUTH_SECRET" \
+          --external-ip="$${TURN_EXTERNAL_IP:-$$(detect-external-ip)}"
       - circle-prod-coturn
       - --log-file=stdout
       - --no-multicast-peers
-      - --no-cli
       - --realm=${TURN_REALM:-${DOMAIN}}
       - --listening-port=${TURN_LISTENING_PORT:-3478}
-      - --min-port=${TURN_MIN_PORT:-49160}
-      - --max-port=${TURN_MAX_PORT:-49259}
+      - --min-port=${TURN_MIN_PORT:-49152}
+      - --max-port=${TURN_MAX_PORT:-50175}
       - --use-auth-secret
       - --fingerprint
-      - --total-quota=100
+      # A call of 12 members holds up to 264 allocations: 11 peers each, over UDP and TCP.
+      - --total-quota=1000
       - --unauthorized-ratelimit=enforce
       - --max-bps=2000000
       - --denied-peer-ip=10.0.0.0-10.255.255.255
       - --denied-peer-ip=172.16.0.0-172.31.255.255
       - --denied-peer-ip=192.168.0.0-192.168.255.255
       - --denied-peer-ip=127.0.0.0-127.255.255.255
+    healthcheck:
+      test: ["CMD", "nc", "-z", "127.0.0.1", "${TURN_LISTENING_PORT:-3478}"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
 volumes:
   traefik_letsencrypt:

@@ -19,7 +19,6 @@ describe('CirclesController', () => {
       findUserCircles: jest.fn().mockResolvedValue([]),
       getHomeSummary: jest.fn().mockResolvedValue({ success: true, data: { circles: [], totalUnreadCount: 0 } }),
       markCircleSeen: jest.fn().mockResolvedValue({ success: true, data: { circleId: 'c1', scope: 'chat' } }),
-      getSelectableFriends: jest.fn().mockResolvedValue([]),
       getInvitePreview: jest.fn().mockResolvedValue({ name: 'Team' }),
       findById: jest.fn().mockResolvedValue({ id: 'c1' }),
       update: jest.fn().mockResolvedValue({ id: 'c1' }),
@@ -48,7 +47,6 @@ describe('CirclesController', () => {
     expect(svc.getHomeSummary).toHaveBeenCalledWith('u1', 'en');
     await ctrl.markSeen(user, 'c1', { scope: 'chat' }, 'en');
     expect(svc.markCircleSeen).toHaveBeenCalledWith('c1', 'u1', 'chat', 'en');
-    expect((await ctrl.getSelectableFriends(user)).success).toBe(true);
     await ctrl.getInvitePreview('ABC', undefined, 'en');
     expect(svc.getInvitePreview).toHaveBeenCalledWith('ABC', 'en', undefined);
     await ctrl.getInvitePreview('ABC', user, 'en');

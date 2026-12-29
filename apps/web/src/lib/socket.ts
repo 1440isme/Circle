@@ -57,10 +57,6 @@ export function subscribeSocketReconnect(listener: () => void): () => void {
   };
 }
 
-export function isSocketConnected(): boolean {
-  return !!socket?.connected;
-}
-
 /**
  * Initializes or returns the existing Socket.IO singleton instance.
  */

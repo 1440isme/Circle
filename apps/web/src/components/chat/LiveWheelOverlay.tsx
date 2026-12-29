@@ -10,7 +10,6 @@ import {
   Trash2,
   X,
   Trophy,
-  Loader2,
   RotateCw,
   Volume2,
   VolumeX,
@@ -23,12 +22,9 @@ import {
   PanelRightOpen,
   BookmarkCheck,
   Share2,
-  Sparkles,
   Users,
   Lock,
   LockOpen,
-  LogOut,
-  ShieldCheck,
   MoreHorizontal,
   ArrowLeft,
 } from 'lucide-react';
@@ -42,8 +38,6 @@ import {
   useWheelsQuery,
   useCreateWheelMutation,
   useUpdateWheelMutation,
-  useSpinWheelMutation,
-  useSpinAllWheelsMutation,
   useDeleteWheelMutation,
   useDeleteAllWheelsMutation,
   useShareWheelResultsToChatMutation,
@@ -56,7 +50,7 @@ import {
   useLiveClearResultsMutation,
   useLeaveLiveWheelMutation,
 } from '../../hooks/use-circle-tools';
-import { DecisionWheelEntity, SpinWheelResult, LiveWheelSession, LiveWheelItem } from '@circle/types';
+import { LiveWheelSession, LiveWheelItem } from '@circle/types';
 
 interface LiveWheelOverlayProps {
   circleId: string;
@@ -66,7 +60,6 @@ import { PASTEL_WHEEL_COLORS } from './wheel-palette';
 import {
   WheelCanvas,
   DEFAULT_SAMPLE_WHEEL_OPTIONS,
-  parseWheelOptionLines,
   parseWheelColoredOptions,
   shuffleWheelOptionText,
   sortWheelOptionText,
@@ -75,7 +68,7 @@ import {
   buildWheelOptionInputs,
 } from '../tools/WheelCanvas';
 
-import { locales, getUiExt } from '@circle/shared';
+import { getUiExt } from '@circle/shared';
 
 export const LiveWheelOverlay: React.FC<LiveWheelOverlayProps> = ({ circleId }) => {
   const { user } = useAuth();

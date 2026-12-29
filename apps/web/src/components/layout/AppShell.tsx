@@ -7,6 +7,7 @@ import { Header } from '@/components/header/Header';
 import { AddCircleModal } from '@/components/circle/AddCircleModal';
 import { CreateCircleModal } from '@/components/circle/CreateCircleModal';
 import { JoinCircleModal } from '@/components/circle/JoinCircleModal';
+import { IncomingCallDialog } from '@/components/call/IncomingCallDialog';
 import { useCircleStore } from '@/stores/circle.store';
 
 const ModalSkeleton = () => (
@@ -45,10 +46,11 @@ export const AppShell: React.FC<AppShellProps> = ({ children }) => {
         <CreateCircleModal />
         <JoinCircleModal />
         {isManageModalOpen && <CircleManagementModal />}
+        <IncomingCallDialog />
         {activeCallStageSession && (
           <CallStageModal
+            key={activeCallStageSession.id}
             callSession={activeCallStageSession}
-            isOpen={!!activeCallStageSession}
             onClose={() => setActiveCallStageSession(null)}
           />
         )}

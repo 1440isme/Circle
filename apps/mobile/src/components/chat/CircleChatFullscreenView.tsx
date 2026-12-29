@@ -117,7 +117,7 @@ import { MobileCalendarEventChatEmbed } from './MobileCalendarEventChatEmbed';
 import { SearchMessagesModal } from './SearchMessagesModal';
 import { Emoji } from '../../components/ui/Emoji';
 import { FullEmojiPickerModal } from '../../components/ui/FullEmojiPickerModal';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, isHiddenChatEmbedMessage, getPinnedMessagePreview, getRichReplyPreviewData, maxStorageBytesForContentType, isMomentVideoUrl, getUiExt } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, isHiddenChatEmbedMessage, getPinnedMessagePreview, getRichReplyPreviewData, maxStorageBytesForContentType, isMomentVideoUrl, getUiExt, stripEdgeChars } from '@circle/shared';
 import { MobileDeleteMessageModal } from './MobileDeleteMessageModal';
 import { MobileReactionListModal } from './MobileReactionListModal';
 import { MobileConfirmModal } from '../../components/ui/MobileConfirmModal';
@@ -154,15 +154,12 @@ function isDocumentAttachment(url?: string | null, fileName?: string | null): bo
   );
 }
 
-
-
 function formatAttachmentSize(bytes?: number): string | null {
   if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return null;
   if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
   if (bytes >= 1_000) return `${(bytes / 1_000).toFixed(1)} KB`;
   return `${bytes} B`;
 }
-
 
 interface MobileMessageCluster {
   senderUserId: string;
@@ -268,8 +265,6 @@ function buildMobileClusters(
   return clusters;
 }
 
-
-
 interface MomentReplyMetadata {
   type: string;
   momentId?: string;
@@ -291,7 +286,9 @@ function parseMomentReplyMetadata(
       if (parsed.type === 'MOMENT_REPLY') {
         return parsed;
       }
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
   if (fileName.startsWith('Khoảnh khắc: ') || fileName.startsWith('Khoảnh khắc của ')) {
     let caption: string | null = null;
@@ -438,9 +435,6 @@ function MomentCardChatEmbed({
   );
 }
 
-
-
-
 interface MobileSwipeMessageBubbleProps {
   circleId?: string;
   msg: any;
@@ -532,7 +526,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
     }
     const match = msg.content.match(/(?:https?:\/\/|www\.)[^\s<]+/i);
     if (!match?.[0]) return null;
-    const cleaned = __stripEdgeChars(match[0], ".,;:!?'\"]");
+    const cleaned = stripEdgeChars(match[0], ".,;:!?'\"]");
     return cleaned.startsWith('http') ? cleaned : `https://${cleaned}`;
   }, [msg.deletedAt, msg.fileUrl, msg.content]);
 
@@ -569,7 +563,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
     return parts.map((part, index) => {
       if (!part) return null;
       if (/^(?:https?:\/\/|www\.)/i.test(part)) {
-        const cleanUrl = __stripEdgeChars(part, ".,;:!?'\"]");
+        const cleanUrl = stripEdgeChars(part, ".,;:!?'\"]");
         const trailing = part.slice(cleanUrl.length);
         const href = cleanUrl.startsWith('http') ? cleanUrl : `https://${cleanUrl}`;
         return (
@@ -1363,7 +1357,9 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                 let locData: any = null;
                 try {
                   locData = JSON.parse(msg.content.replace('[LOCATION_PIN]:', ''));
-                } catch {}
+                } catch {
+                  // Malformed content is ignored and the fallback is shown.
+                }
                 if (!locData) return null;
                 return (
                   <MobileChatLocationCard
@@ -1623,7 +1619,6 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                 </View>
               ) : null}
 
-
             </TouchableOpacity>
 
             {/* Overlapping Reaction Badge: Anchored cleanly to bubble bottom-right corner (synchronized with Web) */}
@@ -1779,7 +1774,6 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
   );
 });
 
-
 export interface CircleChatFullscreenViewProps {
   circleId: string;
   circle: any;
@@ -1888,7 +1882,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [chatNotice, setChatNotice] = useState<{ message: string; variant: 'info' | 'error' } | null>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false);
-  const [, setConfirmRecallId] = useState<string | null>(null);
   const [clearChatError, setClearChatError] = useState<string | null>(null);
   const typingIndicatorEnabledRef = useRef<boolean>(true);
   const storeTypingIndicator = useCircleStore((s) =>
@@ -2023,7 +2016,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
   const handleOpenActionMenu = useCallback((msg: any, pageY?: number, isSenderMe?: boolean) => {
     if (isSpecialSystemMessage(msg)) return;
-    setConfirmRecallId(null);
     setActiveActionMessage(msg);
     setActiveActionLayout({
       pageY: typeof pageY === 'number' && !Number.isNaN(pageY) ? pageY : 300,
@@ -2056,8 +2048,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [isLocatingChat, setIsLocatingChat] = useState(false);
 
   const flatListRef = useRef<FlatList<MobileChatListItem>>(null);
-
-
 
   const initSoundSettings = useMobileSoundStore((s) => s.initSoundSettings);
 
@@ -2108,7 +2098,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                   };
                   return false;
                 }
-              } catch {}
+              } catch {
+                // Malformed content is ignored and the fallback is shown.
+              }
             }
             return true;
           });
@@ -2147,7 +2139,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         content: `[CALENDAR_EVENT]:${JSON.stringify({ ...parsed, rsvps: payload.rsvps })}`,
                       };
                     }
-                  } catch {}
+                  } catch {
+                    // Malformed content is ignored and the fallback is shown.
+                  }
                 }
                 return m;
               }),
@@ -2384,7 +2378,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       try {
         const stored = await getStorageItem(`circle_${circleId}_read_receipts`);
         if (stored === 'false') return;
-      } catch {}
+      } catch {
+        // Storage can be blocked. The default then applies.
+      }
 
       const unreadMessages = messages.filter((m: any) => {
         const senderUserId = m.sender?.user?.id || m.sender?.userId;
@@ -2436,7 +2432,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         try {
           const stored = await getStorageItem(`circle_${circleId}_read_receipts`);
           if (stored === 'false') return;
-        } catch {}
+        } catch {
+          // Storage can be blocked. The default then applies.
+        }
         void sendMobileMessageRead(currentChannelId, msgId);
       })();
     }
@@ -2463,7 +2461,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       year: 'numeric',
     });
   }, [t.chat.today, t.chat.yesterday, locale]);
-
 
   // Locally hidden messages ("Xóa phía tôi" - CHT-11)
   const hiddenMessagesKey = currentChannelId && user?.id ? hiddenMessagesStorageKey(currentChannelId, user.id) : null;
@@ -2507,7 +2504,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
             }
             seenPollIds.add(data.pollId);
           }
-        } catch {}
+        } catch {
+          // Malformed content is ignored and the fallback is shown.
+        }
       } else if (content.startsWith('[CALENDAR_EVENT]:')) {
         try {
           const data = JSON.parse(content.replace('[CALENDAR_EVENT]:', '').trim());
@@ -2908,7 +2907,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const handleRecallMessage = async (msgId: string) => {
     setActiveActionMessage(null);
     setActiveActionLayout(null);
-    setConfirmRecallId(null);
     try {
       await recallMessage.mutateAsync(msgId);
       showChatNotice(t.chat.recallMessageSuccess, 'info');
@@ -3235,7 +3233,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     pinMessageMutation.mutate({ messageId, isPinned });
     setActiveActionMessage(null);
   };
-
 
   return (
     <KeyboardAvoidingView
@@ -4056,7 +4053,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         onRequestClose={() => {
           setActiveActionMessage(null);
           setActiveActionLayout(null);
-          setConfirmRecallId(null);
         }}
       >
         <TouchableOpacity
@@ -4072,7 +4068,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
           onPress={() => {
             setActiveActionMessage(null);
             setActiveActionLayout(null);
-            setConfirmRecallId(null);
           }}
         >
           {Boolean(activeActionMessage) && (() => {
@@ -4140,7 +4135,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         handleReact(activeActionMessage.id, emoji);
                         setActiveActionMessage(null);
                         setActiveActionLayout(null);
-                        setConfirmRecallId(null);
                       }}
                       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                       style={styles.actionEmojiBtn}
@@ -4155,7 +4149,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       setTargetReactMessageId(activeActionMessage.id);
                       setActiveActionMessage(null);
                       setActiveActionLayout(null);
-                      setConfirmRecallId(null);
                       setIsFullEmojiModalVisible(true);
                     }}
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
@@ -4235,7 +4228,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     let locData: any = null;
                     try {
                       locData = JSON.parse(rawContent.replace('[LOCATION_PIN]:', ''));
-                    } catch {}
+                    } catch {
+                      // Malformed content is ignored and the fallback is shown.
+                    }
                     if (!locData) return null;
                     return (
                       <>
@@ -4247,7 +4242,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                             Linking.openURL(url).catch(() => showChatNotice(t.chat.openLinkError, 'error'));
                             setActiveActionMessage(null);
                             setActiveActionLayout(null);
-                            setConfirmRecallId(null);
                           }}
                           style={styles.contextMenuItem}
                         >
@@ -4265,7 +4259,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                             triggerSendHaptic();
                             setActiveActionMessage(null);
                             setActiveActionLayout(null);
-                            setConfirmRecallId(null);
                             showChatNotice(ok ? t.chat.copiedNotice : t.common.copyFailed, ok ? 'info' : 'error');
                           }}
                           style={styles.contextMenuItem}
@@ -4288,7 +4281,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         const targetUrl = activeActionMessage.fileUrl;
                         setActiveActionMessage(null);
                         setActiveActionLayout(null);
-                        setConfirmRecallId(null);
                         Share.share(Platform.OS === 'ios' ? { url: targetUrl } : { message: targetUrl }).catch(() => {});
                       }}
                       style={styles.contextMenuItem}
@@ -4309,7 +4301,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         triggerSendHaptic();
                         setActiveActionMessage(null);
                         setActiveActionLayout(null);
-                        setConfirmRecallId(null);
                         showChatNotice(ok ? t.chat.copiedNotice : t.common.copyFailed, ok ? 'info' : 'error');
                       }}
                       style={styles.contextMenuItem}
@@ -4330,7 +4321,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       setEditingMessage(null);
                       setActiveActionMessage(null);
                       setActiveActionLayout(null);
-                      setConfirmRecallId(null);
                     }}
                     style={styles.contextMenuItem}
                   >
@@ -4349,7 +4339,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         setReportMessageId(activeActionMessage.id);
                         setActiveActionMessage(null);
                         setActiveActionLayout(null);
-                        setConfirmRecallId(null);
                       }}>
                         <Flag size={16} color={colors.text} />
                         <Text style={[styles.contextMenuItemText, { color: colors.text }]}>{t.moderation.report}</Text>
@@ -4363,7 +4352,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       handleTogglePin(activeActionMessage.id, Boolean(activeActionMessage.isPinned));
                       setActiveActionMessage(null);
                       setActiveActionLayout(null);
-                      setConfirmRecallId(null);
                     }}
                     style={styles.contextMenuItem}
                   >
@@ -4388,7 +4376,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         const msgToEdit = activeActionMessage;
                         setActiveActionMessage(null);
                         setActiveActionLayout(null);
-                        setConfirmRecallId(null);
                         setReplyingMessage(null);
                         setEditingMessage(msgToEdit);
                         setMessageInput(msgToEdit.content || '');
@@ -4410,7 +4397,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       const msg = activeActionMessage;
                       setActiveActionMessage(null);
                       setActiveActionLayout(null);
-                      setConfirmRecallId(null);
                       setTargetDeleteMessage(msg);
                       setIsDeleteModalOpen(true);
                     }}
@@ -6054,10 +6040,3 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
 });
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
-}

@@ -24,4 +24,4 @@ The original index entry selected Cloudflare R2. The delivered system handles im
 
 - Documents that still name R2 as the primary store describe the earlier plan.
 - Several providers mean several credentials, quotas and failure modes.
-- The local volume supports one backend writer. Scaling out requires moving those files to object storage first.
+- Several backend processes on one server can share the local volume. Several servers need object storage, which the `CLOUDFLARE_R2_*` variables enable.

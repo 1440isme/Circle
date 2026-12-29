@@ -12,8 +12,9 @@ import {
 import { CallsService } from './calls.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { AuthUserData, CallType } from '@circle/types';
-
+import { initiateCallSchema, type InitiateCallInput } from '@circle/shared';
 import { CallsGateway } from './calls.gateway';
 
 @Controller()
@@ -43,30 +44,27 @@ export class CallsController {
   async initiateCall(
     @CurrentUser() user: AuthUserData,
     @Param('circleId') circleId: string,
-    @Body('callType') callType?: CallType,
+    @Body(new ZodValidationPipe(initiateCallSchema)) { callType }: InitiateCallInput,
   ) {
-    const result = await this.callsService.initiateCall(
-      user.id,
-      circleId,
-      callType || CallType.AUDIO,
-    );
+    const result = await this.callsService.initiateCall(user.id, circleId, callType as CallType);
 
-    // Broadcast to circle room so other online users receive the incoming call event
-    const callerParticipant = result.callSession.participants?.find(
-      (p: any) => p.member?.userId === user.id,
-    );
-    const callerProfile = callerParticipant?.member?.user?.profile || user.profile;
+    if (!result.isNewCall) return result;
+
+    const { callSession } = result;
+    const callerProfile =
+      callSession.participants.find((participant) => participant.member?.userId === user.id)?.member?.user?.profile ??
+      user.profile;
     await this.callsGateway.broadcastIncomingCall(circleId, {
-      callSessionId: result.callSession.id,
+      callSessionId: callSession.id,
       circleId,
-      circleName: result.callSession.circle?.name || 'Vòng tròn',
-      callType: result.callSession.callType,
+      circleName: callSession.circle?.name || 'Vòng tròn',
+      callType: callSession.callType,
       caller: {
         userId: user.id,
         displayName: callerProfile?.displayName || user.email?.split('@')[0] || 'Thành viên',
         avatarUrl: callerProfile?.avatarUrl || null,
       },
-      startedAt: result.callSession.startedAt,
+      startedAt: callSession.startedAt,
     });
 
     return result;
@@ -110,7 +108,8 @@ export class CallsController {
     @CurrentUser() user: AuthUserData,
     @Param('callSessionId') callSessionId: string,
   ) {
-    return this.callsService.joinCall(user.id, callSessionId);
+    const { participant } = await this.callsService.joinCall(user.id, callSessionId);
+    return participant;
   }
 
   /**
@@ -123,16 +122,7 @@ export class CallsController {
     @CurrentUser() user: AuthUserData,
     @Param('callSessionId') callSessionId: string,
   ) {
-    const result = await this.callsService.leaveCall(user.id, callSessionId);
-    if (result.isCallEnded) {
-      this.callsGateway.broadcastCallEnded(
-        result.circleId,
-        callSessionId,
-        result.endedAt || new Date().toISOString(),
-        result.summaryMessage,
-      );
-    }
-    return result;
+    return this.callsGateway.leaveAndBroadcast(user.id, callSessionId);
   }
 
   /**

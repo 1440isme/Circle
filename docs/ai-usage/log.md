@@ -11379,3 +11379,28 @@
   - The full desktop suite failed once with HTTP 429 because the suite itself reached the limit of 600 requests per minute. Fixed by sharding the CI step.
 - **Commit:** [`8d694b0`](https://github.com/1440isme/Circle/commit/8d694b0)
 - **PR:** [#302](https://github.com/1440isme/Circle/pull/302)
+
+---
+
+## AI-0361: Raise the call limit to 12, minimize calls, rework the video layout and close technical debt
+
+- **Date:** 2026-12-30
+- **Developer:** Trương Công Bình
+- **Tool:** Claude Code
+- **Model:** Claude Opus 5.6
+- **Related Issue:** #304 (TD-03, TD-07 to TD-14, Epic #25)
+- **Purpose:** Fix the call problems reported in user feedback and close the open technical debt listed in the register and the report.
+- **Prompt Summary:** Remove the limit of 6 members, make voice and video calls work minimized on Web and mobile, make the video fill the screen like common messengers, fix all technical debt, keep the limit at 12 members instead of adding an SFU.
+- **Files Affected:** packages/shared/src/calls, packages/shared/test/call-mesh.test.cjs, packages/types/src/index.ts, apps/backend/src/modules/calls, apps/backend/src/modules/health, apps/web/src/components/call, apps/web/src/hooks, apps/mobile/src/components/call, apps/mobile/src/contexts/CallContext.tsx, apps/mobile/modules/expo-native-pip, docker-compose.prod.yml, scripts/backup-database.sh, scripts/rollback.sh, .github/workflows/ci-cd.yml, tests/e2e, tests/performance, docs/architecture, docs/capabilities, docs/evidence
+- **AI-Generated Portion:** Call engine, call screens, tests, operations scripts, removal of unused code and documentation.
+- **Human Modifications:** Trương Công Bình reported the layout problems on an iPhone and decided to keep 12 members without an SFU. Code review by both engineers is pending.
+- **Verification Method:** Automated tests, eight browsers in one call, a relay-only call, a stress run with real `RTCPeerConnection` objects, screenshots for 1 to 8 members and a local rollback rehearsal. Not checked on real phones, and 12 members were only checked in the stress run.
+- **Official Source Checked:** Repository source, Apple documentation on the Metal Performance HUD, Meta and WhatsApp posts on group calls.
+- **Tests:** Backend Jest 612 passed and 4 skipped (integration tests without a database), integration 4/4 on PostgreSQL, shared 46/46, Web 5/5, mobile 23/23, API acceptance 66/66, type checks and lint. Call and sign-out browser tests pass on desktop and Pixel 7. The remaining browser tests and API acceptance ran before the last layout and signaling changes; CI repeats all of them.
+- **Security & License Check:** No new dependencies, 15 unused ones removed, `npm audit` reports 0. An endpoint that exposed member emails was removed. Rate limits are unchanged.
+- **AI Errors / Hallucinations Found:**
+  - The first version of the new call engine left some pairs unconnected when members joined at the same moment: 13 of 20 stress runs failed. Late answers were applied to newer offers. Offers and connections now carry ids, and 20 of 20 runs pass.
+  - The first new layout still had borders and letterboxing around each video. It was replaced after user feedback.
+  - Running both browser projects in parallel reached the limit of 600 requests per minute and gave false failures. The projects were run in smaller groups.
+- **Commit:** Pending
+- **PR:** Pending

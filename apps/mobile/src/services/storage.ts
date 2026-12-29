@@ -260,11 +260,6 @@ export function getBootstrapSnapshotSync(): MobileBootstrapSnapshot | null {
   return cachedBootstrapSnapshot;
 }
 
-export async function clearBootstrapSnapshot(): Promise<void> {
-  cachedBootstrapSnapshot = null;
-  await removeJsonCache(BOOTSTRAP_SNAPSHOT_KEY);
-}
-
 export async function getStorageItem(key: string): Promise<string | null> {
   return await getItem(key);
 }

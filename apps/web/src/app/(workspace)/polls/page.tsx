@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { CirclePollView } from '@/components/tools/CirclePollView';
 import { useCircleStore } from '@/stores/circle.store';
 import { useMyCirclesQuery } from '@/hooks/use-circle-queries';

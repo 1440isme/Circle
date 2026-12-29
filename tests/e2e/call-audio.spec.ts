@@ -58,10 +58,10 @@ for (const video of [false]) {
         }, {timeout:15000}).toBeGreaterThan(5);
         console.log('RTP', JSON.stringify(await measure()));
       }
-      await rooms[1].getByText('Rời phòng').click();
+      await rooms[1].getByRole('button', { name: 'Rời phòng' }).click();
       await expect(rooms[1]).toBeHidden();
       await expect(rooms[0].getByText('1 thành viên đang tham gia')).toBeVisible();
-      await rooms[0].getByText('Rời phòng').click();
+      await rooms[0].getByRole('button', { name: 'Rời phòng' }).click();
       await expect(rooms[0]).toBeHidden();
       for (const [i, p] of pages.entries()) {
         await expect(summaries[i]).toHaveCount(counts[i] + 1);

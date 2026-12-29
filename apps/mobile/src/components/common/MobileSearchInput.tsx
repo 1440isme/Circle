@@ -1,4 +1,3 @@
-import React from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Search, X } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';

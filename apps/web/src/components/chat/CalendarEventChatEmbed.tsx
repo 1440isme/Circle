@@ -8,7 +8,6 @@ import {
   Clock,
   MapPin,
   Bell,
-  Lock,
   Repeat,
   FileText,
   ArrowRight,
@@ -252,19 +251,13 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
     : null;
 
   // Reminder format
-  let reminderStr: string | null = null;
   if (eventData.reminderTime) {
     const remDate = new Date(eventData.reminderTime);
     const diffMinutes = Math.round((startDate.getTime() - remDate.getTime()) / (60 * 1000));
     if (diffMinutes > 0) {
       if (diffMinutes >= 1440) {
-        const days = Math.round(diffMinutes / 1440);
-        reminderStr = t.collab.remindDaysBefore.replace('{count}', String(days));
       } else if (diffMinutes >= 60) {
-        const hours = Math.round(diffMinutes / 60);
-        reminderStr = t.collab.remindHoursBefore.replace('{count}', String(hours));
       } else {
-        reminderStr = t.collab.remindMinutesBefore.replace('{count}', String(diffMinutes));
       }
     }
   }

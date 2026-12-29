@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { AuthResponseData, AuthTokens, AuthUserData } from '@circle/types';
+import { AuthTokens, AuthUserData } from '@circle/types';
 import { clearAuthStorage, getStoredTokens, getStoredUser, saveTokens, saveUser } from '../lib/auth-storage';
 import { getCurrentUserApi, logoutApi } from '../lib/auth';
 import { revokeWebPushOnLogout } from '../lib/web-push';
