@@ -183,10 +183,6 @@ export const MobileCreateEventModal: React.FC<MobileCreateEventModalProps> = ({
     } else {
       setActivePickerTarget(target);
       setIsEndRepeatPickerOpen(false);
-
-      if (target === 'start_date') {
-      } else if (target === 'end_date') {
-      }
     }
   };
 

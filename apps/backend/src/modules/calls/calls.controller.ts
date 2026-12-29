@@ -13,7 +13,7 @@ import { CallsService } from './calls.service';
 import { JwtAuthGuard } from '../../common/guards/jwt-auth.guard';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
-import { AuthUserData, CallType } from '@circle/types';
+import { AuthUserData, CallType, type CallSessionDetailEntity } from '@circle/types';
 import { initiateCallSchema, type InitiateCallInput } from '@circle/shared';
 import { CallsGateway } from './calls.gateway';
 
@@ -47,10 +47,11 @@ export class CallsController {
     @Body(new ZodValidationPipe(initiateCallSchema)) { callType }: InitiateCallInput,
   ) {
     const result = await this.callsService.initiateCall(user.id, circleId, callType as CallType);
+    if (result.isNewCall) await this.announceCall(user, circleId, result.callSession);
+    return result;
+  }
 
-    if (!result.isNewCall) return result;
-
-    const { callSession } = result;
+  private async announceCall(user: AuthUserData, circleId: string, callSession: CallSessionDetailEntity) {
     const callerProfile =
       callSession.participants.find((participant) => participant.member?.userId === user.id)?.member?.user?.profile ??
       user.profile;
@@ -66,8 +67,6 @@ export class CallsController {
       },
       startedAt: callSession.startedAt,
     });
-
-    return result;
   }
 
   /**

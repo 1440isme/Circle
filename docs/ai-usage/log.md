@@ -11402,5 +11402,6 @@
   - The first version of the new call engine left some pairs unconnected when members joined at the same moment: 13 of 20 stress runs failed. Late answers were applied to newer offers. Offers and connections now carry ids, and 20 of 20 runs pass.
   - The first new layout still had borders and letterboxing around each video. It was replaced after user feedback.
   - Running both browser projects in parallel reached the limit of 600 requests per minute and gave false failures. The projects were run in smaller groups.
+  - The script that removed unused state left empty `if` blocks in two files, and SonarCloud failed the first pull request run. The blocks are removed.
 - **Commit:** [`2a493a1`](https://github.com/1440isme/Circle/commit/2a493a1)
 - **PR:** [#305](https://github.com/1440isme/Circle/pull/305)

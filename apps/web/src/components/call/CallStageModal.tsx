@@ -251,7 +251,7 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({ callSession, onC
           className="fixed inset-0 z-[80] flex h-[100dvh] flex-col bg-circle-dark-canvas text-white outline-none animate-fadeIn"
         >
           {!call.failure && (
-            <div className="absolute inset-0" onClick={() => setControlsHidden(canHideControls && !areControlsHidden)}>
+            <div className="absolute inset-0">
               <div className="absolute inset-x-0" style={isFullBleed ? { top: 0, bottom: 0 } : bars}>
                 <CallGrid
                   members={stageMembers}
@@ -259,6 +259,14 @@ export const CallStageModal: React.FC<CallStageModalProps> = ({ callSession, onC
                   labelInset={isFullBleed ? bars : undefined}
                 />
               </div>
+              {canHideControls && (
+                <button
+                  type="button"
+                  aria-label={isHidingControls ? t.calls.showControls : t.calls.hideControls}
+                  onClick={() => setControlsHidden(!areControlsHidden)}
+                  className="absolute inset-0 cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-circle-dark-primary"
+                />
+              )}
               {isOneToOne && <CallSelfView member={localMember} top={header.height} />}
             </div>
           )}

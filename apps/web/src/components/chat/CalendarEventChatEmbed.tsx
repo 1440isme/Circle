@@ -250,18 +250,6 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
       })
     : null;
 
-  // Reminder format
-  if (eventData.reminderTime) {
-    const remDate = new Date(eventData.reminderTime);
-    const diffMinutes = Math.round((startDate.getTime() - remDate.getTime()) / (60 * 1000));
-    if (diffMinutes > 0) {
-      if (diffMinutes >= 1440) {
-      } else if (diffMinutes >= 60) {
-      } else {
-      }
-    }
-  }
-
   const isCancelled = Boolean(eventData.isCancelled || eventData.action === 'CANCELLED' || eventData.action === 'DELETED');
   const isStarted = new Date(eventData.startTime) <= new Date();
   const isEnded = (eventData.endTime ? new Date(eventData.endTime).getTime() : new Date(eventData.startTime).getTime()) <= Date.now();
