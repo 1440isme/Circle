@@ -11395,12 +11395,12 @@
 - **AI-Generated Portion:** Call engine, call screens, tests, operations scripts, removal of unused code and documentation.
 - **Human Modifications:** Trương Công Bình reported the layout problems on an iPhone and decided to keep 12 members without an SFU. Code review by both engineers is pending.
 - **Verification Method:** Automated tests, eight browsers in one call, a relay-only call, a stress run with real `RTCPeerConnection` objects, screenshots for 1 to 8 members and a local rollback rehearsal. Not checked on real phones, and 12 members were only checked in the stress run.
-- **Official Source Checked:** Repository source, Apple documentation on the Metal Performance HUD, Meta and WhatsApp posts on group calls.
+- **Official Source Checked:** Repository source, Apple documentation on the Metal Performance HUD, a Meta engineering talk on group call routing (search summary).
 - **Tests:** Backend Jest 612 passed and 4 skipped (integration tests without a database), integration 4/4 on PostgreSQL, shared 46/46, Web 5/5, mobile 23/23, API acceptance 66/66, type checks and lint. Call and sign-out browser tests pass on desktop and Pixel 7. The remaining browser tests and API acceptance ran before the last layout and signaling changes; CI repeats all of them.
 - **Security & License Check:** No new dependencies, 15 unused ones removed, `npm audit` reports 0. An endpoint that exposed member emails was removed. Rate limits are unchanged.
 - **AI Errors / Hallucinations Found:**
   - The first version of the new call engine left some pairs unconnected when members joined at the same moment: 13 of 20 stress runs failed. Late answers were applied to newer offers. Offers and connections now carry ids, and 20 of 20 runs pass.
   - The first new layout still had borders and letterboxing around each video. It was replaced after user feedback.
   - Running both browser projects in parallel reached the limit of 600 requests per minute and gave false failures. The projects were run in smaller groups.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`2a493a1`](https://github.com/1440isme/Circle/commit/2a493a1)
+- **PR:** [#305](https://github.com/1440isme/Circle/pull/305)
