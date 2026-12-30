@@ -642,11 +642,13 @@ export function useCalendarEventDetailQuery(
       if (!isMounted || !socket) return;
       activeSocket = socket;
       socket.on('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+      socket.on('circle:calendar-event-updated', handleRsvpUpdated);
     });
 
     return () => {
       isMounted = false;
       activeSocket?.off('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+      activeSocket?.off('circle:calendar-event-updated', handleRsvpUpdated);
     };
   }, [circleId, eventId, enabled, queryClient]);
 

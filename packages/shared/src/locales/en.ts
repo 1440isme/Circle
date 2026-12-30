@@ -248,7 +248,7 @@ export const en: TranslationDictionary = {
   },
   common: {
     appName: 'CIRCLE',
-    appVersion: 'Version 1.1.2',
+    appVersion: 'Version 1.2.0',
     searchPlaceholder: 'Search messages, memories, events...',
     loading: 'Loading...',
     save: 'Save',
@@ -1585,7 +1585,8 @@ export const en: TranslationDictionary = {
     todayGroup: 'Today',
     rsvpGoing: 'Going',
     rsvpMaybe: 'Maybe',
-    rsvpDeclined: 'Decline',
+    rsvpDeclined: 'Busy',
+    rsvpSelectedLabel: 'Selected: {status}',
     albumTitle: 'Media, files & links',
     wheelSpinning: 'Wheel is spinning...',
     reactionUpdated: 'Reaction updated',

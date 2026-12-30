@@ -80,6 +80,7 @@ import {
   respondCalendarEventRsvpApi,
 } from '../../services/circle-tools.service';
 import { getSocket } from '../../services/socket';
+import { CIRCLE_KEYS } from '../../hooks/use-circle-queries';
 import { CalendarEventEntity, CalendarEventRsvpEntity, CalendarEventType, EventRsvpStatus } from '@circle/types';
 import { MOBILE_PALETTE } from '../../constants/theme';
 
@@ -1565,8 +1566,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void loadEvents();
       void loadAllSearchEvents();
-      void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
-      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
+      void queryClient.invalidateQueries({
+        queryKey: [...CIRCLE_KEYS.all, circleId, 'calendar-events'],
+      });
       void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
       void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err: any) {
@@ -3033,8 +3035,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void loadEvents();
       void loadAllSearchEvents();
-      void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
-      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
+      void queryClient.invalidateQueries({
+        queryKey: [...CIRCLE_KEYS.all, circleId, 'calendar-events', targetEvent.id],
+      });
       void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
       void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err: any) {
@@ -3137,8 +3140,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void loadEvents();
       void loadAllSearchEvents();
-      void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
-      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
+      void queryClient.invalidateQueries({
+        queryKey: [...CIRCLE_KEYS.all, circleId, 'calendar-events', detailEvent.id],
+      });
       void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
       void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err: any) {
@@ -3910,7 +3914,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   {[
                     {
                       status: EventRsvpStatus.YES,
-                      label: getUiExt(locale).going,
+                      label: t.collab.rsvpGoing,
                       rsvps: yesRsvps,
                       percent: totalRsvps > 0 ? Math.round((yesRsvps.length / totalRsvps) * 100) : 0,
                       bgColor: isDark ? 'rgba(52, 211, 153, 0.12)' : MOBILE_PALETTE.token_ECFDF5,
@@ -3921,7 +3925,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     },
                     {
                       status: EventRsvpStatus.MAYBE,
-                      label: getUiExt(locale).maybe3,
+                      label: t.collab.rsvpMaybe,
                       rsvps: maybeRsvps,
                       percent: totalRsvps > 0 ? Math.round((maybeRsvps.length / totalRsvps) * 100) : 0,
                       bgColor: isDark ? 'rgba(251, 191, 36, 0.12)' : MOBILE_PALETTE.token_FFFBEB,
@@ -3932,7 +3936,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     },
                     {
                       status: EventRsvpStatus.NO,
-                      label: getUiExt(locale).busy,
+                      label: t.collab.rsvpDeclined,
                       rsvps: noRsvps,
                       percent: totalRsvps > 0 ? Math.round((noRsvps.length / totalRsvps) * 100) : 0,
                       bgColor: isDark ? 'rgba(248, 113, 113, 0.12)' : MOBILE_PALETTE.dangerWash,
@@ -4046,19 +4050,19 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           const rsvpFilterTabs: MobileSheetFilterTab[] = [
             {
               key: 'yes',
-              label: getUiExt(locale).going,
+              label: t.collab.rsvpGoing,
               count: yesRsvps.length,
               emptyMessage: getUiExt(locale).noMembersSelectedThisOption,
             },
             {
               key: 'maybe',
-              label: getUiExt(locale).maybe3,
+              label: t.collab.rsvpMaybe,
               count: maybeRsvps.length,
               emptyMessage: getUiExt(locale).noMembersSelectedThisOption,
             },
             {
               key: 'no',
-              label: getUiExt(locale).busy,
+              label: t.collab.rsvpDeclined,
               count: noRsvps.length,
               emptyMessage: getUiExt(locale).noMembersSelectedThisOption,
             },
@@ -4072,9 +4076,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
           const rsvpCustomItems: MobileSheetMemberItem[] = [
             ...[
-              { list: yesRsvps, tabKey: 'yes', badgeLabel: getUiExt(locale).going },
-              { list: maybeRsvps, tabKey: 'maybe', badgeLabel: getUiExt(locale).maybe3 },
-              { list: noRsvps, tabKey: 'no', badgeLabel: getUiExt(locale).busy },
+              { list: yesRsvps, tabKey: 'yes', badgeLabel: t.collab.rsvpGoing },
+              { list: maybeRsvps, tabKey: 'maybe', badgeLabel: t.collab.rsvpMaybe },
+              { list: noRsvps, tabKey: 'no', badgeLabel: t.collab.rsvpDeclined },
             ].flatMap(({ list, tabKey, badgeLabel }) =>
               list.map((r, idx): MobileSheetMemberItem => {
                 const isMe = r.userId === user?.id;
@@ -4550,6 +4554,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
       try {
         await respondCalendarEventRsvpApi(circleId, ev.id, { status, occurrenceDate: occKey });
+        void queryClient.invalidateQueries({
+          queryKey: [...CIRCLE_KEYS.all, circleId, 'calendar-events', ev.id],
+        });
         void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
         void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
       } catch (err: any) {
@@ -4911,9 +4918,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                               disabled={isCancelled || group.isPast}
                               onSelect={(status) => handleScheduleCardRsvp(ev, status, group.dateObj)}
                               labels={{
-                                yes: getUiExt(locale).going,
-                                maybe: getUiExt(locale).maybe3,
-                                no: getUiExt(locale).busy,
+                                yes: t.collab.rsvpGoing,
+                                maybe: t.collab.rsvpMaybe,
+                                no: t.collab.rsvpDeclined,
                               }}
                               showTopDivider
                             />

@@ -267,21 +267,6 @@ jobs:
           trap 'rm -f ~/.ssh/deploy_key' EXIT
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           [[ "$VPS_DEPLOY_PATH" =~ ^/[a-zA-Z0-9._/-]+$ ]] || exit 1
-          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" \
-            bash -se -- "$VPS_DEPLOY_PATH" "$GITHUB_SHA" <<'REMOTE'
-          set -euo pipefail
-          cd "$1"
-          test "$(git branch --show-current)" = main
-          git diff --quiet HEAD --
-          git pull --ff-only origin main
-          test "$(git rev-parse HEAD)" = "$2"
-          compose() { docker compose -f docker-compose.prod.yml "$@"; }
-          # Keep the running version and its data, so scripts/rollback.sh can restore both.
-          running=$(docker inspect -f '{{.Image}}' circle-prod-backend 2>/dev/null || true)
-          if [ -n "$running" ]; then docker tag "$running" circle-backend:previous; fi
-          ./scripts/backup-database.sh
-          compose up -d --build --wait --wait-timeout 180 --no-deps backend coturn
-          compose exec -T backend curl -fsS http://127.0.0.1:4000/api/v1/health
-          compose ps backend coturn
-          printf 'Deployment completed for %s at %s\n' "$2" "$(date -u +%FT%TZ)"
-          REMOTE
+          [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          ssh -n -o BatchMode=yes -o StrictHostKeyChecking=yes -i ~/.ssh/deploy_key "${VPS_USER}@${VPS_HOST}" \
+            "set -euo pipefail && cd '$VPS_DEPLOY_PATH' && test \"\$(git branch --show-current)\" = main && git diff --quiet HEAD -- && git pull --ff-only origin main && test \"\$(git rev-parse HEAD)\" = '$GITHUB_SHA' && ./scripts/deploy-vps.sh '$GITHUB_SHA'"
