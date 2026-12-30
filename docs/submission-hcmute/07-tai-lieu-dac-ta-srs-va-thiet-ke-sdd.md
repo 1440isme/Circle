@@ -1,6 +1,6 @@
 # 07. Đặc tả yêu cầu và thiết kế CIRCLE
 
-Phiên bản đối chiếu [e3602e52](https://github.com/1440isme/Circle/tree/e3602e521f95442ca81a2e0b16c3dc80320ca95a). Mã UC theo [danh mục tình huống sử dụng](../requirements/use-cases.md). Mã YC và KT lần lượt thuộc Bảng 3.2 và 6.2 của báo cáo. Một YC có thể liên quan đến nhiều UC. Dấu – chỉ nghiệp vụ chưa tách thành dòng riêng trong 15 yêu cầu tiêu biểu. Mỗi UC có hai tình huống nghiệm thu, A cho luồng chính và B cho ngoại lệ hoặc điều kiện biên.
+Đặc tả và thiết kế đầy đủ nằm ở Chương 3 và Chương 4 của [báo cáo tiểu luận](../thesis/BaoCao-TLCN-CIRCLE.docx). Trang này đối chiếu từng use case với mã nguồn tại commit [e3602e52](https://github.com/1440isme/Circle/tree/e3602e521f95442ca81a2e0b16c3dc80320ca95a). Mã UC theo [danh mục tình huống sử dụng](../requirements/use-cases.md). Mã YC là mã yêu cầu của lần đối chiếu đó, không phải mã user story trong báo cáo. Một YC có thể liên quan đến nhiều UC. Dấu – chỉ nghiệp vụ chưa tách thành dòng riêng trong 15 yêu cầu tiêu biểu. Mỗi UC có hai tình huống nghiệm thu, A cho luồng chính và B cho ngoại lệ hoặc điều kiện biên.
 
 ## 1. Từ yêu cầu đến mã nguồn
 
@@ -152,8 +152,10 @@ Web được triển khai tự động trên Vercel. Cấu hình trong `docker-c
 
 | Sơ đồ | Vị trí kiểm tra | Nội dung đối chiếu |
 | --- | --- | --- |
-| Ngữ cảnh, Hình 4.1 | apps/web, apps/mobile và modules/auth | Điểm truy cập của người dùng và xác thực tài khoản. |
+| Ngữ cảnh, Hình 4.1 | apps/web, apps/mobile và modules/auth | Điểm truy cập của người dùng và các dịch vụ bên ngoài. |
 | Thành phần, Hình 4.2 | apps/backend/src/app.module.ts và thư mục modules | Đăng ký các phân hệ và dịch vụ dùng chung. |
-| Dữ liệu, Hình 4.3 | apps/backend/prisma/schema.prisma | Các khóa và quan hệ của CircleMember, Channel, Message, MomentVisibility. |
-| Tuần tự, Hình 4.4 | chat.controller.ts, chat.service.ts và chat.gateway.ts trong modules/chat | Điểm nhận yêu cầu, hàm sendMessage và hàm broadcastNewMessage. |
-| Triển khai, Hình 4.5 | docker-compose.prod.yml và trạng thái Vercel trên GitHub | Định tuyến theo tên miền, mạng nội bộ và vùng lưu trữ. |
+| Dữ liệu, Hình 4.3 và 4.4 | apps/backend/prisma/schema.prisma | Các thực thể, khóa và quan hệ. |
+| Tuần tự gửi tin, Hình 4.5 | modules/chat | Điểm nhận yêu cầu, hàm sendMessage và hàm broadcastNewMessage. |
+| Tuần tự gọi nhóm, Hình 4.6 | modules/calls | Các sự kiện call và webrtc:signal. |
+| Tuần tự chia sẻ khoảnh khắc, Hình 4.7 | modules/moments | Tạo bài, kiểm tra phạm vi hiển thị và xử lý ảnh ở nền. |
+| Triển khai, Hình 4.8 | docker-compose.prod.yml và trạng thái Vercel trên GitHub | Định tuyến theo tên miền, mạng nội bộ và vùng lưu trữ. |

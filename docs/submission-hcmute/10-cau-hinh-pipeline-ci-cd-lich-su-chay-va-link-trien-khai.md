@@ -1,70 +1,98 @@
-**CẤU HÌNH PIPELINE CI/CD, LỊCH SỬ CHẠY VÀ MÔI TRƯỜNG TRIỂN KHAI**
+**CẤU HÌNH PIPELINE, LỊCH SỬ TRIỂN KHAI VÀ MÔI TRƯỜNG**
 
-**1. Cấu hình pipeline**
+Nội dung trích từ Chương 7 và Phụ lục G của [báo cáo tiểu luận](../thesis/BaoCao-TLCN-CIRCLE.docx), cập nhật ngày 31/12/2026.
 
-Quy trình được định nghĩa tại [`.github/workflows/ci-cd.yml`](../../.github/workflows/ci-cd.yml) và chạy khi có thay đổi trên PR hoặc trên các nhánh được cấu hình.
+## Chương 7. Triển khai CI/CD và vận hành
 
-| STT | Chặng | Nội dung | Điều kiện |
+### 7.1. Pipeline CI/CD
+
+Nhóm sử dụng GitHub Actions để kiểm tra thay đổi khi mở PR và khi cập nhật các nhánh được cấu hình. Pipeline gồm sáu chặng chính và chặng 3b, khai báo trong tệp ci-cd.yml (Hình 7.1). Sau khi kiểm tra tính toàn vẹn, bốn chặng 2, 3, 3b và 5 chạy song song. Cách chia chặng dựa trên mô hình quy trình triển khai của Humble và Farley [13].
+
+**Bảng 7.1. Các chặng của pipeline**
+
+| STT | Chặng | Công cụ | Điều kiện qua chặng |
 | --- | --- | --- | --- |
-| 1 | Kiểm tra ban đầu | Kiểm tra liên kết tài liệu và quét bí mật trong tệp được Git theo dõi. | Luôn chạy |
-| 2 | Kiểm tra kiểu và quy ước | TypeScript và ESLint. | Sau chặng 1 |
-| 3 | Kiểm thử | Jest cho gói dùng chung và máy chủ, lưu báo cáo độ phủ. | Sau chặng 1 |
-| 4 | Xây dựng | Biên dịch máy chủ, Web và gói dùng chung. | Sau chặng 2 và 3 |
-| 5 | Kiểm tra thư viện | `npm audit`. | Sau chặng 1 |
-| 6 | Triển khai | Kết nối SSH và chạy Docker Compose trên máy chủ. | Chỉ trên `main`, sau chặng 4 và 5 |
+| 1 | Integrity & Secrets | Script kiểm tra của dự án | Liên kết tài liệu hợp lệ, không có secret trong mã nguồn. |
+| 2 | Typecheck & Lint | TypeScript, ESLint | 0 lỗi kiểu, 0 lỗi và 0 cảnh báo lint. |
+| 3 | Unit & Integration Tests | Jest, Node.js test runner, PostgreSQL | 100% test pass, lưu báo cáo độ phủ. |
+| 3b | API Acceptance & E2E | Node.js, Socket.IO, Playwright | 100% test pass với PostgreSQL và Redis riêng. |
+| 4 | Production Build | npm, Next.js | Chặng 2, 3 và 3b đạt, build thành công. |
+| 5 | Security Audit | npm audit | 0 lỗ hổng ở mọi mức trong thư viện phụ thuộc. |
+| 6 | Deploy to VPS | SSH, Docker Compose | Chặng 4 và 5 đạt, chỉ chạy trên main, container ở trạng thái healthy. |
 
-PR [#298](https://github.com/1440isme/Circle/pull/298) bổ sung chặng 3b chạy song song với chặng 3. Chặng này khởi động PostgreSQL, Redis, máy chủ và Web với dữ liệu tạm, sau đó chạy 65 tình huống nghiệm thu API và 34 lượt Playwright. Chặng 4 chỉ bắt đầu khi chặng 3b đạt. [Lượt 51938827577](https://github.com/1440isme/Circle/actions/runs/51938827577) đã đạt cả năm chặng kiểm tra và chặng 3b. PR đã hợp nhất vào `develop`. Bảng trên liệt kê sáu chặng chính, chưa tách riêng chặng 3b.
+Hai phần của hệ thống được triển khai theo hai cách. Vercel theo dõi repository, tự xây dựng và triển khai Web khi có commit mới. Đối với máy chủ, chặng 6 kết nối VPS qua SSH, sao lưu cơ sở dữ liệu, giữ lại image đang chạy rồi mới dựng phiên bản mới bằng Docker Compose. Vì vậy, việc chặng xây dựng hoàn tất mới xác nhận mã nguồn biên dịch được. Để xác định phiên bản đã phục vụ người dùng, nhóm kiểm tra trạng thái triển khai của từng phần. Production Build chỉ bắt đầu khi các chặng kiểm tra đều đạt.
 
-Ứng dụng Web được triển khai riêng trên Vercel. Vercel tự xây dựng và triển khai khi có commit mới, không đi qua chặng 6. Chặng 6 chỉ áp dụng cho các dịch vụ trên VPS.
+### 7.2. Số liệu vận hành pipeline
 
-**2. Lịch sử chạy**
+Nhóm tổng hợp các lượt chạy của riêng tệp ci-cd.yml từ ngày 06/12 đến ngày 30/12/2026. Mỗi mã lượt chạy được tính một lần. Các quy trình kiểm tra tài liệu, nhật ký AI và phân tích SonarQube Cloud độc lập được loại khỏi mẫu thống kê. Số liệu gồm cả các lượt chạy của PR số 298, 302, 303, 305, 307, 308 và 309.
 
-Số liệu lấy từ GitHub Actions ngày 26/12/2026, chỉ tính quy trình `ci-cd.yml`. Quy trình có lượt chạy đầu tiên ngày 06/12/2026. Bảng dưới gồm cả các lượt của PR số 298.
+**Bảng 7.2. Số liệu vận hành pipeline**
 
-| Chỉ số | Kết quả |
-| --- | --- |
-| Tổng số lượt chạy | 191 |
-| Thành công | 182, tương ứng 95,29% |
-| Thất bại | 9 |
-| Riêng kỳ 06/12 đến 20/12/2026 | 172/176, tương ứng 97,73% |
-| Thời gian chạy trung vị của lượt thành công, đến ngày 23/12 | 4,4 phút |
-
-**Triển khai Web trên Vercel**
-
-Số liệu lấy từ trạng thái Vercel gắn với commit trên GitHub, từ ngày 06/12 đến ngày 23/12/2026. [Danh sách từng lượt](../evidence/cicd/vercel-deployments.csv).
-
-| Chỉ số | Kết quả |
-| --- | --- |
-| Lượt triển khai hoàn tất | 147, gồm 4 lượt cho mã trên `main`, còn lại là bản xem trước của `develop` và các nhánh PR |
-| Bỏ qua vì không ảnh hưởng đến Web | 11 |
-| Đã hủy, lỗi | 7 và 2 |
-| Từ lúc hợp nhất vào `develop` đến khi bản xem trước sẵn sàng | Trung vị 2,4 phút, tối đa 14,0 phút (24 lần) |
-| Từ lúc hợp nhất vào `main` đến khi triển khai hoàn tất | 105,0, 27,2, 2,6 và 2,5 phút theo thứ tự thời gian |
-
-**Các lượt chạy GitHub Actions trên nhánh main**
-
-| Mã lượt chạy | Thời điểm (UTC) | Commit | Kết quả | Bước triển khai qua SSH |
-| --- | --- | --- | --- | --- |
-| [47664108840](https://github.com/1440isme/Circle/actions/runs/47664108840) | 06/12/2026 14:59 | 40c8df7d | Thành công | Bỏ qua |
-| [48092081375](https://github.com/1440isme/Circle/actions/runs/48092081375) | 08/12/2026 15:19 | c8a71c31 | Thành công | Bỏ qua |
-| [49579052020](https://github.com/1440isme/Circle/actions/runs/49579052020) | 15/12/2026 15:40 | c0640f2e | Thành công | Bỏ qua |
-| [50605100561](https://github.com/1440isme/Circle/actions/runs/50605100561) | 20/12/2026 09:02 | a70d2edf | Thành công | Bỏ qua |
-
-Ở cả bốn lượt, cấu hình truy cập máy chủ chưa đầy đủ nên bước SSH không thực thi. Vì vậy, máy chủ API chưa có lượt triển khai tự động nào. Thời gian chạy ở trên là thời gian kiểm tra và xây dựng, không phải thời gian từ commit đến khi API sẵn sàng. Cấu hình truy cập máy chủ, gồm cả `VPS_KNOWN_HOSTS`, được bổ sung sau lượt chạy cuối cùng. Triển khai tự động lên VPS sẽ được xác nhận ở lần phát hành tiếp theo.
-
-**3. Môi trường công khai**
-
-| Dịch vụ | Địa chỉ | Kiểm tra ngày 26/12/2026 |
+| Metric | Cam kết | Kết quả |
 | --- | --- | --- |
-| Ứng dụng Web | https://joincircle.live | HTTP 200 |
-| Cổng quản trị | https://joincircle.live/admin | Yêu cầu đăng nhập bằng tài khoản quản trị |
-| Kiểm tra trạng thái máy chủ | https://api.joincircle.live/api/v1/health | Trạng thái ok, PostgreSQL và Redis hoạt động |
-| Bản cài di động | https://github.com/1440isme/Circle/releases | Phiên bản 1.1.2 |
+| Số chặng của pipeline | ≥ 6 | 6 chặng chính và chặng 3b |
+| Tỷ lệ lượt chạy thành công | ≥ 90% | 93,90% (200/213 lượt) |
+| Số lần triển khai tự động | ≥ 10 | 147 (Web, trên Vercel) và 1 (API, trên VPS) |
+| Thời gian từ commit đến khi lên staging | ≤ 15 phút | Trung vị 2,4 phút, tối đa 14,0 phút (Web, 24 lần hợp nhất vào develop). API mất 9 phút 52 giây |
+| Giám sát sau triển khai | Monitoring và cảnh báo | Endpoint /api/v1/health và quy trình uptime.yml. Lượt chạy theo lịch 52753455531 trên nhánh main thành công |
 
-Máy chủ hiện hành được khởi động ngày 20/12/2026 theo thời gian hoạt động mà đường dẫn kiểm tra trả về. Lần khởi động này không đi qua chặng 6 của pipeline.
+### 7.3. Quản lý secret, phiên bản và rollback
 
-**4. Khôi phục và giám sát**
+Nhóm tách cấu hình môi trường khỏi mã nguồn. Các giá trị dùng để kết nối máy chủ được cung cấp qua cơ chế quản lý secret của GitHub Actions. Tệp cấu hình mẫu chỉ mô tả tên biến và cách thiết lập. Khi bàn giao môi trường, người quản lý cấp quyền riêng cho người phụ trách.
 
-- **Khôi phục phiên bản:** xác định commit ổn định gần nhất, sao lưu cơ sở dữ liệu, kiểm tra tính tương thích của các bước di trú, chuyển mã nguồn về commit đó rồi dựng lại bằng `docker-compose.prod.yml`. Quy trình này chưa được diễn tập có biên bản.
-- **Kiểm tra sức khỏe:** các container có cấu hình healthcheck và tự khởi động lại. Đường dẫn `/api/v1/health` kiểm tra PostgreSQL và Redis.
-- **Cảnh báo:** tệp [`uptime.yml`](../../.github/workflows/uptime.yml) kiểm tra Web và API theo lịch, mở Issue khi có sự cố. Cơ chế chỉ bắt đầu hoạt động sau khi tệp được hợp nhất vào nhánh mặc định. Hiện chưa có nhật ký cảnh báo.
+Đối với phiên bản 1.1.2, nhóm đối chiếu mã a70d2edf trên main với PR số 287. Từ PR số 305, việc sao lưu và rollback được viết thành script. Script backup-database.sh kiểm tra bản sao lưu trước khi lưu và giữ năm bản gần nhất. Script rollback.sh đưa máy chủ về image chạy trước đó, giữ nguyên dữ liệu hiện tại hoặc khôi phục dữ liệu từ một bản sao lưu.
+
+Ngày 29/12/2026, nhóm diễn tập trên bản sao cục bộ của môi trường vận hành với 76 tài khoản thử nghiệm. Việc quay về phiên bản 1.1.2 mất 6 giây khi giữ dữ liệu hiện tại và 7 giây khi khôi phục cả dữ liệu, chưa tính thời gian dựng image. Sau khi rollback, người vận hành vẫn cần kiểm tra đăng nhập, truy cập nhóm và gửi tin trên hai thiết bị.
+
+### 7.4. Giám sát sau triển khai
+
+Điểm kiểm tra GET /api/v1/health truy vấn PostgreSQL và Redis, trả mã HTTP 503 khi một trong hai dịch vụ ngừng hoạt động. Docker dùng đường dẫn riêng /api/v1/health/live, nên máy chủ không bị khởi động lại khi Redis gián đoạn và tự kết nối lại khi Redis hoạt động trở lại. Hai thay đổi này có từ phiên bản 1.2.0. Tệp uptime.yml kiểm tra Web, cơ sở dữ liệu và Redis mỗi 15 phút, mở Issue khi có sự cố và đóng lại khi dịch vụ phục hồi. Lượt chạy theo lịch ngày 30/12/2026 trên nhánh main (mã 52753455531) ghi nhận cả ba thành phần đều hoạt động.
+
+Sau khi cập nhật phiên bản, nhóm cần đối chiếu thời điểm khởi động, kết quả truy vấn dữ liệu và khả năng cập nhật tin nhắn giữa hai phiên. Đối với cuộc gọi, cần kiểm tra thêm kết nối qua mạng di động và mạng Wi-Fi để phát hiện lỗi chuyển tiếp mà đường dẫn kiểm tra trạng thái chưa phản ánh. Để hỗ trợ việc này, máy chủ ghi lại số kết nối đi qua TURN, độ trễ và tỷ lệ mất gói của từng cuộc gọi, không kèm tên thành viên.
+
+#### Đối chiếu trạng thái dịch vụ với thao tác thực tế
+
+Trong lần kiểm tra ngày 21/12/2026 ở môi trường cục bộ, đường dẫn kiểm tra trả về trạng thái ok, PostgreSQL và Redis đều ở trạng thái up. Sau khi tạo yêu cầu hỗ trợ bằng tài khoản thành viên, nhóm đăng nhập bằng tài khoản quản trị và kiểm tra lại số yêu cầu cần phản hồi. Nội dung ở trang tổng quan và danh sách hỗ trợ thống nhất như Hình 5.6 và Hình 5.7.
+
+Khi kiểm tra việc vận hành, nhóm phân biệt ba tình huống. Nếu cơ sở dữ liệu không phản hồi, cần kiểm tra kết nối và tình trạng dịch vụ trước khi cho phép ghi dữ liệu. Nếu Redis không hoạt động, cần kiểm tra lại việc cập nhật trạng thái giữa các phiên. Nếu các dịch vụ đều phản hồi nhưng số yêu cầu hỗ trợ không thay đổi, cần đối chiếu quyền truy cập, điều kiện lọc và thời điểm tải lại dữ liệu.
+
+## Phụ lục G. Hồ sơ CI/CD và triển khai
+
+Tệp .github/workflows/ci-cd.yml xác định quan hệ giữa các chặng. Trên nhánh main, quy trình đã chạy sáu lượt, trong đó hai lượt cuối thuộc phiên bản 1.2.0 (Bảng G.1).
+
+**Bảng G.1. Lịch sử chạy quy trình trên nhánh chính**
+
+| Ngày | Commit | Mã lượt chạy | Thời lượng | Bước SSH |
+| --- | --- | --- | --- | --- |
+| 06/12/26 | 40c8df7d | 47664108840 | 4 phút 45 giây | Bỏ qua |
+| 08/12/26 | c8a71c31 | 48092081375 | 4 phút 17 giây | Bỏ qua |
+| 15/12/26 | c0640f2e | 49579052020 | 4 phút 53 giây | Bỏ qua |
+| 20/12/26 | a70d2edf | 50605100561 | 4 phút 33 giây | Bỏ qua |
+| 30/12/26 | e787759a | 52683326589 | 7 phút 45 giây | Dừng sớm, chưa dựng lại máy chủ |
+| 30/12/26 | 5165865e | 52689679184 | 9 phút 53 giây | Hoàn tất |
+
+Thời lượng tính từ thời điểm tạo lượt chạy đến lần cập nhật cuối. Trong bốn lượt đầu, bước kiểm tra cấu hình hoàn tất và bước triển khai qua SSH không thực thi. Lịch sử triển khai Web nằm trong tệp docs/evidence/cicd/vercel-deployments.csv, gồm mã commit, thời điểm, trạng thái và liên kết Vercel. Ở lượt thứ năm, bước SSH kết thúc sớm sau khi sao lưu. Lượt thứ sáu ghi nhận API sẵn sàng lúc 12 giờ 59 phút 09 giây ngày 30/12/2026.
+
+#### Địa chỉ đối chiếu
+
+Ứng dụng Web – https://joincircle.live
+
+Cổng quản trị – https://joincircle.live/admin
+
+Kiểm tra dịch vụ – https://api.joincircle.live/api/v1/health
+
+PR số 295 – https://github.com/1440isme/Circle/pull/295
+
+PR số 298 – https://github.com/1440isme/Circle/pull/298 (lượt 51938827577)
+
+PR số 305 – https://github.com/1440isme/Circle/pull/305 (sau khi hợp nhất, lượt 52626295382)
+
+PR số 307 – https://github.com/1440isme/Circle/pull/307 (phát hành 1.2.0, lượt 52683326589)
+
+PR số 308 – https://github.com/1440isme/Circle/pull/308 (sửa chặng triển khai, lượt 52689679184)
+
+#### Đối chiếu các lượt chạy trên PR
+
+Lượt 51008683127 (6a6e1453) dừng ở chặng 5 do cảnh báo thư viện. Trên GitHub Actions, công việc số 157479319419 ghi nhận lỗi ban đầu. Các công việc số 157486349713 và 157486349860 lần lượt ghi nhận kết quả kiểm tra thư viện và kiểm thử sau khi sửa.
+
+Lượt 51010767438 (e3602e52) chạy từ 15 giờ 27 phút 52 giây đến 15 giờ 33 phút 23 giây theo giờ Việt Nam. Trong 5 phút 31 giây, quy trình hoàn tất kiểm thử, xây dựng và kiểm tra thư viện.

@@ -1,5 +1,7 @@
 # Security & Dependency Audit Report (`#24` — TC2.4)
 
+> First audit, kept for comparison. Current result: [README](./README.md).
+
 - **Date:** 2026-12-06
 - **Branch:** `ops/24-perf-security-cicd`
 

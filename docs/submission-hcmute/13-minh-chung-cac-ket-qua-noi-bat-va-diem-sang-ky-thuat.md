@@ -1,23 +1,27 @@
 **MINH CHỨNG CHO CÁC KẾT QUẢ NỔI BẬT**
 
-**Phạm vi kê khai (26/12/2026):** Nhóm chưa có giải thưởng, bài báo, đăng ký quyền tác giả hoặc văn bản xác nhận sử dụng của đơn vị bên ngoài. Tài liệu này chỉ trình bày kết quả kỹ thuật có thể kiểm tra lại.
+Nội dung trích từ Mục 9.2 và Phụ lục J của [báo cáo tiểu luận](../thesis/BaoCao-TLCN-CIRCLE.docx), cập nhật ngày 31/12/2026.
 
-**1. Kết quả kỹ thuật và cách kiểm chứng**
+### 9.2. Đóng góp và kết quả nổi bật
 
-| Kết quả | Nội dung | Cách kiểm chứng |
+Đóng góp chính của đề tài là cách tổ chức các hoạt động có liên quan trong cùng một Circle, thay cho việc ghép nhiều công cụ rời. Thành viên có thể trao đổi để chọn thời gian, phản hồi theo từng buổi và xem lại ảnh theo album của nhóm. Người dùng cùng tham gia nhiều nhóm vẫn có thể giới hạn phạm vi chia sẻ của từng khoảnh khắc.
+
+Về kỹ thuật, nhóm đã xây dựng cơ chế kiểm tra quyền theo kênh, quản lý phản hồi theo từng lần diễn ra sự kiện và xử lý nền đối với hình ảnh. Phụ lục J đối chiếu các kết quả này với mã nguồn và test case.
+
+## Phụ lục J. Minh chứng kết quả nổi bật
+
+Các kết quả kỹ thuật tiêu biểu của đề tài và minh chứng tương ứng được tổng hợp ở Bảng J.1.
+
+**Bảng J.1. Minh chứng kết quả kỹ thuật của đề tài**
+
+| Nội dung | Cách kiểm chứng | Nguồn đối chiếu |
 | --- | --- | --- |
-| Giới hạn nội dung theo Circle | Máy chủ kiểm tra tư cách thành viên trước khi trả nội dung. Người ngoài nhóm bị từ chối khi đọc khoảnh khắc, album, bài ẩn danh và khi tham gia cuộc gọi. | Các tình huống API-15B, API-16B, API-19B, API-20B, API-26B trong `tests/api/acceptance.cjs`. |
-| Phản hồi theo từng buổi của lịch lặp | Khóa duy nhất gồm sự kiện, người dùng và ngày diễn ra. Thay đổi buổi thứ hai không ghi đè buổi thứ nhất. | API-23A và API-23B, mô hình `CalendarEventRsvp`. |
-| Bài viết ẩn danh | Bảng `AnonymousPost` không có trường tác giả. Kết quả trả về không chứa mã hoặc tên người đăng. | API-26A, tệp `schema.prisma`. |
-| Cuộc gọi nhóm qua WebRTC | Hai trình duyệt thiết lập kết nối, trao đổi gói âm thanh hai chiều và cập nhật danh sách khi một bên rời phòng. | `tests/e2e/call-audio.spec.ts`, `webrtc-two-users.spec.ts`. |
-| Khôi phục xử lý ảnh khi tiến trình dừng giữa chừng | Tác vụ tiếp tục sau khi khởi động lại, hộp thư chỉ có một bản ghi và thông báo đẩy chỉ gọi một lần. | `moment-processing.integration.spec.ts` chạy với PostgreSQL. |
+| Giới hạn trao đổi theo Circle | Dùng tài khoản ngoài nhóm và gửi yêu cầu đến kênh đã có. | Test quyền gửi tin trong chat.service.spec.ts. |
+| Chia sẻ khoảnh khắc | Chọn nhiều Circle, trong đó có nhóm không hợp lệ. | moments.service.spec.ts |
+| Phản hồi lịch lặp | Thay đổi một ngày và kiểm tra các ngày còn lại. | Khóa ghép của CalendarEventRsvp và dịch vụ lịch. |
+| Cuộc gọi nhiều thiết bị | Mở tám phiên trong cùng Circle và kiểm tra danh sách tham gia. | call-window.spec.ts và calls.integration.spec.ts. |
+| Độ phủ kiểm thử | Tính lại số dòng từ báo cáo HTML của bản phát hành. | Bảng F.6, lượt chạy 52689679184. |
 
-**2. Giới hạn của các kết quả**
+## Phạm vi kê khai
 
-- Cuộc gọi được kiểm tra với hai trình duyệt trên cùng một máy và nguồn âm thanh giả lập. Ngày 20/12/2026, nhóm thử thủ công cuộc gọi giữa iPhone 17 Pro Max và Xiaomi Redmi Note 15 Pro qua mạng 5G, có bật máy chủ TURN, và ghi nhận hoạt động bình thường. Nhóm chưa đo chất lượng cuộc gọi và chưa ghi lại kết nối có đi qua TURN hay không.
-- Dịch vụ Coturn đã có trong cấu hình triển khai ở chế độ tùy chọn. Tài liệu này không khẳng định dịch vụ đang phục vụ người dùng.
-- Kết quả kiểm thử tự động không thay cho nghiệm thu trên thiết bị thật.
-
-**3. Hồ sơ bổ sung nếu có**
-
-Nếu có đơn vị sử dụng sản phẩm, hồ sơ cần nêu tên đơn vị, người đại diện, thời gian sử dụng, phiên bản và phạm vi sử dụng, kèm bản có chữ ký. Chỉ đưa nội dung vào mục này sau khi nhận được văn bản gốc.
+Nhóm chưa có giải thưởng, bài báo, đăng ký quyền tác giả hoặc văn bản xác nhận sử dụng của đơn vị bên ngoài.

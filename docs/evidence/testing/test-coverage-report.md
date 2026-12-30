@@ -1,5 +1,7 @@
 # Automated Test & Coverage Evidence Report (`#23`)
 
+> First measurement, kept for comparison. Current figures: [README](./README.md).
+
 - **Generated:** 2026-12-06 05:31 UTC
 - **Command:** `npm test -w @circle/backend -- --runInBand --coverage`
 - **Test Suites:** 39 passed (plus 1 PostgreSQL integration suite), **411 passed tests**, 0 failures

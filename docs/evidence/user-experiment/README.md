@@ -1,6 +1,6 @@
 # User experiment evidence
 
-**Status (2026-12-30): SUS collected from 12 participants. Task completion not measured.**
+**Status (2026-12-31): SUS and completion of the starting steps collected from 12 participants.**
 
 Participants used CIRCLE in two phases and rated both phases in a single survey, collected with an online form
 from 2026-12-27 to 2026-12-29. Participants are identified by code only (U01–U13, no response for U09).
@@ -14,6 +14,9 @@ from 2026-12-27 to 2026-12-29. Participants are identified by code only (U01–U
 | Lowest – highest | 42.5 – 100 | 67.5 – 100 |
 | Scores of 80 or above | 5/12 | 8/12 |
 
+All 12 participants confirmed that they signed in, joined a Circle and sent their first message without guidance
+(KPI-01: 100%, target 90% or higher).
+
 Scores per participant and per item, and the feedback with its current status, are in Appendix H of the
 [thesis report](../../thesis/BaoCao-TLCN-CIRCLE.docx) (Tables H.3 to H.5).
 
@@ -21,7 +24,7 @@ Scores per participant and per item, and the feedback with its current status, a
 
 - Both phases were rated in one survey, so round 1 scores rely on recall.
 - The form did not record the application build. The increase cannot be attributed to a specific change.
-- Task completion rate (KPI-01) has no data.
+- Completion of the starting steps is confirmed by the participants. Time per task was not recorded.
 
 Names, contact details, signed forms, the raw form export and recordings must stay outside this public repository.
 
