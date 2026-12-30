@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useQueryClient } from '@tanstack/react-query';
-import { getSocket } from '../../lib/socket';
+import { getSocket, subscribeSocketConnection } from '../../lib/socket';
 import { EventLocationDisplay } from './EventLocationDisplay';
 import { LocationSearchInput } from './LocationSearchInput';
 import { CustomDateTimePicker } from './CustomDateTimePicker';
@@ -62,6 +62,7 @@ import {
   RecurrenceFrequency,
   RecurrenceConfig,
   formatDateKey,
+  getCalendarRsvpSignature,
   getActiveStageForDate,
   getWeekdayNumber,
   getDefaultWeeklyDays,
@@ -287,21 +288,37 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     isSearchQueryActive || viewMode === 'upcoming' ? isFullCalendarLoading : isLoading;
   const shareToChatMutation = useShareCalendarEventToChatMutation(circleId);
 
-  // Realtime Socket.IO sync for calendar & RSVP updates
+  // Realtime Socket.IO sync for calendar & RSVP updates (resilient to late socket connection)
   useEffect(() => {
-    const socket = getSocket();
-    if (!socket) return;
+    let attachedSocket: ReturnType<typeof getSocket> = null;
 
     const handleCalendarSync = () => {
-      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendar(circleId) });
-      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.upcomingCalendar(circleId) });
+      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
     };
 
-    socket.on('circle:calendar-event-rsvp-updated', handleCalendarSync);
-    socket.on('circle:calendar-event-updated', handleCalendarSync);
+    const attach = () => {
+      const next = getSocket();
+      if (!next || next === attachedSocket) return;
+      if (attachedSocket) {
+        attachedSocket.off('circle:calendar-event-rsvp-updated', handleCalendarSync);
+        attachedSocket.off('circle:calendar-event-updated', handleCalendarSync);
+      }
+      attachedSocket = next;
+      attachedSocket.on('circle:calendar-event-rsvp-updated', handleCalendarSync);
+      attachedSocket.on('circle:calendar-event-updated', handleCalendarSync);
+    };
+
+    attach();
+    const unsubscribe = subscribeSocketConnection((connected) => {
+      if (connected) attach();
+    });
+
     return () => {
-      socket.off('circle:calendar-event-rsvp-updated', handleCalendarSync);
-      socket.off('circle:calendar-event-updated', handleCalendarSync);
+      unsubscribe();
+      if (attachedSocket) {
+        attachedSocket.off('circle:calendar-event-rsvp-updated', handleCalendarSync);
+        attachedSocket.off('circle:calendar-event-updated', handleCalendarSync);
+      }
     };
   }, [circleId, queryClient]);
 
@@ -938,7 +955,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
         resolved.isCancelled === prev.event.isCancelled &&
         resolved.reminderTime === prev.event.reminderTime &&
         resolved.description === prev.event.description &&
-        (resolved.rsvps?.length ?? 0) === (prev.event.rsvps?.length ?? 0)
+        getCalendarRsvpSignature(resolved.rsvps) === getCalendarRsvpSignature(prev.event.rsvps)
       ) {
         return prev;
       }
@@ -1415,7 +1432,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
             {[
               {
                 status: EventRsvpStatus.YES,
-                label: 'Tham gia',
+                label: t.collab.rsvpGoing,
                 icon: Check,
                 active:
                   'bg-circle-success/15 dark:bg-circle-dark-success/15 text-circle-success dark:text-circle-dark-success border-circle-success/40 dark:border-circle-dark-success/40 font-bold',
@@ -1423,7 +1440,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
               },
               {
                 status: EventRsvpStatus.MAYBE,
-                label: 'Chưa chắc',
+                label: t.collab.rsvpMaybe,
                 icon: HelpCircle,
                 active:
                   'bg-circle-warning/15 dark:bg-circle-dark-warning/15 text-circle-warning dark:text-circle-dark-warning border-circle-warning/40 dark:border-circle-dark-warning/40 font-bold',
@@ -1431,7 +1448,7 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
               },
               {
                 status: EventRsvpStatus.NO,
-                label: 'Bận',
+                label: t.collab.rsvpDeclined,
                 icon: X,
                 active:
                   'bg-circle-danger/15 dark:bg-circle-dark-danger/15 text-circle-danger dark:text-circle-dark-danger border-circle-danger/40 dark:border-circle-dark-danger/40 font-bold',
@@ -2455,9 +2472,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
                             onClick={(e) => e.stopPropagation()}
                           >
                             {[
-                              { status: EventRsvpStatus.YES, label: 'Tham gia', icon: Check, active: 'bg-circle-success/15 dark:bg-circle-dark-success/15 text-circle-success dark:text-circle-dark-success border-circle-success/40 dark:border-circle-dark-success/40 font-bold', hover: 'hover:border-circle-success/50 dark:hover:border-circle-dark-success/50 hover:text-circle-success dark:hover:text-circle-dark-success' },
-                              { status: EventRsvpStatus.MAYBE, label: 'Chưa chắc', icon: HelpCircle, active: 'bg-circle-warning/15 dark:bg-circle-dark-warning/15 text-circle-warning dark:text-circle-dark-warning border-circle-warning/40 dark:border-circle-dark-warning/40 font-bold', hover: 'hover:border-circle-warning/50 dark:hover:border-circle-dark-warning/50 hover:text-circle-warning dark:hover:text-circle-dark-warning' },
-                              { status: EventRsvpStatus.NO, label: 'Bận', icon: X, active: 'bg-circle-danger/15 dark:bg-circle-dark-danger/15 text-circle-danger dark:text-circle-dark-danger border-circle-danger/40 dark:border-circle-dark-danger/40 font-bold', hover: 'hover:border-circle-danger/50 dark:hover:border-circle-dark-danger/50 hover:text-circle-danger dark:hover:text-circle-dark-danger' },
+                              { status: EventRsvpStatus.YES, label: t.collab.rsvpGoing, icon: Check, active: 'bg-circle-success/15 dark:bg-circle-dark-success/15 text-circle-success dark:text-circle-dark-success border-circle-success/40 dark:border-circle-dark-success/40 font-bold', hover: 'hover:border-circle-success/50 dark:hover:border-circle-dark-success/50 hover:text-circle-success dark:hover:text-circle-dark-success' },
+                              { status: EventRsvpStatus.MAYBE, label: t.collab.rsvpMaybe, icon: HelpCircle, active: 'bg-circle-warning/15 dark:bg-circle-dark-warning/15 text-circle-warning dark:text-circle-dark-warning border-circle-warning/40 dark:border-circle-dark-warning/40 font-bold', hover: 'hover:border-circle-warning/50 dark:hover:border-circle-dark-warning/50 hover:text-circle-warning dark:hover:text-circle-dark-warning' },
+                              { status: EventRsvpStatus.NO, label: t.collab.rsvpDeclined, icon: X, active: 'bg-circle-danger/15 dark:bg-circle-dark-danger/15 text-circle-danger dark:text-circle-dark-danger border-circle-danger/40 dark:border-circle-dark-danger/40 font-bold', hover: 'hover:border-circle-danger/50 dark:hover:border-circle-dark-danger/50 hover:text-circle-danger dark:hover:text-circle-dark-danger' },
                             ].map((btn) => {
                               const isSelected = myVote === btn.status;
                               const Icon = btn.icon;

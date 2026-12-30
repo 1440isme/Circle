@@ -46,6 +46,7 @@ export * from './utils/chat-message-actions';
 export * from './utils/media-hub';
 export * from './utils/words-unsaid';
 export * from './utils/calendar-recurrence';
+export * from './utils/calendar-rsvp';
 export * from './utils/circle-capacity';
 export * from './utils/circle-invite';
 

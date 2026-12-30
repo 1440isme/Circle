@@ -11435,3 +11435,33 @@
   - **Resolution / Fix:** N/A
 - **Commit:** Pending
 - **PR:** Pending
+
+
+---
+
+## AI-0363: Fix realtime RSVP sync between Chat and Calendar Detail plus label parity (Web & Mobile)
+
+- **Date:** 2026-12-30 11:20:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity CLI
+- **Model:** Gemini
+- **Related Issue:** #304 (release v1.2.0 pre-merge bugfix on PR #307)
+- **Purpose:** Fix two calendar RSVP defects reported before releasing `v1.2.0`: (1) Chat RSVP cards did not sync votes without a page reload because `CalendarEventChatEmbed` and `MobileCalendarEventChatEmbed` ignored live `useCalendarEventDetailQuery` RSVPs and reset local state from re-parsed message props on re-render; (2) Calendar Detail modal stayed stuck on the previous RSVP status (e.g., "Bận") when changing votes because `CircleCalendarView` only compared `rsvps.length`, optimistic RSVP entries missed `userId`, socket sync used `TOOLS_KEYS.calendar(circleId)` instead of `TOOLS_KEYS.calendarAll(circleId)`, and Chat used "Từ chối" while Calendar Detail used "Bận".
+- **Prompt Summary:** Fix chat RSVP realtime sync without page reload (using the same single-source-of-truth query pattern as Poll) and unify RSVP status labels and detail sync across Chat and Calendar Detail.
+- **Files Affected:**
+  - `packages/shared/src/utils/calendar-rsvp.ts`, `packages/shared/src/index.ts`, `packages/shared/test/calendar-rsvp.test.cjs`
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `apps/web/src/hooks/use-circle-tools.ts`, `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`, `apps/web/src/components/tools/CircleCalendarView.tsx`, `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/mobile/src/hooks/use-circle-queries.ts`, `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`, `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (shared RSVP summary/signature helpers, unit tests, Web/Mobile chat embed & calendar detail fixes).
+- **Human Modifications:** Reported the exact reproduction symptoms and suggested aligning with Poll's live-query sync pattern.
+- **Verification Method:** Shared build + unit tests (48/48), Mobile TypeScript check, Web & Mobile ESLint (`--max-warnings=0`), Web & Mobile unit tests, and pre-commit repo gates.
+- **Official Source Checked:** Existing `ChatPollCard` / `usePollDetailQuery` implementation and TanStack Query cache prefix invalidation rules.
+- **Security & License Check:** No new dependencies, no secrets introduced.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** None
+  - **Root Cause:** N/A
+  - **Resolution / Fix:** N/A
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/307

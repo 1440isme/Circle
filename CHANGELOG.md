@@ -24,7 +24,7 @@ Feature and reliability release introducing 12-member WebRTC mesh calls with sha
 
 ### Fixed
 - **Auth & Session Handling (PR #295, PR #298, PR #305 / Issues #294, #297, #304):** Accepted sessions issued after credential changes, closed WebSocket connections and cleared unsent messages on sign-out, prevented duplicate read receipts and notifications, and cleared dependency advisories (`plist`, `css-select` 7.0.0).
-- **Web & Mobile Layout and Build Fixes (PR #291, PR #296, PR #298, PR #302 / Issues #297, #301):** Copied backend workspace `node_modules` in `apps/backend/Dockerfile` and targeted `backend` + `coturn` in Stage 6, fixed EAS Android APK prebuild/Kotlin patches and WebRTC R8 rules, kept the mobile drawer open on Circle refresh, and kept web tool headers clear of the floating toolbar.
+- **Web & Mobile Layout, Calendar RSVP & Build Fixes (PR #291, PR #296, PR #298, PR #302, PR #307 / Issues #297, #301):** Copied backend workspace `node_modules` in `apps/backend/Dockerfile` and targeted `backend` + `coturn` in Stage 6, fixed EAS Android APK prebuild/Kotlin patches and WebRTC R8 rules, kept the mobile drawer open on Circle refresh, kept web tool headers clear of the floating toolbar, and fixed realtime Calendar RSVP sync and label parity between Chat embeds and Calendar detail views across Web and Mobile.
 
 ---
 
