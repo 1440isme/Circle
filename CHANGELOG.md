@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.2.0] — 2026-12-30
+
+Feature and reliability release introducing 12-member WebRTC mesh calls with shared engine parity, minimized floating call windows and PiP, full-screen/edge-to-edge video layouts, TURN relay by default, CI/CD automated VPS backup/rollback deployment, CI browser E2E coverage, and closure of open technical debt.
+
+### Added
+- **12-Member Shared Call Engine & Minimized Calls (PR #305 / Issue #304):** Moved WebRTC mesh signaling, adaptive send quality, and stage layout calculations into `packages/shared/src/calls` for Web and Mobile parity; raised `MAX_MESH_PARTICIPANTS` to 12; added draggable minimized call windows, Web Document Picture-in-Picture pop-out, and Android/iOS system Picture-in-Picture; added 15-second reconnect grace, single-device call takeover, and anonymized call quality logging.
+- **Automated Backup, Rollback & Health Probes (PR #305 / Issue #304):** Enabled self-hosted `coturn` TURN relay by default in `docker-compose.prod.yml`; added `GET /api/v1/health/live` (and 503 readiness status on `/api/v1/health` when PostgreSQL or Redis is unreachable); added `scripts/backup-database.sh` and `scripts/rollback.sh` wired into CI/CD Stage 6.
+- **CI Acceptance & Browser E2E Stage (PR #298, PR #305 / Issues #297, #304):** Added CI Stage 3b running 66 API acceptance checks plus sharded Chromium Desktop and Pixel 7 Playwright E2E suites (including 8-member mesh calls, minimized/PiP calls, TURN relay-only calls, and session-end verification).
+
+### Changed
+- **Video Call Stage Layout & Controls (PR #305 / Issue #304):** Updated 2-party video calls to full-screen remote video with a floating self-view and tap-to-hide controls, and updated 3+ member calls to fill the stage edge to edge across Web and Mobile.
+- **Camera Zoom, Dual PiP & Chat Upload UX (PR #293 / Issue #292):** Refined Apple-native camera zoom, Dual PiP UX, and Messenger-style chat attachment upload flows; deduplicated optimistic message upserts.
+- **Dependency & Codebase Cleanup (PR #305 / Issue #304):** Removed the unused `GET /circles/friends/selectable` endpoint, 15 unused dependencies, 873 unused locale keys, and dead code; configured unlimited Redis reconnect retries.
+- **Final Thesis Report & Verified Evidence (PR #300, PR #302 / Issues #299, #301):** Published the final thesis report, updated ADRs (`ADR-004`, `ADR-005`), closed open technical debt items (`TD-03`, `TD-07`–`TD-14`), and aligned submission evidence.
+
+### Fixed
+- **Auth & Session Handling (PR #295, PR #298, PR #305 / Issues #294, #297, #304):** Accepted sessions issued after credential changes, closed WebSocket connections and cleared unsent messages on sign-out, prevented duplicate read receipts and notifications, and cleared dependency advisories (`plist`, `css-select` 7.0.0).
+- **Web & Mobile Layout and Build Fixes (PR #291, PR #296, PR #298, PR #302 / Issues #297, #301):** Copied backend workspace `node_modules` in `apps/backend/Dockerfile` and targeted `backend` + `coturn` in Stage 6, fixed EAS Android APK prebuild/Kotlin patches and WebRTC R8 rules, kept the mobile drawer open on Circle refresh, and kept web tool headers clear of the floating toolbar.
+
+---
+
 ## [1.1.2] — 2026-12-20
 
 Patch release covering production invite links, session revocation hardening, ETag caching, numeric unread badges, Web/Mobile PiP and dual-camera refinements, VAPID Web Push PWA, Calendar/Live Wheel fixes, and cross-platform UX parity.

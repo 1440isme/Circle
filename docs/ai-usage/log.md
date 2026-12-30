@@ -11405,3 +11405,33 @@
   - The script that removed unused state left empty `if` blocks in two files, and SonarCloud failed the first pull request run. The blocks are removed.
 - **Commit:** [`2a493a1`](https://github.com/1440isme/Circle/commit/2a493a1)
 - **PR:** [#305](https://github.com/1440isme/Circle/pull/305)
+
+
+---
+
+## AI-0362: Release v1.2.0 preparation, version alignment, and production CI/CD Stage 6 readiness check
+
+- **Date:** 2026-12-30 10:10:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity CLI
+- **Model:** Gemini
+- **Related Issue:** #304
+- **Purpose:** Prepare release `v1.2.0` (`release/v1.2.0` -> `main`) with `CHANGELOG.md`, workspace manifest version alignment (`package.json`, `package-lock.json`, `apps/mobile/app.json`), and shared locale `t.common.appVersion` sync, while verifying production VPS deployment prerequisites for automated CI/CD Stage 6.
+- **Prompt Summary:** Create the release PR to `main` for the first automated CI/CD Stage 6 deployment after verifying the production environment requirements noted in PR `#305`.
+- **Files Affected:**
+  - `CHANGELOG.md`
+  - `package.json`, `package-lock.json`, `apps/backend/package.json`, `apps/mobile/package.json`, `apps/web/package.json`, `apps/mobile/app.json`
+  - `packages/config/package.json`, `packages/shared/package.json`, `packages/types/package.json`
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (changelog summary, manifest version updates, and VPS deployment prerequisite verification).
+- **Human Modifications:** Directed the `v1.2.0` release PR to `main` and production TURN/firewall pre-merge verification.
+- **Verification Method:** Built `@circle/types` and `@circle/shared`, ran `@circle/shared` unit tests (46/46 passed), ran `check-agent-map.sh` and `check-secrets.sh`, and validated `docker-compose.prod.yml` against the production server `.env` (without exposing secret values).
+- **Official Source Checked:** Keep a Changelog & Semantic Versioning 2.0.0, `.github/workflows/ci-cd.yml`, and `docker-compose.prod.yml`.
+- **Security & License Check:** Zero secrets, credentials, or restricted licenses introduced; production `.env` verified by key presence only.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** None
+  - **Root Cause:** N/A
+  - **Resolution / Fix:** N/A
+- **Commit:** Pending
+- **PR:** Pending
