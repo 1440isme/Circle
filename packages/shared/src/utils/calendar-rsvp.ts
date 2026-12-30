@@ -154,6 +154,6 @@ export function getCalendarRsvpSignature(
   if (!Array.isArray(rsvps) || rsvps.length === 0) return '';
   return rsvps
     .map((entry) => `${resolveUserId(entry)}|${entry.occurrenceDate ?? ''}|${entry.status}`)
-    .sort()
+    .sort((a, b) => a.localeCompare(b))
     .join(';');
 }
