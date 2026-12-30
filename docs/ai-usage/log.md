@@ -11465,3 +11465,33 @@
   - **Resolution / Fix:** N/A
 - **Commit:** Pending
 - **PR:** https://github.com/1440isme/Circle/pull/307
+
+
+---
+
+## AI-0364: Fix CI/CD Stage 6 SSH stdin consumption bug and eliminate SonarCloud new-code duplication on main
+
+- **Date:** 2026-12-30 12:25:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity CLI
+- **Model:** Gemini
+- **Related Issue:** #304
+- **Purpose:** Fix two post-merge issues observed on `main` (`e787759`): (1) CI/CD Stage 6 exited early with status 0 right after `scripts/backup-database.sh` because `docker compose exec -T postgres` drained `stdin` from `ssh ... bash -se <<'REMOTE'`, preventing `compose up -d --build` from ever executing; (2) SonarCloud flagged 13.1% duplication on New Code on `main` (short-lived branch compared to `develop`) due to repeated RSVP action/optimistic logic between Web & Mobile chat embeds and repeated socket subscription boilerplate across Web calendar hooks/views.
+- **Prompt Summary:** Fix the Stage 6 automated VPS deployment bug together with the SonarCloud duplication failure on `main` in one PR.
+- **Files Affected:**
+  - `scripts/backup-database.sh`, `scripts/deploy-vps.sh`, `.github/workflows/ci-cd.yml`
+  - `packages/shared/src/utils/calendar-rsvp.ts`, `packages/shared/test/calendar-rsvp.test.cjs`
+  - `apps/web/src/lib/socket.ts`, `apps/web/src/hooks/use-circle-tools.ts`, `apps/web/src/components/tools/CircleCalendarView.tsx`, `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
+  - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (SSH deploy script extraction, shared RSVP helpers, Web socket event helper, and unit tests).
+- **Human Modifications:** Directed fixing both the Stage 6 deploy bug and SonarCloud duplication together in one PR.
+- **Verification Method:** Shared build & tests (50/50), Web/Mobile ESLint `--max-warnings=0`, Web & Mobile unit tests, `bash -n` on shell scripts, `check-agent-map.sh`, and `check-secrets.sh`.
+- **Official Source Checked:** OpenSSH `ssh -n` documentation, `docker compose exec -T` stdin behavior, and SonarCloud branch comparison API.
+- **Security & License Check:** Validated `$VPS_DEPLOY_PATH` and `$GITHUB_SHA` regex guards before SSH execution; zero secrets or restricted licenses introduced.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** None
+  - **Root Cause:** N/A
+  - **Resolution / Fix:** N/A
+- **Commit:** Pending
+- **PR:** Pending

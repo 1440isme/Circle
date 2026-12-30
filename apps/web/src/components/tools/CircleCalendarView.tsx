@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useQueryClient } from '@tanstack/react-query';
-import { getSocket, subscribeSocketConnection } from '../../lib/socket';
+import { subscribeSocketEvents } from '../../lib/socket';
 import { EventLocationDisplay } from './EventLocationDisplay';
 import { LocationSearchInput } from './LocationSearchInput';
 import { CustomDateTimePicker } from './CustomDateTimePicker';
@@ -290,36 +290,14 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
 
   // Realtime Socket.IO sync for calendar & RSVP updates (resilient to late socket connection)
   useEffect(() => {
-    let attachedSocket: ReturnType<typeof getSocket> = null;
-
     const handleCalendarSync = () => {
       void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.calendarAll(circleId) });
     };
 
-    const attach = () => {
-      const next = getSocket();
-      if (!next || next === attachedSocket) return;
-      if (attachedSocket) {
-        attachedSocket.off('circle:calendar-event-rsvp-updated', handleCalendarSync);
-        attachedSocket.off('circle:calendar-event-updated', handleCalendarSync);
-      }
-      attachedSocket = next;
-      attachedSocket.on('circle:calendar-event-rsvp-updated', handleCalendarSync);
-      attachedSocket.on('circle:calendar-event-updated', handleCalendarSync);
-    };
-
-    attach();
-    const unsubscribe = subscribeSocketConnection((connected) => {
-      if (connected) attach();
+    return subscribeSocketEvents({
+      'circle:calendar-event-rsvp-updated': handleCalendarSync,
+      'circle:calendar-event-updated': handleCalendarSync,
     });
-
-    return () => {
-      unsubscribe();
-      if (attachedSocket) {
-        attachedSocket.off('circle:calendar-event-rsvp-updated', handleCalendarSync);
-        attachedSocket.off('circle:calendar-event-updated', handleCalendarSync);
-      }
-    };
   }, [circleId, queryClient]);
 
   // Xử lý RSVP từ thẻ ngoài (Nếu là sự kiện lặp lại thì hỏi phạm vi áp dụng)

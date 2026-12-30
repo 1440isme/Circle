@@ -1,7 +1,7 @@
 import { isMediaHubAccessError } from '@circle/shared';
 import { useAuth } from '../context/AuthContext';
 import { useEffect } from 'react';
-import { getSocket, subscribeSocketConnection } from '../lib/socket';
+import { getSocket, subscribeSocketEvents } from '../lib/socket';
 import {
   removeRecalledMedia,
   mediaHubSearchParams,
@@ -862,8 +862,6 @@ export function useCalendarEventDetailQuery(
   useEffect(() => {
     if (!circleId || !eventId || !enabled) return;
 
-    let attachedSocket: ReturnType<typeof getSocket> = null;
-
     const handleCalendarSync = (payload: { circleId?: string; eventId?: string }) => {
       if (
         (!payload?.circleId || payload.circleId === circleId) &&
@@ -875,30 +873,10 @@ export function useCalendarEventDetailQuery(
       }
     };
 
-    const attach = () => {
-      const next = getSocket();
-      if (!next || next === attachedSocket) return;
-      if (attachedSocket) {
-        attachedSocket.off('circle:calendar-event-rsvp-updated', handleCalendarSync);
-        attachedSocket.off('circle:calendar-event-updated', handleCalendarSync);
-      }
-      attachedSocket = next;
-      attachedSocket.on('circle:calendar-event-rsvp-updated', handleCalendarSync);
-      attachedSocket.on('circle:calendar-event-updated', handleCalendarSync);
-    };
-
-    attach();
-    const unsubscribe = subscribeSocketConnection((connected) => {
-      if (connected) attach();
+    return subscribeSocketEvents({
+      'circle:calendar-event-rsvp-updated': handleCalendarSync,
+      'circle:calendar-event-updated': handleCalendarSync,
     });
-
-    return () => {
-      unsubscribe();
-      if (attachedSocket) {
-        attachedSocket.off('circle:calendar-event-rsvp-updated', handleCalendarSync);
-        attachedSocket.off('circle:calendar-event-updated', handleCalendarSync);
-      }
-    };
   }, [circleId, eventId, enabled, queryClient]);
 
   return useQuery({

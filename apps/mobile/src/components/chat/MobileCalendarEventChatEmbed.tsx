@@ -44,6 +44,9 @@ import {
   formatCollabActivityLog,
   sortCollabActivityNewestFirst,
   summarizeCalendarEventRsvps,
+  resolveCalendarEventLastAction,
+  applyOptimisticCalendarRsvp,
+  type CalendarEventActionState,
   type CalendarRsvpSummary,
   getUiExt,
 } from '@circle/shared';
@@ -191,27 +194,6 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     }
   }, [propData, content]);
 
-  // Trạng thái hành động mới nhất của lịch hẹn để hiển thị thông báo hệ thống động
-  const getActionType = (raw: any): 'CREATED' | 'UPDATED' | 'CANCELLED' | 'DELETED' | 'RSVP_UPDATED' => {
-    if (raw?.action === 'DELETED' || raw?.latestAction === 'DELETED') {
-      return 'DELETED';
-    }
-    if (raw?.isCancelled || raw?.action === 'CANCELLED' || raw?.latestAction === 'CANCELLED') {
-      return 'CANCELLED';
-    }
-    const act = raw?.latestAction || raw?.action;
-    if (act === 'UPDATED') return 'UPDATED';
-    if (act === 'RSVP_UPDATED') return 'RSVP_UPDATED';
-    return 'CREATED';
-  };
-
-  type MobileEventActionState = {
-    type: 'CREATED' | 'UPDATED' | 'RSVP_UPDATED' | 'CANCELLED' | 'DELETED';
-    actorName?: string;
-    actorUserId?: string;
-    rsvpStatus?: EventRsvpStatus;
-  };
-
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showScopeModal, setShowScopeModal] = useState(false);
   const [pendingVoteStatus, setPendingVoteStatus] = useState<EventRsvpStatus | null>(null);
@@ -300,7 +282,7 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
   const [liveOverride, setLiveOverride] = useState<{
     eventId: string;
     rsvps?: CalendarRsvpSummary;
-    action?: MobileEventActionState;
+    action?: CalendarEventActionState;
   } | null>(null);
 
   useEffect(() => {
@@ -313,50 +295,28 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     detailRsvps ??
     initialNormalizedRsvps;
 
-  const lastAction = useMemo<MobileEventActionState>(() => {
-    const castData = data as any;
-    const baseType = getActionType(data);
-    if (baseType === 'DELETED' || baseType === 'CANCELLED') {
-      return {
-        type: baseType,
-        actorName: castData?.lastActorName || senderDisplayName || data?.creatorName,
-        actorUserId: castData?.lastActorUserId,
-        rsvpStatus: castData?.lastRsvpStatus,
-      };
-    }
-    if (eventId && liveOverride?.eventId === eventId && liveOverride.action) {
-      return liveOverride.action;
-    }
-    if (eventDetail?.activity?.length) {
-      const latest = sortCollabActivityNewestFirst(eventDetail.activity)[0];
-      if (latest?.action === 'EVENT_RSVP') {
-        const status = (latest.detail as { status?: EventRsvpStatus } | null)?.status;
-        if (status) {
-          return {
-            type: 'RSVP_UPDATED',
-            actorName: latest.actorName || t.collab.memberDefault,
-            actorUserId: latest.actorUserId ?? undefined,
-            rsvpStatus: status,
-          };
-        }
-      }
-    }
-    return {
-      type: baseType,
-      actorName: castData?.lastActorName || senderDisplayName || data?.creatorName,
-      actorUserId: castData?.lastActorUserId || (isSenderMe && baseType === 'CREATED' ? effectiveUserId : undefined),
-      rsvpStatus: castData?.lastRsvpStatus,
-    };
-  }, [
-    data,
-    eventDetail?.activity,
-    eventId,
-    liveOverride,
-    senderDisplayName,
-    isSenderMe,
-    effectiveUserId,
-    t.collab.memberDefault,
-  ]);
+  const lastAction = useMemo(
+    () =>
+      resolveCalendarEventLastAction({
+        payload: data,
+        liveAction: eventId && liveOverride?.eventId === eventId ? liveOverride.action : undefined,
+        activity: eventDetail?.activity,
+        senderDisplayName,
+        isSenderMe,
+        currentUserId: effectiveUserId,
+        fallbackMemberLabel: t.collab.memberDefault,
+      }),
+    [
+      data,
+      eventDetail?.activity,
+      eventId,
+      liveOverride,
+      senderDisplayName,
+      isSenderMe,
+      effectiveUserId,
+      t.collab.memberDefault,
+    ],
+  );
 
   // Realtime Socket.IO sync for RSVP updates
   useEffect(() => {
@@ -456,22 +416,14 @@ export const MobileCalendarEventChatEmbed: React.FC<MobileCalendarEventChatEmbed
     if (!circleId || !eventId) return;
     setIsSubmitting(true);
 
-    const prevUsers = rsvps?.userRsvps || [];
-    const filtered = prevUsers.filter((u) => !effectiveUserId || u.userId !== effectiveUserId);
-    filtered.push({
-      userId: effectiveUserId || '',
-      status,
-      displayName: getUiExt(locale).you,
-      avatarUrl: authUser?.profile?.avatarUrl || null,
-    });
-    const deduped = dedupeUserRsvps(filtered);
-    const yesCount = deduped.filter((u) => u.status === EventRsvpStatus.YES).length;
-    const maybeCount = deduped.filter((u) => u.status === EventRsvpStatus.MAYBE).length;
-    const noCount = deduped.filter((u) => u.status === EventRsvpStatus.NO).length;
-
     setLiveOverride({
       eventId,
-      rsvps: { yesCount, maybeCount, noCount, userRsvps: deduped },
+      rsvps: applyOptimisticCalendarRsvp(rsvps?.userRsvps, {
+        userId: effectiveUserId || '',
+        status,
+        displayName: getUiExt(locale).you,
+        avatarUrl: authUser?.profile?.avatarUrl || null,
+      }),
       action: {
         type: 'RSVP_UPDATED',
         actorName: getUiExt(locale).you,
