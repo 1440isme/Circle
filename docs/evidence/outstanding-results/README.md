@@ -1,6 +1,6 @@
 # Outstanding results evidence
 
-**Status (2026-12-26): no external confirmation, award or publication on file.**
+**Status (2026-12-31): no external confirmation, award or publication on file.**
 
 Technical results and how to re-check them are listed in
 [`13-minh-chung-cac-ket-qua-noi-bat-va-diem-sang-ky-thuat.md`](../../submission-hcmute/13-minh-chung-cac-ket-qua-noi-bat-va-diem-sang-ky-thuat.md).

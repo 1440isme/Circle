@@ -11382,6 +11382,58 @@
 
 ---
 
+## AI-0359: Push thesis report updates, survey aggregates, and owner-only clear history guard
+
+- **Date:** 2026-12-28 22:35:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Antigravity IDE
+- **Model:** Gemini Helium (Medium)
+- **Related Issue:** N/A (thesis report handoff)
+- **Purpose:** Branch, commit, and push the pending thesis report updates (`BaoCao-TLCN-CIRCLE.docx`, `survey-results.csv`, memory logs) along with the `clearChannelHistory` owner-only guard and unit test, then open a PR into `develop` for peer review.
+- **Prompt Summary:** Push the current changes so Bình can continue editing the thesis report.
+- **Files Affected:**
+  - `docs/thesis/BaoCao-TLCN-CIRCLE.docx`
+  - `docs/research/survey-results.csv`
+  - `agentic/memory/MEMORY.md`
+  - `agentic/memory/2026-12-27.md`
+  - `apps/backend/src/modules/chat/chat.service.ts`
+  - `apps/backend/src/modules/chat/chat.service.spec.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** Git branching/commit/PR workflow and `AI-0359` log entry. The content edits in the working tree were already present before this session.
+- **Human Modifications:** Confirmed committing all modified files (including `chat.service.ts` and `chat.service.spec.ts`) on a new branch with a PR targeting `develop`.
+- **Verification Method:** Attempted local `npx jest src/modules/chat/chat.service.spec.ts` (blocked by stale local Prisma client missing `lastReadChatAt`/`lastViewedMomentsAt` in `circles.service.ts`; to be verified by CI). Pre-commit hooks (`check-agent-map.sh`, `check-secrets.sh`) passed.
+- **Official Source Checked:** `AGENTS.md`, `agentic/skills/ai-log-entry.md`, repository git history.
+- **Security & License Check:** No secrets, credentials, or new dependencies introduced.
+- **AI Errors / Hallucinations Found:** None.
+- **Commit:** [`d8a6e87`](https://github.com/1440isme/Circle/commit/d8a6e87), [`504dc7e`](https://github.com/1440isme/Circle/commit/504dc7e)
+- **PR:** [#303](https://github.com/1440isme/Circle/pull/303)
+
+---
+
+## AI-0360: Revise the thesis report and add integration tests for the core circle flows
+
+- **Date:** 2026-12-28 23:55:00
+- **Developer:** Trương Công Bình
+- **Tool:** Claude Code
+- **Model:** Claude Opus 5.6
+- **Related Issue:** N/A (continues the thesis report handoff in PR #303)
+- **Purpose:** Bring the thesis report in line with the sample report and the group's actual references, and test the core flows on a real database.
+- **Prompt Summary:** Update table 1.6, shorten section 5.3, keep English technical terms and codes, stay within 150 pages, name Microsoft Teams and Apple Calendar as the calendar references, and stop citing the group's own dossier.
+- **Files Affected:** docs/thesis, docs/submission-hcmute (09, 12, 13), docs/evidence/testing/acceptance-results.csv, tests/api/acceptance.cjs, apps/backend/src/integration/core-flows.integration.spec.ts, agentic/memory
+- **AI-Generated Portion:** Report wording and tables, reference renumbering, nine integration tests, and the new test case codes.
+- **Human Modifications:** Bình edited the report between revisions, set the scope of each section, and chose the products named as calendar references. Pending review by Hạnh.
+- **Verification Method:** Report rendered to PDF (140 pages), with the table of contents page numbers and citation numbers checked by script. Two deliberate faults in the poll transaction and cache invalidation made the new tests fail, and the source was then restored.
+- **Official Source Checked:** Microsoft Support, Apple iPhone User Guide, Apple Developer Documentation (EventKit), Zalo, Google, Zoom and Discord help pages.
+- **Tests:** Backend Jest 612/612 and integration 10/10 on a local PostgreSQL 16 container. `tsc --noEmit` passed. The API acceptance suite was not rerun after its IDs were renamed, only syntax-checked.
+- **Security & License Check:** No new dependencies or secrets. The test database was disposable and local.
+- **AI Errors / Hallucinations Found:**
+  - Section 5.3 was first written at about three pages, too long for the report limit. Shortened to about 1.5 pages.
+  - The tool comparison first dropped Apple Calendar and listed Google Calendar and Notion, which were not the group's calendar references. Corrected after review by Bình.
+- **Commit:** [`70ccac7`](https://github.com/1440isme/Circle/commit/70ccac7), [`38fe22f`](https://github.com/1440isme/Circle/commit/38fe22f)
+- **PR:** [#303](https://github.com/1440isme/Circle/pull/303)
+
+---
+
 ## AI-0361: Raise the call limit to 12, minimize calls, rework the video layout and close technical debt
 
 - **Date:** 2026-12-30
@@ -11405,7 +11457,6 @@
   - The script that removed unused state left empty `if` blocks in two files, and SonarCloud failed the first pull request run. The blocks are removed.
 - **Commit:** [`2a493a1`](https://github.com/1440isme/Circle/commit/2a493a1)
 - **PR:** [#305](https://github.com/1440isme/Circle/pull/305)
-
 
 ---
 
@@ -11495,3 +11546,26 @@
   - **Resolution / Fix:** N/A
 - **Commit:** Pending
 - **PR:** Pending
+
+---
+
+## AI-0365: Finalize the thesis report, the weekly reports and the submission pages
+
+- **Date:** 2026-12-31 02:30:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Claude Code
+- **Model:** Claude Opus 5.6
+- **Related Issue:** [#306](https://github.com/1440isme/Circle/issues/306)
+- **Purpose:** Make the final report match the sample report, the survey data and release 1.2.0, and bring the public evidence pages in line with it.
+- **Prompt Summary:** Rewrite chapters 1 to 4 against the sample and the real system, report the SUS results, check every business rule and diagram against the code, add a header per chapter, replace the weekly reports with the submitted versions, and update the outdated evidence and submission pages.
+- **Files Affected:** docs/thesis/BaoCao-TLCN-CIRCLE.docx, docs/evidence/ (weekly-reports, kpi-evidence, user-experiment, cicd, testing, static-analysis), docs/submission-hcmute/, docs/ai-usage/log.md
+- **AI-Generated Portion:** Report wording, tables and diagrams, screenshots of the call screens with a test video source, the evidence summaries, and the conversion of report sections into the submission pages.
+- **Human Modifications:** Hạnh supplied the survey data, the KPI-01 result and the 15 submitted weekly reports, set the scope of each section, asked for shorter wording and edited the report between revisions. Pending review by Bình.
+- **Verification Method:** Report rendered to PDF (146 pages) with the table of contents checked by script. The diagrams were read against `schema.prisma`, the services, clients, compose file and CI workflow. CI, pull request and test figures were read back from GitHub.
+- **Official Source Checked:** Repository source code, CI run 52689679184 and SonarQube Cloud.
+- **Security & License Check:** No code or dependencies changed by this entry. Participants appear by code only, and the raw form export is not committed.
+- **AI Errors / Hallucinations Found:**
+  - Earlier versions of the diagrams showed the self-hosted TURN server as an external service and outside the VPS, and left out CI stage 3b. Corrected after comparison with the code.
+  - The first call screenshot marked seeded messages as edited because their timestamps differed. The data was fixed and the screenshot retaken.
+- **Commit:** [`1a4f8a1`](https://github.com/1440isme/Circle/commit/1a4f8a1), [`bedd6dd`](https://github.com/1440isme/Circle/commit/bedd6dd)
+- **PR:** [#303](https://github.com/1440isme/Circle/pull/303)

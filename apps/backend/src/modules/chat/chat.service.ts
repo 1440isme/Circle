@@ -1120,6 +1120,11 @@ export class ChatService {
     const mode = dto.mode || 'FOR_ME';
 
     if (mode === 'EVERYONE') {
+      // Clearing the history of the whole Circle is reserved for its owner
+      if (member.role !== 'OWNER') {
+        throw new ForbiddenException(t.chat.cannotRecallMessage);
+      }
+
       // Soft-delete all active messages in this channel
       await this.prisma.message.updateMany({
         where: {
