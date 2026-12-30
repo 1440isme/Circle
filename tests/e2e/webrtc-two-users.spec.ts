@@ -23,10 +23,10 @@ for (const video of [false, true]) {
         await expect(room.getByText('2 thành viên đang tham gia')).toBeVisible();
         if (video) await expect(room.locator('video').first()).toBeVisible();
       }
-      await rooms[1].getByText('Rời phòng').click();
+      await rooms[1].getByRole('button', { name: 'Rời phòng' }).click();
       await expect(rooms[1]).toBeHidden();
       await expect(rooms[0].getByText('1 thành viên đang tham gia')).toBeVisible();
-      await rooms[0].getByText('Rời phòng').click();
+      await rooms[0].getByRole('button', { name: 'Rời phòng' }).click();
       await expect(rooms[0]).toBeHidden();
       for (const [i, p] of pages.entries()) {
         await expect(summaries[i]).toHaveCount(counts[i] + 1);

@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { CircleCalendarView } from '@/components/tools/CircleCalendarView';
 import { useCircleStore } from '@/stores/circle.store';
 import { useMyCirclesQuery } from '@/hooks/use-circle-queries';

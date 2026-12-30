@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Vote, Check, Clock, CheckCircle2, Lock, ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
+import { Check, Lock, ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';

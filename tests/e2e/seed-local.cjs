@@ -13,9 +13,9 @@ async function seed() {
   const passwordHash = await bcrypt.hash(process.env.CIRCLE_E2E_PASSWORD, 10);
   await db.$transaction(async tx => {
     for (const platform of ['chromium-desktop', 'mobile-chrome']) {
-      for (const scenario of ['calendar', 'chat', 'receipts', 'audio', 'voice', 'video', 'settings', 'security', 'audit', 'workspace', 'theme', 'core', 'profile', 'toolbar']) {
+      for (const scenario of ['calendar', 'chat', 'receipts', 'audio', 'voice', 'video', 'settings', 'security', 'audit', 'workspace', 'theme', 'core', 'profile', 'toolbar', 'mini', 'crowd', 'relay', 'logout']) {
         const members = [];
-        for (const index of [0, 1]) {
+        for (let index = 0; index < (scenario === 'crowd' ? 8 : 2); index++) {
           const user = await tx.user.create({data: {
             email: scenario + '-' + platform + '-' + index + '@circle.local',
             passwordHash, isActivated: true, profile: {create: {displayName: 'QA ' + index}},

@@ -3,6 +3,7 @@
  * Shared across Web & Mobile platforms.
  */
 
+import { stripEdgeChars } from './text';
 export interface UnifiedLocationItem {
   name: string;
   display_name: string;
@@ -21,7 +22,7 @@ export interface UnifiedLocationSearchOptions {
  */
 export function sanitizeLocationQuery(str?: string | null): string {
   if (!str) return '';
-  return __stripEdgeChars(str
+  return stripEdgeChars(str
     .replace(/https?:\/\/[^\s]+/g, '')
     .trim(), '-–—: \t\r\n')
     .trim();
@@ -157,11 +158,4 @@ export async function searchLocationsUnified(
   }
 
   return [];
-}
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
 }

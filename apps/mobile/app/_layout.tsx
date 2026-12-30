@@ -35,6 +35,7 @@ import {
 import { initPushNotifications, markNotificationAsReadApi } from '../src/services/notifications.service';
 import { MobileBrandLogo } from '../src/components/ui/MobileBrandLogo';
 import { openMobileNotification } from '../src/services/notification-navigation';
+import { CallProvider } from '../src/contexts/CallContext';
 import { MobileOverlayHost } from '../src/contexts/MobileSheetPortalContext';
 
 const JoinCircleModal = React.lazy(() =>
@@ -58,6 +59,8 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+const INCOMING_CALL_TIMEOUT_MS = 45_000;
 
 interface GlobalIncomingCallPayload {
   callSessionId: string;
@@ -162,6 +165,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
 
     const handleIncomingCall = (payload: GlobalIncomingCallPayload) => {
       if (!payload?.circleId || payload.caller?.userId === user.id || !payload.callSessionId) return;
+      if (useCircleStore.getState().activeCallSession?.id === payload.callSessionId) return;
       const storeMuted = useCircleStore.getState().callsMutedByCircleId[payload.circleId];
       if (storeMuted === true) return;
       if (storeMuted === false) {
@@ -216,6 +220,13 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
       setGlobalIncomingCall(null);
     }
   }, [globalIncomingCall, callsMutedByCircleId]);
+
+  // A ring that nobody answers must not stay on the screen.
+  useEffect(() => {
+    if (!globalIncomingCall) return;
+    const timer = setTimeout(() => setGlobalIncomingCall(null), INCOMING_CALL_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [globalIncomingCall]);
 
   // Check biometric unlock state upon authentication
   useEffect(() => {
@@ -572,9 +583,11 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <UserTypographyContext.Provider value={hasInter}>
-            <MobileOverlayHost>
-              <RootNavigator fontsReady={fontsReady} />
-            </MobileOverlayHost>
+            <CallProvider>
+              <MobileOverlayHost>
+                <RootNavigator fontsReady={fontsReady} />
+              </MobileOverlayHost>
+            </CallProvider>
           </UserTypographyContext.Provider>
         </QueryClientProvider>
       </SafeAreaProvider>

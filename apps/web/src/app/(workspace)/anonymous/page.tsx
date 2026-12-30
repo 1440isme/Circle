@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { CircleAnonymousView } from '@/components/tools/CircleAnonymousView';
 import { useCircleStore } from '@/stores/circle.store';
 import { useMyCirclesQuery } from '@/hooks/use-circle-queries';

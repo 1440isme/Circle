@@ -25,7 +25,9 @@ export function parseMomentReplyMetadata(fileName?: string | null): MomentReplyM
       if (parsed.type === 'MOMENT_REPLY') {
         return parsed;
       }
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
   if (fileName.startsWith('Khoảnh khắc: ') || fileName.startsWith('Khoảnh khắc của ')) {
     let caption: string | null = null;

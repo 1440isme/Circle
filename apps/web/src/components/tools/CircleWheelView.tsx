@@ -45,12 +45,10 @@ interface CircleWheelViewProps {
   circleId: string;
 }
 
-import { PASTEL_WHEEL_COLORS } from '../chat/wheel-palette';
 import {
   WheelCanvas,
   sortWheelsChronologically,
   DEFAULT_SAMPLE_WHEEL_OPTIONS,
-  parseWheelOptionLines,
   parseWheelColoredOptions,
   shuffleWheelOptionText,
   sortWheelOptionText,

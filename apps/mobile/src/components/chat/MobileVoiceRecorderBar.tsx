@@ -4,10 +4,10 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
   RecordingPresets,
-  setAudioModeAsync,
 } from 'expo-audio';
 import { Send, Square, Trash2 } from 'lucide-react-native';
 import { Text } from '../ui/UserTypography';
+import { setMessageAudioMode } from '../../services/audio-mode.service';
 import { MOBILE_PALETTE } from '../../constants/theme';
 import { formatMobileVoiceDuration } from './MobileVoiceMessagePlayer';
 
@@ -72,10 +72,7 @@ export const MobileVoiceRecorderBar: React.FC<MobileVoiceRecorderBarProps> = Rea
         if (audioRecorder.isRecording) {
           await audioRecorder.stop();
         }
-        await setAudioModeAsync({
-          allowsRecording: false,
-          playsInSilentMode: true,
-        }).catch(() => {});
+        await setMessageAudioMode(false);
 
         const recordedUri = audioRecorder.uri;
 
@@ -118,10 +115,7 @@ export const MobileVoiceRecorderBar: React.FC<MobileVoiceRecorderBarProps> = Rea
 
     void (async () => {
       try {
-        await setAudioModeAsync({
-          allowsRecording: true,
-          playsInSilentMode: true,
-        });
+        await setMessageAudioMode(true);
         if (cancelled) return;
         await audioRecorder.prepareToRecordAsync();
         if (cancelled) return;
@@ -130,7 +124,7 @@ export const MobileVoiceRecorderBar: React.FC<MobileVoiceRecorderBarProps> = Rea
         setRecordingBars(DEFAULT_MOBILE_WAVE);
         audioRecorder.record();
       } catch {
-        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+        await setMessageAudioMode(false);
         if (!cancelled) {
           onRecordError();
         }
@@ -142,7 +136,7 @@ export const MobileVoiceRecorderBar: React.FC<MobileVoiceRecorderBarProps> = Rea
       if (audioRecorder.isRecording) {
         audioRecorder.stop().catch(() => {});
       }
-      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      void setMessageAudioMode(false);
     };
   }, [channelId, audioRecorder]);
 

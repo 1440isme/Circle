@@ -13,6 +13,7 @@ apps/mobile
 docs
 tests
 agentic
+backups
 playwright-report
 test-results
 *.log

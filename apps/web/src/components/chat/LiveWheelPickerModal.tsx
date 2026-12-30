@@ -8,8 +8,6 @@ import {
   Plus,
   Trash2,
   Loader2,
-  Volume2,
-  VolumeX,
   Shuffle,
   RotateCcw,
   Edit2,
@@ -114,7 +112,6 @@ export const LiveWheelPickerModal: React.FC<LiveWheelPickerModalProps> = ({
   const [activeWheelId, setActiveWheelId] = useState<string | null>(null);
 
   // Bật/tắt âm thanh
-  const [soundEnabled, setSoundEnabled] = useState(true);
 
   // State các vòng quay
   const [wheelsState, setWheelsState] = useState<Record<string, { optionsText: string }>>({});

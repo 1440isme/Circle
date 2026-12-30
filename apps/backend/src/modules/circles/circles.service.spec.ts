@@ -5,7 +5,7 @@ import { NotificationEventsService } from '../notifications/notification-events.
 import { CirclesService } from './circles.service';
 import { PrismaService } from '../../database/prisma.service';
 import { RedisService } from '../../database/redis.service';
-import { MemberRole, MemberStatus, ChannelType, FriendshipStatus } from '@prisma/client';
+import { MemberRole, MemberStatus, ChannelType } from '@prisma/client';
 
 describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => {
   let service: CirclesService;
@@ -58,9 +58,6 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       create: jest.fn(),
     },
     user: {
-      findMany: jest.fn(),
-    },
-    friendship: {
       findMany: jest.fn(),
     },
     $transaction: jest.fn(),
@@ -237,44 +234,6 @@ describe('CirclesService — Unit Tests (US-CIRCLE-001 & US-CIRCLE-002)', () => 
       expect(result.data.name).toBe('Nhóm K23');
       expect(result.data.memberCount).toBe(1); // Owner only initially; friends receive invites
       expect(mockCircleMemberCreate).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('getSelectableFriends', () => {
-    const userId = 'user-cuid-1';
-
-    it('should return accepted friends when available', async () => {
-      mockPrisma.friendship.findMany.mockResolvedValueOnce([
-        {
-          id: 'f-1',
-          senderId: userId,
-          receiverId: 'friend-1',
-          status: FriendshipStatus.ACCEPTED,
-          sender: { id: userId, email: 'user@test.com', profile: null },
-          receiver: { id: 'friend-1', email: 'friend1@test.com', profile: { displayName: 'Bạn Thân 1', avatarUrl: null } },
-        },
-      ]);
-
-      const result = await service.getSelectableFriends(userId);
-
-      expect(result).toHaveLength(1);
-      expect(result[0]!.id).toBe('friend-1');
-      expect(result[0]!.displayName).toBe('Bạn Thân 1');
-      expect(result[0]!.handle).toBeNull();
-    });
-
-    it('should fallback to platform users when no accepted friends exist', async () => {
-      mockPrisma.friendship.findMany.mockResolvedValueOnce([]);
-      mockPrisma.user.findMany.mockResolvedValueOnce([
-        { id: 'user-2', email: 'user2@test.com', profile: { displayName: 'User Hai', handle: 'user_hai', avatarUrl: null } },
-      ]);
-
-      const result = await service.getSelectableFriends(userId);
-
-      expect(result).toHaveLength(1);
-      expect(result[0]!.id).toBe('user-2');
-      expect(result[0]!.displayName).toBe('User Hai');
-      expect(result[0]!.handle).toBe('user_hai');
     });
   });
 

@@ -1,4 +1,4 @@
-import React, { type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { webUserRadius } from '../ui/control-styles';

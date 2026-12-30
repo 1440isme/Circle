@@ -1074,7 +1074,9 @@ export const MobileLiveWheelOverlay: React.FC<MobileLiveWheelOverlayProps> = ({ 
                 setIsVisible(false);
                 setSession(null);
                 await leaveLiveWheelStageApi(circleId);
-              } catch {}
+              } catch (error) {
+                console.warn('Could not leave the wheel stage:', error);
+              }
             },
           },
         ],

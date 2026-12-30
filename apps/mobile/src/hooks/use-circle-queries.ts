@@ -51,7 +51,6 @@ import {
   LiveWheelSession,
   MemberRole,
   NotificationEntity,
-  SelectableFriendItem,
   MessageEntity,
   MediaHubChange,
   MediaHubPage,
@@ -78,7 +77,6 @@ export const CIRCLE_KEYS = {
   lists: () => [...CIRCLE_KEYS.all, 'list'] as const,
   homeSummary: () => [...CIRCLE_KEYS.all, 'home-summary'] as const,
   detail: (idOrHandle: string) => [...CIRCLE_KEYS.all, 'detail', idOrHandle] as const,
-  friends: () => [...CIRCLE_KEYS.all, 'friends', 'selectable'] as const,
   members: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'members'] as const,
   invites: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'invites'] as const,
   mediaHub: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'media-hub'] as const,
@@ -198,17 +196,6 @@ export interface CircleListItem extends CircleEntity {
   nickname: string | null;
   memberCount: number;
   channels: { id: string; name: string; type: string; topic: string | null }[];
-}
-
-export function useSelectableFriendsQuery() {
-  return useQuery({
-    queryKey: CIRCLE_KEYS.friends(),
-    queryFn: async () => {
-      const res = await mobileApiRequest<SelectableFriendItem[]>('/circles/friends/selectable');
-      return res.data || [];
-    },
-    staleTime: 1000 * 60 * 5, // 5 minutes
-  });
 }
 
 export function useMyCirclesQuery(options?: { enabled?: boolean }) {
@@ -1490,7 +1477,6 @@ export function useReactMomentMutation() {
   });
 }
 
-
 export function useRetryMomentProcessingMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -1521,7 +1507,6 @@ export function useCreateMomentMutation() {
   });
 }
 
-
 export function useDeleteMomentMutation() {
   const queryClient = useQueryClient();
 
@@ -1535,7 +1520,6 @@ export function useDeleteMomentMutation() {
     },
   });
 }
-
 
 /**
  * Hook to manage real-time typing indicators in mobile channel chat.
@@ -1637,27 +1621,6 @@ export function useReplyMomentMutation() {
     mutationFn: momentApi.reply,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['messages'] });
-    },
-  });
-}
-
-export function useCreateReportMutation(circleId: string | null) {
-  return useMutation({
-    mutationFn: async (payload: {
-      targetType?: 'CIRCLE' | 'USER';
-      targetUserId?: string | null;
-      reason: string;
-      details?: string | null;
-    }) => {
-      if (!circleId) throw new Error('No circle ID');
-      const res = await mobileApiRequest<{ success: boolean; message?: string; data?: { id: string } }>(
-        `/circles/${circleId}/reports`,
-        {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        },
-      );
-      return res.data;
     },
   });
 }
@@ -1774,5 +1737,4 @@ export function useCircleMembershipRealtime(options?: {
     };
   }, [queryClient]);
 }
-
 

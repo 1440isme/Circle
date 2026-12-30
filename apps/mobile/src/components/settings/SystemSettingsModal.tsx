@@ -1,28 +1,21 @@
 import { MobileMyReports } from '../moderation/MobileMyReports';
 import { webUserRadius } from '../ui/control-styles';
 import { MobileBrandLogo } from '../ui/MobileBrandLogo';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
-  Modal,
   View,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  ChevronRight,
-  Palette,
   Laptop,
   Smartphone,
   Tablet,
   Shield,
-  Globe,
-  HelpCircle,
   LogOut,
   Sun,
   Moon,
@@ -31,7 +24,6 @@ import {
   AlertTriangle,
   RefreshCw,
   Sparkles,
-  Key,
   Lock,
   Eye,
   EyeOff,
@@ -49,295 +41,12 @@ import {
   useRequestPasswordOtpMutation,
   useSetPasswordMutation,
 } from '../../hooks/use-session-queries';
-import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
 
 import { MobileSupportPanel } from '../support/MobileSupportPanel';
-import { MobileUtilityHeader } from '../common/MobileUtilityHeader';
 
 import { MOBILE_PALETTE } from '../../constants/theme';
 
 export type SystemSettingsSubView = 'root' | 'appearance' | 'security' | 'sessions' | 'language' | 'help';
-
-interface SystemSettingsModalProps {
-  visible: boolean;
-  onClose: () => void;
-  defaultTab?: 'general' | 'appearance' | 'security' | 'sessions' | 'language' | 'help';
-}
-
-export function SystemSettingsModal({
-  visible,
-  onClose,
-  defaultTab = 'appearance',
-}: SystemSettingsModalProps) {
-  const { colors, theme } = useThemeStore();
-  const insets = useSafeAreaInsets();
-  const { locale, t } = useLanguageStore();
-  const { logout } = useAuthStore();
-
-  const initialView: SystemSettingsSubView =
-    defaultTab === 'security'
-      ? 'security'
-      : defaultTab === 'sessions'
-      ? 'sessions'
-      : defaultTab === 'language'
-      ? 'language'
-      : defaultTab === 'help'
-      ? 'help'
-      : 'root';
-
-  const [currentView, setCurrentView] = useState<SystemSettingsSubView>(initialView);
-  const [confirmingLogout, setConfirmingLogout] = useState(false);
-  const [loggingOut, setLoggingOut] = useState(false);
-
-  const edgePan = useEdgeSwipeDismiss({
-    onDismiss: () => {
-      if (currentView !== 'root') {
-        setCurrentView('root');
-      } else {
-        onClose();
-      }
-    },
-  });
-
-  const { data: sessions = [] } = useSessionsQuery();
-
-  const handleConfirmLogout = async () => {
-    try {
-      setLoggingOut(true);
-      setConfirmingLogout(false);
-      onClose();
-      await logout();
-    } finally {
-      setLoggingOut(false);
-    }
-  };
-
-  const getSubHeaderTitle = () => {
-    switch (currentView) {
-      case 'appearance':
-        return t.nav.appearance;
-      case 'security':
-        return t.nav.security;
-      case 'sessions':
-        return t.nav.sessions;
-      case 'language':
-        return t.common.language;
-      case 'help':
-        return t.common.help;
-      default:
-        return t.common.systemSettings;
-    }
-  };
-
-  const modalSheetContent = (
-    <>
-      {/* Header Bar */}
-      <MobileUtilityHeader
-        title={getSubHeaderTitle()}
-        onBack={currentView !== 'root' ? () => setCurrentView('root') : undefined}
-        onClose={onClose}
-        position="relative"
-        containerStyle={[styles.headerRow, { borderBottomColor: colors.hairline }]}
-      />
-
-      {/* LEVEL 1: ROOT SETTINGS MENU */}
-      {currentView === 'root' && (
-        <ScrollView
-          style={{ flex: 1 }}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            styles.rootMenuContent,
-            { paddingBottom: Math.max(insets.bottom, 20) },
-          ]}
-        >
-          <View style={[styles.menuCard, { backgroundColor: colors.surface, borderColor: colors.hairline }]}>
-            {/* 1. Appearance */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => setCurrentView('appearance')}
-              style={[styles.menuRowItem, { borderBottomColor: colors.hairline, borderBottomWidth: StyleSheet.hairlineWidth }]}
-            >
-              <Palette size={20} color={colors.text} />
-              <View style={styles.menuRowInfo}>
-                <Text style={[styles.menuRowTitle, { color: colors.text }]}>
-                  {t.nav.appearance}
-                </Text>
-                <Text style={[styles.menuRowSubtitle, { color: colors.subtle }]}>
-                  {theme === 'dark' ? t.common.themeDark : theme === 'light' ? t.common.themeLight : t.common.themeSystem}
-                </Text>
-              </View>
-              <ChevronRight size={18} color={colors.subtle} />
-            </TouchableOpacity>
-
-            {/* 2. Password & Security */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => setCurrentView('security')}
-              style={[styles.menuRowItem, { borderBottomColor: colors.hairline, borderBottomWidth: StyleSheet.hairlineWidth }]}
-            >
-              <Key size={20} color={colors.text} />
-              <View style={styles.menuRowInfo}>
-                <Text style={[styles.menuRowTitle, { color: colors.text }]}>
-                  {t.nav.security}
-                </Text>
-                <Text style={[styles.menuRowSubtitle, { color: colors.subtle }]}>
-                  {t.auth.changePassword}
-                </Text>
-              </View>
-              <ChevronRight size={18} color={colors.subtle} />
-            </TouchableOpacity>
-
-            {/* 3. Sessions */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => setCurrentView('sessions')}
-              style={[styles.menuRowItem, { borderBottomColor: colors.hairline, borderBottomWidth: StyleSheet.hairlineWidth }]}
-            >
-              <Laptop size={20} color={colors.text} />
-              <View style={styles.menuRowInfo}>
-                <Text style={[styles.menuRowTitle, { color: colors.text }]}>
-                  {t.nav.sessions}
-                </Text>
-                <Text style={[styles.menuRowSubtitle, { color: colors.subtle }]}>
-                  {sessions.length > 0
-                    ? t.auth.activeDevicesCount.replace('{count}', String(sessions.length))
-                    : t.auth.deviceManagement}
-                </Text>
-              </View>
-              {sessions.length > 0 && (
-                <View style={[styles.badgePill, { backgroundColor: colors.wash, marginRight: 6 }]}>
-                  <Text style={[styles.badgePillText, { color: colors.text }]}>
-                    {sessions.length}
-                  </Text>
-                </View>
-              )}
-              <ChevronRight size={18} color={colors.subtle} />
-            </TouchableOpacity>
-
-            {/* 4. Language */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => setCurrentView('language')}
-              style={[styles.menuRowItem, { borderBottomColor: colors.hairline, borderBottomWidth: StyleSheet.hairlineWidth }]}
-            >
-              <Globe size={20} color={colors.text} />
-              <View style={styles.menuRowInfo}>
-                <Text style={[styles.menuRowTitle, { color: colors.text }]}>
-                  {t.common.language}
-                </Text>
-                <Text style={[styles.menuRowSubtitle, { color: colors.subtle }]}>
-                  {locale === 'vi' ? t.common.vietnamese : t.common.english}
-                </Text>
-              </View>
-              <ChevronRight size={18} color={colors.subtle} />
-            </TouchableOpacity>
-
-            {/* 5. Help */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => setCurrentView('help')}
-              style={styles.menuRowItem}
-            >
-              <HelpCircle size={20} color={colors.text} />
-              <View style={styles.menuRowInfo}>
-                <Text style={[styles.menuRowTitle, { color: colors.text }]}>
-                  {t.nav.helpSupport}
-                </Text>
-                <Text style={[styles.menuRowSubtitle, { color: colors.subtle }]}>
-                  {t.nav.aboutAndSupport}
-                </Text>
-              </View>
-              <ChevronRight size={18} color={colors.subtle} />
-            </TouchableOpacity>
-          </View>
-
-          {/* Log Out Inline Confirm Card (Bare Icon Invariant + Zero Alert) */}
-          <View style={[styles.menuCard, { backgroundColor: colors.surface, borderColor: `${colors.danger}40`, marginTop: 14 }]}>
-            {!confirmingLogout ? (
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => setConfirmingLogout(true)}
-                style={styles.menuRowItem}
-              >
-                <LogOut size={18} color={colors.danger} />
-                <View style={styles.menuRowInfo}>
-                  <Text style={[styles.menuRowTitle, { color: colors.danger, fontWeight: '700' }]}>
-                    {t.auth.logout}
-                  </Text>
-                </View>
-                <ChevronRight size={18} color={colors.danger} />
-              </TouchableOpacity>
-            ) : (
-              <View style={styles.inlineConfirmCard}>
-                <Text style={[styles.inlineConfirmMsg, { color: colors.text }]}>
-                  {t.auth.logoutConfirm}
-                </Text>
-                <View style={styles.inlineConfirmBtns}>
-                  <TouchableOpacity
-                    onPress={() => setConfirmingLogout(false)}
-                    disabled={loggingOut}
-                    style={[styles.inlineCancelBtn, { backgroundColor: colors.wash, borderColor: colors.hairline }]}
-                  >
-                    <Text style={[styles.inlineCancelText, { color: colors.text }]}>
-                      {t.common.cancel}
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    onPress={handleConfirmLogout}
-                    disabled={loggingOut}
-                    style={[styles.inlineDangerBtn, { backgroundColor: MOBILE_PALETTE.dangerDark }]}
-                  >
-                    {loggingOut ? (
-                      <ActivityIndicator size="small" color={MOBILE_PALETTE.white} />
-                    ) : (
-                      <Text style={styles.inlineDangerText}>{t.auth.logout}</Text>
-                    )}
-                  </TouchableOpacity>
-                </View>
-              </View>
-            )}
-          </View>
-        </ScrollView>
-      )}
-
-      {/* LEVEL 2: SUBVIEWS */}
-      {currentView !== 'root' && (
-        <SystemSettingsSubViewContent subView={currentView} />
-      )}
-    </>
-  );
-
-  return (
-    <Modal
-      visible={visible}
-      animationType="fade"
-      transparent
-      onRequestClose={() => {
-        if (currentView !== 'root') {
-          setCurrentView('root');
-        } else {
-          onClose();
-        }
-      }}
-    >
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.modalOverlay}
-      >
-        <View
-          {...edgePan.panHandlers}
-          accessibilityViewIsModal
-          style={[
-            styles.sheetContainer,
-            { backgroundColor: colors.canvas, borderColor: colors.hairline },
-          ]}
-        >
-          {modalSheetContent}
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
-  );
-}
 
 export function SystemSettingsSubViewContent({
   subView,

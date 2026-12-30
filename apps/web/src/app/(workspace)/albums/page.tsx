@@ -1,6 +1,5 @@
 'use client';
 
-import React from 'react';
 import { CircleAlbumsView } from '@/components/tools/CircleAlbumsView';
 import { useCircleStore } from '@/stores/circle.store';
 import { useMyCirclesQuery } from '@/hooks/use-circle-queries';

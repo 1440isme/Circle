@@ -1,5 +1,5 @@
 import { circleMemberPickerStyleDefs } from './circle-member-picker.styles';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
   TouchableOpacity,

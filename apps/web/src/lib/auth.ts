@@ -1,7 +1,6 @@
-import { AuthResponseData, AuthUserData, PublicUserEntity, SessionEntity } from '@circle/types';
+import { AuthResponseData, AuthUserData, SessionEntity } from '@circle/types';
 import {
   ForgotPasswordInput,
-  RegisterInput,
   ResendOtpInput,
   ResetPasswordInput,
   UpdateProfileInput,
@@ -231,17 +230,6 @@ export async function revokeOtherSessionsApi(): Promise<{ count: number; message
   return res.data;
 }
 
-/**
- * Searches users by handle/displayName (privacy-preserving, no email).
- */
-export async function searchPublicUsersApi(query?: string): Promise<PublicUserEntity[]> {
-  const params = query ? `?q=${encodeURIComponent(query)}` : '';
-  const res = await apiRequest<PublicUserEntity[]>(`/auth/users/search${params}`, {
-    method: 'GET',
-  });
-  return res.data;
-}
-
 export interface ChangePasswordPayload {
   currentPassword: string;
   newPassword: string;
@@ -305,7 +293,4 @@ export async function changePasswordApi(
 
   return res.data;
 }
-
-
-
 

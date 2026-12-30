@@ -18,13 +18,13 @@ describe(CallsController.name, () => {
       initiateCall: jest.fn(),
       getActiveCall: jest.fn().mockResolvedValue({ active: null }),
       getCallHistory: jest.fn().mockResolvedValue([]),
-      joinCall: jest.fn().mockResolvedValue({ joined: true }),
-      leaveCall: jest.fn(),
+      joinCall: jest.fn().mockResolvedValue({ participant: { id: 'p1' } }),
       endCall: jest.fn(),
     };
     callsGateway = {
       broadcastIncomingCall: jest.fn(),
       broadcastCallEnded: jest.fn(),
+      leaveAndBroadcast: jest.fn(),
     };
     controller = new CallsController(callsService, callsGateway);
   });
@@ -35,8 +35,9 @@ describe(CallsController.name, () => {
     });
   });
 
-  it('initiates a call with default AUDIO type and broadcasts incoming call using participant profile', async () => {
+  it('initiates a call with AUDIO type and broadcasts incoming call using participant profile', async () => {
     callsService.initiateCall.mockResolvedValue({
+      isNewCall: true,
       callSession: {
         id: 'call-1',
         callType: CallType.AUDIO,
@@ -53,7 +54,7 @@ describe(CallsController.name, () => {
       },
     });
 
-    const res = await controller.initiateCall(user, 'c1');
+    const res = await controller.initiateCall(user, 'c1', { callType: 'AUDIO' });
     expect(callsService.initiateCall).toHaveBeenCalledWith('u1', 'c1', CallType.AUDIO);
     expect(callsGateway.broadcastIncomingCall).toHaveBeenCalledWith('c1', {
       callSessionId: 'call-1',
@@ -72,6 +73,7 @@ describe(CallsController.name, () => {
 
   it('initiates a VIDEO call and falls back to email prefix / defaults when profile and circle name are absent', async () => {
     callsService.initiateCall.mockResolvedValue({
+      isNewCall: true,
       callSession: {
         id: 'call-2',
         callType: CallType.VIDEO,
@@ -80,14 +82,14 @@ describe(CallsController.name, () => {
       },
     });
 
-    await controller.initiateCall({ id: 'u2', email: 'bob@circle.local' } as any, 'c2', CallType.VIDEO);
+    await controller.initiateCall({ id: 'u2', email: 'bob@circle.local' } as any, 'c2', { callType: 'VIDEO' });
     expect(callsService.initiateCall).toHaveBeenCalledWith('u2', 'c2', CallType.VIDEO);
     expect(callsGateway.broadcastIncomingCall).toHaveBeenCalledWith('c2', expect.objectContaining({
       circleName: 'Vòng tròn',
       caller: { userId: 'u2', displayName: 'bob', avatarUrl: null },
     }));
 
-    await controller.initiateCall({ id: 'u3' } as any, 'c2', CallType.VIDEO);
+    await controller.initiateCall({ id: 'u3' } as any, 'c2', { callType: 'VIDEO' });
     expect(callsGateway.broadcastIncomingCall).toHaveBeenLastCalledWith('c2', expect.objectContaining({
       caller: { userId: 'u3', displayName: 'Thành viên', avatarUrl: null },
     }));
@@ -103,27 +105,21 @@ describe(CallsController.name, () => {
     await controller.getCallHistory(user, 'c1', '50');
     expect(callsService.getCallHistory).toHaveBeenCalledWith('u1', 'c1', 50);
 
-    await controller.joinCall(user, 'call-1');
+    await expect(controller.joinCall(user, 'call-1')).resolves.toEqual({ id: 'p1' });
     expect(callsService.joinCall).toHaveBeenCalledWith('u1', 'call-1');
   });
 
-  it('leaves a call and broadcasts ended only when isCallEnded is true', async () => {
-    callsService.leaveCall.mockResolvedValueOnce({ isCallEnded: false, circleId: 'c1' });
-    await controller.leaveCall(user, 'call-1');
-    expect(callsGateway.broadcastCallEnded).not.toHaveBeenCalled();
+  it('does not ring the Circle again when the caller joins a running call', async () => {
+    const result = { isNewCall: false, callSession: { id: 'call-1', participants: [] } };
+    callsService.initiateCall.mockResolvedValue(result);
+    await expect(controller.initiateCall(user, 'c1', { callType: 'AUDIO' })).resolves.toBe(result);
+    expect(callsGateway.broadcastIncomingCall).not.toHaveBeenCalled();
+  });
 
-    callsService.leaveCall.mockResolvedValueOnce({
-      isCallEnded: true,
-      circleId: 'c1',
-      endedAt: '2026-12-11T11:00:00.000Z',
-      summaryMessage: { id: 'm1' },
-    });
-    await controller.leaveCall(user, 'call-1');
-    expect(callsGateway.broadcastCallEnded).toHaveBeenCalledWith('c1', 'call-1', '2026-12-11T11:00:00.000Z', { id: 'm1' });
-
-    callsService.leaveCall.mockResolvedValueOnce({ isCallEnded: true, circleId: 'c1' });
-    await controller.leaveCall(user, 'call-2');
-    expect(callsGateway.broadcastCallEnded).toHaveBeenLastCalledWith('c1', 'call-2', expect.any(String), undefined);
+  it('leaves a call through the gateway so the other members are told', async () => {
+    callsGateway.leaveAndBroadcast.mockResolvedValue({ isCallEnded: false, circleId: 'c1' });
+    await expect(controller.leaveCall(user, 'call-1')).resolves.toEqual({ isCallEnded: false, circleId: 'c1' });
+    expect(callsGateway.leaveAndBroadcast).toHaveBeenCalledWith('u1', 'call-1');
   });
 
   it('ends a call and broadcasts call ended', async () => {

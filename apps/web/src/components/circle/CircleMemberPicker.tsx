@@ -27,7 +27,9 @@ function saveLocalRecentUser(user: PublicUserEntity, userId?: string) {
     const current = getLocalRecentSearches(userId).filter((u) => u.id !== user.id);
     const updated = [user, ...current].slice(0, 8);
     localStorage.setItem(getRecentSearchesKey(userId), JSON.stringify(updated));
-  } catch {}
+  } catch {
+    // Storage can be blocked or full. The value then lasts for this session only.
+  }
 }
 
 function removeLocalRecentUser(targetUserId: string, userId?: string): PublicUserEntity[] {
@@ -45,7 +47,9 @@ function clearLocalRecentSearches(userId?: string) {
   if (typeof window === 'undefined') return;
   try {
     localStorage.removeItem(getRecentSearchesKey(userId));
-  } catch {}
+  } catch {
+    // Storage can be blocked or full. The value then lasts for this session only.
+  }
 }
 
 export interface CircleMemberPickerProps {

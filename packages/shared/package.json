@@ -10,6 +10,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
+    "@circle/types": "*",
     "zod": "^4.6.5"
   }
 }

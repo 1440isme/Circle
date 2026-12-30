@@ -15,7 +15,6 @@ import {
   Info,
   Loader2,
   CheckCircle2,
-  Clock,
 } from 'lucide-react';
 import { getNotificationText, getCircleNotificationDestination } from '@circle/shared';
 import { NotificationEntity, NotificationType, CircleEntity } from '@circle/types';

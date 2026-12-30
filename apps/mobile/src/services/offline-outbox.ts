@@ -1,7 +1,7 @@
 import { AppState } from 'react-native';
 import { ApiError, mobileApiRequest } from './api';
 import { getJsonCache, setJsonCache } from './storage';
-import { getMobileSocket } from './socket';
+import { subscribeSocketConnection } from './socket';
 
 const OFFLINE_OUTBOX_KEY = 'circle_offline_outbox_v1';
 const MAX_OUTBOX_ITEMS = 50;
@@ -57,7 +57,6 @@ export type NewOfflineOutboxMutation =
 let inMemoryOutbox: OfflineOutboxMutation[] | null = null;
 let isFlushing = false;
 let autoFlushInitialized = false;
-const flushListeners = new Set<(flushed: OfflineOutboxMutation[]) => void>();
 
 export function isNetworkOrOfflineError(error: unknown): boolean {
   if (error instanceof ApiError) {
@@ -86,11 +85,6 @@ async function saveOutbox(items: OfflineOutboxMutation[]): Promise<void> {
   const trimmed = items.slice(-MAX_OUTBOX_ITEMS);
   inMemoryOutbox = trimmed;
   await setJsonCache(OFFLINE_OUTBOX_KEY, trimmed);
-}
-
-export async function getOfflineOutbox(): Promise<OfflineOutboxMutation[]> {
-  const list = await loadOutbox();
-  return [...list];
 }
 
 export async function enqueueOfflineMutation(
@@ -142,62 +136,40 @@ async function executeOutboxItem(item: OfflineOutboxMutation): Promise<void> {
   }
 }
 
-export async function flushOfflineOutbox(): Promise<OfflineOutboxMutation[]> {
-  if (isFlushing) return [];
+async function replaceOutboxItem(id: string, next: OfflineOutboxMutation | null): Promise<void> {
+  // Read again on every change: the member can queue something new while earlier items are sent.
+  const current = await loadOutbox();
+  await saveOutbox(current.flatMap((item) => (item.id !== id ? [item] : next ? [next] : [])));
+}
+
+async function flushOfflineOutbox(): Promise<void> {
+  if (isFlushing) return;
   isFlushing = true;
-
-  const flushed: OfflineOutboxMutation[] = [];
   try {
-    const queue = await loadOutbox();
-    if (queue.length === 0) return [];
-
-    const remaining: OfflineOutboxMutation[] = [];
-
-    for (let i = 0; i < queue.length; i += 1) {
-      const item = queue[i];
+    for (const item of [...(await loadOutbox())]) {
       try {
         await executeOutboxItem(item);
-        flushed.push(item);
-      } catch (err) {
-        if (isNetworkOrOfflineError(err)) {
-          // Stop flushing further items while offline; preserve order for remaining items
-          remaining.push({ ...item, attempts: item.attempts + 1 }, ...queue.slice(i + 1));
-          break;
+        await replaceOutboxItem(item.id, null);
+      } catch (error) {
+        const attempted = { ...item, attempts: item.attempts + 1 };
+        if (isNetworkOrOfflineError(error)) {
+          await replaceOutboxItem(item.id, attempted);
+          return;
         }
-        const status = err instanceof ApiError ? err.statusCode : 0;
-        const isRetryableServerError = status === 429 || status >= 500;
-        if (isRetryableServerError && item.attempts + 1 < MAX_OUTBOX_ATTEMPTS) {
-          remaining.push({ ...item, attempts: item.attempts + 1 });
-        }
-        // Permanent 4xx errors (other than 408/429) are dropped to avoid poisoning the queue
+        const status = error instanceof ApiError ? error.statusCode : 0;
+        const canRetry = (status === 429 || status >= 500) && attempted.attempts < MAX_OUTBOX_ATTEMPTS;
+        // A change that the server rejects for good is dropped, so it cannot block the ones behind it.
+        await replaceOutboxItem(item.id, canRetry ? attempted : null);
       }
     }
-
-    await saveOutbox(remaining);
-
-    if (flushed.length > 0) {
-      flushListeners.forEach((listener) => {
-        try {
-          listener(flushed);
-        } catch (err) {
-          console.warn('Offline outbox flush listener failed:', err);
-        }
-      });
-    }
-
-    return flushed;
   } finally {
     isFlushing = false;
   }
 }
 
-export function onOfflineOutboxFlushed(
-  listener: (flushed: OfflineOutboxMutation[]) => void,
-): () => void {
-  flushListeners.add(listener);
-  return () => {
-    flushListeners.delete(listener);
-  };
+/** Pending changes belong to the account that made them and must never be sent by the next one. */
+export async function clearOfflineOutbox(): Promise<void> {
+  await saveOutbox([]);
 }
 
 /**
@@ -209,17 +181,10 @@ export function initOfflineOutboxAutoFlush(): void {
   autoFlushInitialized = true;
 
   AppState.addEventListener('change', (state) => {
-    if (state === 'active') {
-      void flushOfflineOutbox();
-    }
+    if (state === 'active') void flushOfflineOutbox();
   });
-
-  void getMobileSocket()
-    .then((socket) => {
-      if (!socket) return;
-      socket.on('connect', () => {
-        void flushOfflineOutbox();
-      });
-    })
-    .catch(() => {});
+  // Follows every connection, including the first one after a later sign-in.
+  subscribeSocketConnection((isConnected) => {
+    if (isConnected) void flushOfflineOutbox();
+  });
 }

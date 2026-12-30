@@ -23,13 +23,9 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     const options = {
       lazyConnect: true,
       maxRetriesPerRequest: 3,
-      retryStrategy: (times: number) => {
-        if (times > 5) {
-          this.logger.warn('Redis reconnection failed after 5 attempts. Falling back.');
-          return null;
-        }
-        return Math.min(times * 200, 2000);
-      },
+      // A command fails fast while Redis is down, but the client itself never stops reconnecting.
+      commandTimeout: 2000,
+      retryStrategy: (times: number) => Math.min(times * 200, 2000),
     };
     if (configuredUrl && !['redis:', 'rediss:'].includes(new URL(configuredUrl).protocol)) {
       throw new Error('REDIS_URL must use redis:// or rediss://');

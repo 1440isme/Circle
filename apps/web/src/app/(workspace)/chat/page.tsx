@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect } from 'react';
+import { Suspense, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ChannelChatView } from '@/components/chat/ChannelChatView';
 import { useCircleStore } from '@/stores/circle.store';

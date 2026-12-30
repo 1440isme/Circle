@@ -140,8 +140,6 @@ export {
   buildThisAndFollowingEventStages,
 };
 
-
-
 const extractLocationUrl = (loc?: string | null): string | null => {
   if (!loc) return null;
   const match = loc.match(/(https?:\/\/[^\s]+|(?:meet\.google\.com|maps\.google\.com|maps\.app\.goo\.gl|goo\.gl\/maps)\/[^\s]+)/i);
@@ -205,13 +203,9 @@ const getOccurrenceRsvps = (
   return Array.from(byUser.values());
 };
 
-
-
 const formatTimeOnly = (h: number, m: number) => {
   return `${pad2(h)}:${pad2(m)}`;
 };
-
-
 
 const createDateFromParts = (d: Date, h: number, m: number): Date => {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m, 0, 0);
@@ -221,8 +215,6 @@ const START_YEAR = 1950;
 const END_YEAR = 2100;
 
 const MAX_YEAR_SCROLL_RETRIES = 3;
-
-
 
 const EN_MONTH_NAMES = [
   'January',
@@ -310,11 +302,6 @@ const formatLocalizedRecurrenceSummary = (config: RecurrenceConfig, locale: 'vi'
   }
   return 'Does not repeat';
 };
-
-
-
-
-
 
  // 00 - 59
 const YEARS = Array.from({ length: END_YEAR - START_YEAR + 1 }, (_, i) => START_YEAR + i); // 1950 - 2100
@@ -658,8 +645,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     occDate: Date | null;
   }>({ isOpen: false, event: null, occDate: null });
 
-
-
   const MONTH_PAGE_HEIGHT = 276;
 
   // Dải tháng hiển thị cuộn lướt theo từng tháng (1950 - 2100, ảo hóa bằng FlatList)
@@ -737,8 +722,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     },
     [YEARS_RANGE.length],
   );
-
-
 
   const handleMonthScrollEnd = useCallback(
     (e: any) => {
@@ -826,15 +809,11 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   const [startMinute, setStartMinute] = useState(0);
 
   // End Date & Time (Mặc định là ngày đó và lúc 23:59)
-  const [, setHasEndTime] = useState(true);
   const [endDate, setEndDate] = useState<Date>(new Date());
   const [endHour, setEndHour] = useState(23);
   const [endMinute, setEndMinute] = useState(59);
 
   // Location suggestions
-  const [, setLocationSuggestions] = useState<any[]>([]);
-  const [, setIsSearchingLocation] = useState(false);
-  const [, setShowLocationSuggestions] = useState(false);
 
   // Date & Time Picker (Hiển thị ngay dưới, tách riêng ngày và giờ)
   const [activePickerTarget, setActivePickerTarget] = useState<
@@ -846,8 +825,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   // Picker Month calculations
   const pickerYear = pickerMonthDate.getFullYear();
   const pickerMonth = pickerMonthDate.getMonth() + 1;
-
-
 
   const pickerMonthScrollRef = useRef<any>(null);
   const pickerYearScrollRef = useRef<any>(null);
@@ -1060,9 +1037,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     return undefined;
   }, [isYearView, year, scrollToYear]);
 
-
-
-
   const repeatOptions = useMemo(() => getRepeatOptions(locale), [locale]);
   const reminderOptions = useMemo(() => getReminderOptions(locale), [locale]);
   const monthNames = useMemo(() => getMonthNames(locale), [locale]);
@@ -1182,10 +1156,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     setIsReminderModalOpen(false);
     setIsEndRepeatPickerOpen(false);
     setIsEndRepeatMonthYearOpen(false);
-    setLocationSuggestions([]);
-    setShowLocationSuggestions(false);
     setStartDate(targetDate);
-    setHasEndTime(true);
     setEndDate(targetDate);
     setActivePickerTarget(null);
     setIsPickerMonthYearOpen(false);
@@ -1196,65 +1167,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   const handleOpenCreateModal = () => {
     openCreateFormWithType(CalendarEventType.EVENT);
   };
-
-  // Location search autocomplete with Photon API
-  useEffect(() => {
-    const trimmed = location.trim();
-    if (
-      !trimmed ||
-      trimmed.length < 2 ||
-      trimmed.startsWith('http://') ||
-      trimmed.startsWith('https://') ||
-      trimmed.includes('meet.google.com') ||
-      trimmed.includes('google.com/maps')
-    ) {
-      setLocationSuggestions([]);
-      setShowLocationSuggestions(false);
-      return;
-    }
-
-    const timer = setTimeout(async () => {
-      setIsSearchingLocation(true);
-      try {
-        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(
-          trimmed,
-        )}&lat=10.7769&lon=106.7009&limit=5`;
-        const res = await fetch(url);
-        if (res.ok) {
-          const data = await res.json();
-          const mapped = (data.features || []).map((f: any) => {
-            const p = f.properties || {};
-            const name = p.name || p.street || trimmed;
-            const parts = [
-              p.name,
-              p.housenumber ? (locale === 'en' ? `No. ${p.housenumber}` : `Số ${p.housenumber}`) : '',
-              p.street,
-              p.locality || p.district,
-              p.city,
-              p.country,
-            ].filter(Boolean);
-            const address = Array.from(new Set(parts)).join(', ');
-            return {
-              name,
-              address: address || name,
-              lat: f.geometry?.coordinates?.[1],
-              lon: f.geometry?.coordinates?.[0],
-            };
-          });
-          setLocationSuggestions(mapped);
-          setShowLocationSuggestions(mapped.length > 0);
-        }
-      } catch (err) {
-        console.warn('Mobile location search error:', err);
-      } finally {
-        setIsSearchingLocation(false);
-      }
-    }, 350);
-
-    return () => clearTimeout(timer);
-  }, [locale, location]);
-
-
 
   // Hàm kiểm tra tính hợp lệ khi người dùng nhấn "Thêm"
   const validateForm = (): string | null => {
@@ -1341,12 +1253,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       const evEnd = new Date(ev.endTime);
       const durationMs = Math.max(0, evEnd.getTime() - evStart.getTime());
       const occEnd = new Date(occStart.getTime() + durationMs);
-      setHasEndTime(true);
       setEndDate(occEnd);
       setEndHour(occEnd.getHours());
       setEndMinute(occEnd.getMinutes());
     } else {
-      setHasEndTime(false);
       setEndDate(occStart);
       setEndHour(23);
       setEndMinute(59);
@@ -1422,8 +1332,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     setIsReminderModalOpen(false);
     setIsEndRepeatPickerOpen(false);
     setIsEndRepeatMonthYearOpen(false);
-    setLocationSuggestions([]);
-    setShowLocationSuggestions(false);
     setActivePickerTarget(null);
     setIsPickerMonthYearOpen(false);
 
@@ -1863,8 +1771,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     }
   };
 
-
-
   {/* SCOPE CONFIRMATION MODAL CHO LƯU / SỬA (3 OPTIONS) */}
   const renderScopeSaveModal = () => {
     if (!showScopeModal) return null;
@@ -2132,10 +2038,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     }
   };
 
-
-
-
-
   // Cuộn bánh xe giờ & phút vào vị trí trung tâm khi hiển thị bộ chọn giờ
   useEffect(() => {
     if (activePickerTarget === 'start_time' || activePickerTarget === 'end_time') {
@@ -2255,12 +2157,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
   // Picker Month calculations cho Ngày kết thúc lặp lại
   const endRepeatPickerYear = endRepeatPickerMonthDate.getFullYear();
   const endRepeatPickerMonth = endRepeatPickerMonthDate.getMonth() + 1;
-
-
-
-
-
-
 
   useEffect(() => {
     if (isEndRepeatMonthYearOpen) {
@@ -3442,8 +3338,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       return (detailEvent as any).masterTitle || detailEvent.eventTitle;
     })();
 
-
-
     const dateLocaleTag = getUiExt(locale).enUs;
     const occExForRem = recurrenceConfig?.exceptions?.[currentOccKey];
     const masterRemForDetail =
@@ -4370,8 +4264,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     const now = new Date();
     const todayDateOnly = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 
-
-
     const query = debouncedSearchQuery.trim().toLowerCase();
 
     interface OccItem {
@@ -5074,8 +4966,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       return () => clearTimeout(timer);
     }
   }, [isMonthYearPickerOpen, month, year]);
-
-
 
   return (
     <View style={[styles.container, isDark && { backgroundColor: colors.canvas }]}>

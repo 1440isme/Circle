@@ -1,3 +1,4 @@
+import { stripEdgeChars } from '@circle/shared';
 import { createSign } from 'node:crypto';
 
 /**
@@ -39,7 +40,7 @@ interface DecodedTokenPayload {
 }
 
 function base64Url(input: Buffer | string): string {
-  return __stripEdgeChars(Buffer.from(input)
+  return stripEdgeChars(Buffer.from(input)
     .toString('base64')
     .replace(/\+/g, '-')
     .replace(/\//g, '_'), '=');
@@ -139,10 +140,4 @@ export class PlayIntegrityVerifier {
       throw new Error('Play Integrity: token outside the freshness window');
     }
   }
-}
-
-function __stripEdgeChars(value: string, chars: string): string {
-  let e = value.length;
-  while (e > 0 && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(0, e);
 }

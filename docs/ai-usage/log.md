@@ -11405,8 +11405,8 @@
 - **Official Source Checked:** `AGENTS.md`, `agentic/skills/ai-log-entry.md`, repository git history.
 - **Security & License Check:** No secrets, credentials, or new dependencies introduced.
 - **AI Errors / Hallucinations Found:** None.
-- **Commit:** Pending
-- **PR:** Pending
+- **Commit:** [`d8a6e87`](https://github.com/1440isme/Circle/commit/d8a6e87), [`504dc7e`](https://github.com/1440isme/Circle/commit/504dc7e)
+- **PR:** [#303](https://github.com/1440isme/Circle/pull/303)
 
 ---
 
@@ -11430,4 +11430,53 @@
   - Section 5.3 was first written at about three pages, too long for the report limit. Shortened to about 1.5 pages.
   - The tool comparison first dropped Apple Calendar and listed Google Calendar and Notion, which were not the group's calendar references. Corrected after review by Bình.
 - **Commit:** [`70ccac7`](https://github.com/1440isme/Circle/commit/70ccac7), [`38fe22f`](https://github.com/1440isme/Circle/commit/38fe22f)
+- **PR:** [#303](https://github.com/1440isme/Circle/pull/303)
+
+---
+
+## AI-0361: Raise the call limit to 12, minimize calls, rework the video layout and close technical debt
+
+- **Date:** 2026-12-30
+- **Developer:** Trương Công Bình
+- **Tool:** Claude Code
+- **Model:** Claude Opus 5.6
+- **Related Issue:** #304 (TD-03, TD-07 to TD-14, Epic #25)
+- **Purpose:** Fix the call problems reported in user feedback and close the open technical debt listed in the register and the report.
+- **Prompt Summary:** Remove the limit of 6 members, make voice and video calls work minimized on Web and mobile, make the video fill the screen like common messengers, fix all technical debt, keep the limit at 12 members instead of adding an SFU.
+- **Files Affected:** packages/shared/src/calls, packages/shared/test/call-mesh.test.cjs, packages/types/src/index.ts, apps/backend/src/modules/calls, apps/backend/src/modules/health, apps/web/src/components/call, apps/web/src/hooks, apps/mobile/src/components/call, apps/mobile/src/contexts/CallContext.tsx, apps/mobile/modules/expo-native-pip, docker-compose.prod.yml, scripts/backup-database.sh, scripts/rollback.sh, .github/workflows/ci-cd.yml, tests/e2e, tests/performance, docs/architecture, docs/capabilities, docs/evidence
+- **AI-Generated Portion:** Call engine, call screens, tests, operations scripts, removal of unused code and documentation.
+- **Human Modifications:** Trương Công Bình reported the layout problems on an iPhone and decided to keep 12 members without an SFU. Code review by both engineers is pending.
+- **Verification Method:** Automated tests, eight browsers in one call, a relay-only call, a stress run with real `RTCPeerConnection` objects, screenshots for 1 to 8 members and a local rollback rehearsal. Not checked on real phones, and 12 members were only checked in the stress run.
+- **Official Source Checked:** Repository source, Apple documentation on the Metal Performance HUD, a Meta engineering talk on group call routing (search summary).
+- **Tests:** Backend Jest 612 passed and 4 skipped (integration tests without a database), integration 4/4 on PostgreSQL, shared 46/46, Web 5/5, mobile 23/23, API acceptance 66/66, type checks and lint. Call and sign-out browser tests pass on desktop and Pixel 7. The remaining browser tests and API acceptance ran before the last layout and signaling changes; CI repeats all of them.
+- **Security & License Check:** No new dependencies, 15 unused ones removed, `npm audit` reports 0. An endpoint that exposed member emails was removed. Rate limits are unchanged.
+- **AI Errors / Hallucinations Found:**
+  - The first version of the new call engine left some pairs unconnected when members joined at the same moment: 13 of 20 stress runs failed. Late answers were applied to newer offers. Offers and connections now carry ids, and 20 of 20 runs pass.
+  - The first new layout still had borders and letterboxing around each video. It was replaced after user feedback.
+  - Running both browser projects in parallel reached the limit of 600 requests per minute and gave false failures. The projects were run in smaller groups.
+  - The script that removed unused state left empty `if` blocks in two files, and SonarCloud failed the first pull request run. The blocks are removed.
+- **Commit:** [`2a493a1`](https://github.com/1440isme/Circle/commit/2a493a1)
+- **PR:** [#305](https://github.com/1440isme/Circle/pull/305)
+
+---
+
+## AI-0362: Align the thesis report with the system, record SUS results and correct the diagrams
+
+- **Date:** 2026-12-30 13:20:00
+- **Developer:** Ninh Thị Mỹ Hạnh
+- **Tool:** Claude Code
+- **Model:** Claude Opus 5.6
+- **Related Issue:** [#306](https://github.com/1440isme/Circle/issues/306)
+- **Purpose:** Make the final report match the sample report, the survey data and the source code on `develop` (`688d8d83`).
+- **Prompt Summary:** Rewrite chapters 1 to 4 against the sample and the real system, use the latest survey data and report SUS only, add a sequence diagram for sharing a moment, and check every design diagram against the code.
+- **Files Affected:** docs/thesis/BaoCao-TLCN-CIRCLE.docx, docs/evidence/kpi-evidence/README.md, docs/evidence/user-experiment/README.md, docs/ai-usage/log.md
+- **AI-Generated Portion:** Report wording, tables and diagrams, screenshots of the call screens with a test video source, and the evidence summaries.
+- **Human Modifications:** Hạnh supplied the survey data, set the scope of each section, asked for shorter wording and edited the report between revisions. Pending review by Bình.
+- **Verification Method:** Report rendered to PDF (142 pages) with the table of contents checked by script. All 72 foreign keys in the two ERDs were compared with `schema.prisma`. The other diagrams were read against the controllers, services, clients, compose file and CI workflow.
+- **Official Source Checked:** Repository source code, CI run 52626295382 and SonarQube Cloud.
+- **Security & License Check:** No code or dependencies changed. Participants appear by code only, and the raw form export is not committed.
+- **AI Errors / Hallucinations Found:**
+  - Earlier versions of the diagrams showed the self-hosted TURN server as an external service and outside the VPS, and left out CI stage 3b. Corrected after comparison with the code.
+  - The first call screenshot marked seeded messages as edited because their timestamps differed. The data was fixed and the screenshot retaken.
+- **Commit:** [`1a4f8a1`](https://github.com/1440isme/Circle/commit/1a4f8a1)
 - **PR:** [#303](https://github.com/1440isme/Circle/pull/303)

@@ -9,10 +9,14 @@ import { CallType, CallStatus } from '@circle/types';
 describe('CallsService', () => {
   let service: CallsService;
 
-  const mockPrisma = {
+  const mockPrisma: any = {
+    $queryRaw: jest.fn(),
+    $transaction: jest.fn((run: (tx: unknown) => unknown) => run(mockPrisma)),
     circleMember: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
+    channel: { findFirst: jest.fn() },
     callSession: {
       findFirst: jest.fn(),
       findUnique: jest.fn(),
@@ -23,6 +27,7 @@ describe('CallsService', () => {
     },
     callParticipant: {
       findFirst: jest.fn(),
+      findMany: jest.fn().mockResolvedValue([]),
       create: jest.fn(),
       updateMany: jest.fn(),
       count: jest.fn(),
@@ -61,11 +66,11 @@ describe('CallsService', () => {
       const secret = 'turn-signing-key-for-test';
       mockConfigService.get
         .mockReturnValueOnce('stun:stun.l.google.com:19302')
-        .mockReturnValueOnce('turn:turn.circle.local:3478')
+        .mockReturnValueOnce('turn:turn.circle.local:3478?transport=udp, turn:turn.circle.local:3478?transport=tcp')
         .mockReturnValueOnce(secret);
 
       const relay = service.getIceServers().iceServers[1];
-      expect(relay?.urls).toBe('turn:turn.circle.local:3478');
+      expect(relay?.urls).toEqual(['turn:turn.circle.local:3478?transport=udp', 'turn:turn.circle.local:3478?transport=tcp']);
       const username = relay?.username ?? '';
       expect(Number(username.split(':')[0])).toBeGreaterThan(Date.now() / 1000);
       expect(relay?.credential).toBe(createHmac('sha1', secret).update(username).digest('base64'));
@@ -75,7 +80,7 @@ describe('CallsService', () => {
       const result = service.getIceServers();
       expect(result.iceServers).toHaveLength(2);
       expect(result.iceServers[0]!.urls).toBe('stun:stun.l.google.com:19302');
-      expect(result.iceServers[1]!.urls).toBe('turn:turn.circle.local:3478');
+      expect(result.iceServers[1]!.urls).toEqual(['turn:turn.circle.local:3478']);
       expect(result.iceServers[1]!.username).toBe('circle-user');
     });
 
@@ -124,6 +129,7 @@ describe('CallsService', () => {
       };
       mockPrisma.callSession.create.mockResolvedValue(createdSession);
       mockPrisma.callParticipant.findFirst.mockResolvedValue(null);
+      mockPrisma.callParticipant.count.mockResolvedValue(0);
       mockPrisma.callParticipant.create.mockResolvedValue({ id: 'part_1' });
       mockPrisma.callSession.findUnique.mockResolvedValue({
         ...createdSession,
@@ -144,6 +150,7 @@ describe('CallsService', () => {
       expect(res.callSession.id).toBe('call_1');
       expect(res.callSession.callType).toBe(CallType.VIDEO);
       expect(mockPrisma.callSession.create).toHaveBeenCalled();
+      expect(res.isNewCall).toBe(true);
       expect(res.iceServers).toBeDefined();
     });
   });
@@ -179,12 +186,19 @@ describe('CallsService', () => {
         member: { id: 'mem_2', userId: 'user_2', role: 'MEMBER' },
       });
 
-      const participant = await service.joinCall('user_2', 'call_1');
-      expect(participant.id).toBe('part_2');
+      mockPrisma.callParticipant.findMany.mockResolvedValueOnce([
+        { member: { userId: 'user_1' } },
+        { member: { userId: 'user_2' } },
+      ]);
+
+      const joined = await service.joinCall('user_2', 'call_1');
+      expect(joined.participant.id).toBe('part_2');
+      expect(joined.circleId).toBe('circle_1');
+      expect(joined.participantUserIds).toEqual(['user_1', 'user_2']);
       expect(mockPrisma.callParticipant.create).toHaveBeenCalled();
     });
 
-    it('should throw BadRequestException when mesh call reaches default participant cap (6)', async () => {
+    it('should throw BadRequestException when mesh call reaches default participant cap (12)', async () => {
       mockPrisma.callSession.findUnique.mockResolvedValue({
         id: 'call_1',
         circleId: 'circle_1',
@@ -196,7 +210,7 @@ describe('CallsService', () => {
         circleId: 'circle_1',
       });
       mockPrisma.callParticipant.findFirst.mockResolvedValue(null);
-      mockPrisma.callParticipant.count.mockResolvedValue(6);
+      mockPrisma.callParticipant.count.mockResolvedValue(12);
 
       await expect(service.joinCall('user_7', 'call_1')).rejects.toThrow(BadRequestException);
       expect(mockPrisma.callParticipant.create).not.toHaveBeenCalled();
@@ -234,7 +248,7 @@ describe('CallsService', () => {
         member: { id: 'mem_5', userId: 'user_5', role: 'MEMBER' },
       });
       const existing = await service.joinCall('user_5', 'call_1');
-      expect(existing.id).toBe('part_1');
+      expect(existing.participant.id).toBe('part_1');
     });
   });
 
@@ -264,6 +278,25 @@ describe('CallsService', () => {
           data: expect.objectContaining({ status: CallStatus.ENDED }),
         }),
       );
+    });
+  });
+
+  describe('leaving and removed members', () => {
+    it('frees the place of a member who was removed from the Circle', async () => {
+      mockPrisma.callSession.findUnique.mockResolvedValue({ id: 'call_1', circleId: 'circle_1', status: CallStatus.ACTIVE });
+      mockPrisma.circleMember.findFirst.mockResolvedValue({ id: 'mem_1' });
+      mockPrisma.callParticipant.count.mockResolvedValue(1);
+
+      const res = await service.leaveCall('user_1', 'call_1');
+
+      expect(res.isCallEnded).toBe(false);
+      expect(mockPrisma.circleMember.findFirst).toHaveBeenCalledWith({ where: { circleId: 'circle_1', userId: 'user_1' } });
+    });
+
+    it('lists participants of running calls who joined before the given time', async () => {
+      const before = new Date();
+      mockPrisma.callParticipant.findMany.mockResolvedValueOnce([{ callSessionId: 'call_1', member: { userId: 'user_1' } }]);
+      await expect(service.listActiveParticipants(before)).resolves.toEqual([{ callSessionId: 'call_1', userId: 'user_1' }]);
     });
   });
 

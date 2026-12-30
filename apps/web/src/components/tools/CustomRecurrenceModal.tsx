@@ -5,8 +5,6 @@ import { X, Plus, Minus, Info, Repeat } from 'lucide-react';
 import {
   RecurrenceConfig,
   RecurrenceFrequency,
-  MonthlyType,
-  YearlyType,
   NthWeekdayOrder,
   formatRecurrenceSummary,
   getDefaultWeeklyDays,

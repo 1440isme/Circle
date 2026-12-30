@@ -7,9 +7,6 @@ import {
   Plus,
   Clock,
   MapPin,
-  Trash2,
-  Pencil,
-  Ban,
   X,
   ChevronLeft,
   ChevronRight,
@@ -18,9 +15,6 @@ import {
   Loader2,
   CalendarDays,
   Repeat,
-  Share2,
-  Info,
-  RotateCcw,
   ArrowRight,
   AlignLeft,
   Check,
@@ -67,21 +61,15 @@ import { CalendarEventEntity, CalendarEventType, EventRsvpStatus } from '@circle
 import {
   RecurrenceFrequency,
   RecurrenceConfig,
-  RecurrenceStage,
   formatDateKey,
-  parseDateKey,
   getActiveStageForDate,
   getWeekdayNumber,
   getDefaultWeeklyDays,
   getNthOrderFromDate,
-  formatRecurrenceSummary,
   createDefaultRecurrenceConfig,
   serializeRecurrence,
   parseEventRecurrence,
-  isEventOccurringOnDate,
   resolveEventOccurrence,
-  resolveEventOccurrencesForDate,
-  buildThisAndFollowingEventStages,
   formatEventTimeForDate,
   isRecurrenceRuleChanged,
   buildMonthEventsMap,
@@ -89,7 +77,7 @@ import {
   buildRecurringFuturePatch,
   buildRecurringAllDescription,
   applyRecurrenceFrequencyPreset,
-  type CalendarEventOccurrence, locales, getUiExt } from '@circle/shared';
+  getUiExt } from '@circle/shared';
 
 interface CircleCalendarViewProps {
   circleId: string;
@@ -288,14 +276,6 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     setSearchQuery('');
   };
 
-  const handleToggleSearch = () => {
-    if (isSearchActive) {
-      handleCloseSearch();
-    } else {
-      handleOpenSearch();
-    }
-  };
-
   const isSearchQueryActive = isSearchActive && debouncedSearchQuery.trim().length > 0;
   const { data: fullCalendarEvents = [], isLoading: isFullCalendarLoading } =
     useCalendarEventsQuery(circleId, undefined, undefined, {
@@ -306,7 +286,6 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
   const isAllEventsLoading =
     isSearchQueryActive || viewMode === 'upcoming' ? isFullCalendarLoading : isLoading;
   const shareToChatMutation = useShareCalendarEventToChatMutation(circleId);
-  const [shareSuccessId, setShareSuccessId] = useState<string | null>(null);
 
   // Realtime Socket.IO sync for calendar & RSVP updates
   useEffect(() => {
@@ -386,12 +365,9 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     const { recurrenceConfig, cleanDesc } = parseEventRecurrence(event.description);
     const isRecurring = Boolean(recurrenceConfig && recurrenceConfig.frequency !== 'none');
     const evStart = new Date(event.startTime);
-    const evEnd = event.endTime ? new Date(event.endTime) : evStart;
-    const durationMs = Math.max(0, evEnd.getTime() - evStart.getTime());
 
     const occStartDate = new Date(occDate);
     occStartDate.setHours(evStart.getHours(), evStart.getMinutes(), evStart.getSeconds(), 0);
-    const occEndDate = new Date(occStartDate.getTime() + durationMs);
 
     try {
       if (isRecurring && scope === 'this') {
@@ -423,14 +399,10 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
     }
   };
 
-
-
   const handleShareToChat = async (eventId: string) => {
     setCalendarError(null);
     try {
       await shareToChatMutation.mutateAsync(eventId);
-      setShareSuccessId(eventId);
-      setTimeout(() => setShareSuccessId(null), 2500);
     } catch (err: any) {
       setCalendarError(err?.message || t.common.error);
     }
@@ -1371,13 +1343,6 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
           }
         }
       } else {
-        const updated = await updateMutation.mutateAsync({
-          eventId: ev.id,
-          input: {
-            description: parentCleanDesc,
-            isCancelled: false,
-          },
-        });
 
         if (detailModalState.event?.id === ev.id) {
           setDetailModalState((prev) =>
@@ -2528,8 +2493,6 @@ export const CircleCalendarView: React.FC<CircleCalendarViewProps> = ({ circleId
           </div>
         </>
       )}
-
-
 
       {/* ============================================================== */}
       {/* POPUP TÙY CHỈNH QUY TẮC LẶP */}

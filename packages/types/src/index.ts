@@ -37,13 +37,6 @@ export enum GlobalRole {
   ADMIN = "ADMIN",
 }
 
-export enum FriendshipStatus {
-  PENDING = "PENDING",
-  ACCEPTED = "ACCEPTED",
-  REJECTED = "REJECTED",
-  BLOCKED = "BLOCKED",
-}
-
 export enum MemberRole {
   OWNER = "OWNER",
   ADMIN = "ADMIN",
@@ -403,7 +396,6 @@ export interface ReplyMomentInput {
   circleId: string;
 }
 
-
 export interface PlanningSheetEntity {
   id: string;
   circleId: string;
@@ -420,14 +412,6 @@ export interface CallSessionEntity {
   status: CallStatus;
   startedAt: string;
   endedAt?: string | null;
-}
-
-export interface SelectableFriendItem {
-  id: string;
-  email: string;
-  displayName: string;
-  handle?: string | null;
-  avatarUrl?: string | null;
 }
 
 // ======================================================================// STORAGE & MEDIA CONTRACTS (CLOUDFLARE R2)
@@ -620,6 +604,8 @@ export interface InitiateCallInput {
 export interface InitiateCallResponse {
   callSession: CallSessionDetailEntity;
   iceServers: IceServerConfig[];
+  /** False when the caller joined a call that was already running, so nobody is rung again. */
+  isNewCall: boolean;
 }
 
 export interface CallIncomingEventPayload {
@@ -635,17 +621,50 @@ export interface CallIncomingEventPayload {
   startedAt: string;
 }
 
+/** What a member is currently sending, shown to the other members of the call. */
+export interface CallMediaState {
+  audioMuted: boolean;
+  videoMuted: boolean;
+  screenSharing: boolean;
+}
+
+export type CallJoinErrorCode = 'CALL_FULL' | 'CALL_ENDED' | 'FORBIDDEN' | 'UNKNOWN';
+
+export interface CallJoinRequest {
+  callSessionId: string;
+  /** True when the same client re-enters after a socket reconnect and keeps its peer connections. */
+  resume?: boolean;
+}
+
+export type CallJoinResponse =
+  | { success: true; participant: CallParticipantEntity; participantUserIds: string[] }
+  | { success: false; error: string; code: CallJoinErrorCode };
+
 export interface CallParticipantJoinedPayload {
   callSessionId: string;
-  circleId: string;
   participant: CallParticipantEntity;
+  /** False for a fresh client whose earlier peer connections are gone. Absent for older clients. */
+  resumed?: boolean;
 }
 
 export interface CallParticipantLeftPayload {
   callSessionId: string;
-  circleId: string;
   userId: string;
-  memberId: string;
+}
+
+export interface CallMediaStatePayload extends CallMediaState {
+  callSessionId: string;
+  userId: string;
+}
+
+/** One member's view of its media connections. The server logs it to show how calls travel. */
+export interface CallQualityReport {
+  callSessionId: string;
+  peers: number;
+  /** Connections that go through the TURN relay. */
+  relayed: number;
+  averageRttMs: number | null;
+  packetLossPercent: number | null;
 }
 
 export interface CallEndedPayload {
@@ -655,16 +674,32 @@ export interface CallEndedPayload {
   durationSeconds?: number;
 }
 
+export interface CallIceCandidate {
+  candidate?: string;
+  sdpMid?: string | null;
+  sdpMLineIndex?: number | null;
+  usernameFragment?: string | null;
+}
+
+export type WebRtcSignal = {
+  /** The sender's connection. A new value means that the sender started over. */
+  connectionId?: string;
+} & (
+  | {
+      type: 'offer' | 'answer';
+      sdp: string;
+      /** Set on an offer and repeated by its answer, so a late answer is not used for a newer offer. */
+      offerId?: string;
+    }
+  | { candidate: CallIceCandidate }
+);
+
 export interface WebRtcSignalPayload {
   callSessionId: string;
   targetUserId?: string;
   senderUserId?: string;
-  signal: any;
+  signal: WebRtcSignal;
 }
-
-
-
-
 // ======================================================================// 11. CIRCLE UTILITIES & GROUP TOOLS CONTRACTS (UC14, UC16, UC17, UC21)
 // ======================================================================
 export interface PhotoEntity {
@@ -1591,8 +1626,6 @@ export interface NotificationSocketNewPayload {
 export interface NotificationSocketCountPayload {
   unreadCount: number;
 }
-
-
 
 export type SupportKind = 'HELP' | 'FEEDBACK';
 export type SupportStatus = 'OPEN' | 'WAITING_USER' | 'RESOLVED';
