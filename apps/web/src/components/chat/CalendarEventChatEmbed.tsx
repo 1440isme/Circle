@@ -28,7 +28,7 @@ import {
   TOOLS_KEYS,
 } from '../../hooks/use-circle-tools';
 import { useQueryClient } from '@tanstack/react-query';
-import { getSocket } from '../../lib/socket';
+import { subscribeSocketEvents } from '../../lib/socket';
 import { EventLocationDisplay } from '../tools/EventLocationDisplay';
 import { Avatar } from '../ui/Avatar';
 import {
@@ -38,7 +38,15 @@ import {
   formatDateKey,
   serializeRecurrence,
   RecurrenceConfig,
-  formatCollabActivityLog, sortCollabActivityNewestFirst, getUiExt } from '@circle/shared';
+  formatCollabActivityLog,
+  sortCollabActivityNewestFirst,
+  summarizeCalendarEventRsvps,
+  resolveCalendarEventLastAction,
+  applyOptimisticCalendarRsvp,
+  type CalendarEventActionState,
+  type CalendarRsvpSummary,
+  getUiExt,
+} from '@circle/shared';
 
 export interface CalendarEventChatEmbedProps {
   eventData: CalendarEventMessagePayload;
@@ -76,35 +84,6 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
   const [showScopeModal, setShowScopeModal] = useState(false);
   const [pendingVoteStatus, setPendingVoteStatus] = useState<EventRsvpStatus | null>(null);
 
-  // Dynamic system message action tracker (thay đổi nội dung theo tạo, sửa, có người bình chọn, hủy, xóa)
-  const getActionType = (data: CalendarEventMessagePayload): 'CREATED' | 'UPDATED' | 'CANCELLED' | 'DELETED' | 'RSVP_UPDATED' => {
-    if (data.action === 'DELETED' || data.latestAction === 'DELETED') {
-      return 'DELETED';
-    }
-    if (data.isCancelled || data.action === 'CANCELLED' || data.latestAction === 'CANCELLED') {
-      return 'CANCELLED';
-    }
-    const act = data.latestAction || data.action;
-    if (act === 'UPDATED') return 'UPDATED';
-    if (act === 'RSVP_UPDATED') return 'RSVP_UPDATED';
-    return 'CREATED';
-  };
-
-  const [lastAction, setLastAction] = useState<{
-    type: 'CREATED' | 'UPDATED' | 'CANCELLED' | 'DELETED' | 'RSVP_UPDATED';
-    actorName?: string;
-    actorUserId?: string;
-    rsvpStatus?: EventRsvpStatus;
-  }>(() => {
-    const actType = getActionType(eventData);
-    return {
-      type: actType,
-      actorName: eventData.lastActorName || senderDisplayName || eventData.creatorName,
-      actorUserId: eventData.lastActorUserId || (isSenderMe && actType === 'CREATED' ? currentUserId : undefined),
-      rsvpStatus: eventData.lastRsvpStatus,
-    };
-  });
-
   const rsvpMutation = useRespondEventRsvpMutation(activeCircleId || '');
   const updateMutation = useUpdateCalendarEventMutation(activeCircleId || '');
   const queryClient = useQueryClient();
@@ -117,9 +96,15 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
     showCardQuery,
   );
 
-  // "Phản hồi tham gia sẽ được tạo lúc đầu" (COL-09)
-  // Ensure creator RSVP is always created and initialized as YES (1 Tham gia)
-  const initialRsvps = useMemo(() => {
+  const startDate = useMemo(() => new Date(eventData.startTime), [eventData.startTime]);
+  const endDate = useMemo(
+    () => (eventData.endTime ? new Date(eventData.endTime) : null),
+    [eventData.endTime],
+  );
+  const occKey = useMemo(() => formatDateKey(startDate), [startDate]);
+
+  // Fallback snapshot from message payload until live eventDetail loads
+  const initialRsvps = useMemo<CalendarRsvpSummary>(() => {
     if (
       eventData.rsvps &&
       (eventData.rsvps.yesCount > 0 ||
@@ -143,66 +128,82 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
     };
   }, [eventData.rsvps, eventData.creatorName, isSenderMe, currentUserId, senderAvatarUrl]);
 
-  const [rsvps, setRsvps] = useState(initialRsvps);
+  // Single Source of Truth (same pattern as ChatPollCard):
+  // Derive RSVPs from live React Query `eventDetail` (which updates optimistically on vote
+  // and invalidates on socket events), with a short-lived local/socket override for instant feedback
+  // before refetch settles. Never reset from re-parsed `eventData` props on parent re-renders.
+  const detailRsvps = useMemo<CalendarRsvpSummary | null>(() => {
+    if (!eventDetail?.rsvps) return null;
+    return summarizeCalendarEventRsvps(eventDetail.rsvps, occKey, t.collab.memberDefault);
+  }, [eventDetail?.rsvps, occKey, t.collab.memberDefault]);
 
-  // Keep local state in sync when prop changes
-  useEffect(() => {
-    setRsvps(initialRsvps);
-  }, [initialRsvps]);
+  const [liveOverride, setLiveOverride] = useState<{
+    eventId: string;
+    rsvps?: CalendarRsvpSummary;
+    action?: CalendarEventActionState;
+  } | null>(null);
 
-  // Đồng bộ trạng thái khi prop eventData thay đổi (ví dụ khi tin nhắn cập nhật realtime qua chat:message-updated)
   useEffect(() => {
-    const actType = getActionType(eventData);
-    setLastAction({
-      type: actType,
-      actorName: eventData.lastActorName || senderDisplayName || eventData.creatorName,
-      actorUserId: eventData.lastActorUserId || (isSenderMe && actType === 'CREATED' ? currentUserId : undefined),
-      rsvpStatus: eventData.lastRsvpStatus,
-    });
-  }, [
-    eventData,
-    senderDisplayName,
-    isSenderMe,
-    currentUserId,
-  ]);
+    if (!eventDetail?.activity) return;
+    setLiveOverride((prev) => (prev && prev.eventId === eventData.eventId ? null : prev));
+  }, [eventDetail?.activity, eventData.eventId]);
 
-  // Realtime Socket.IO sync for RSVP updates (COL-09)
+  const rsvps: CalendarRsvpSummary =
+    (liveOverride?.eventId === eventData.eventId ? liveOverride.rsvps : undefined) ??
+    detailRsvps ??
+    initialRsvps;
+
+  const lastAction = useMemo(
+    () =>
+      resolveCalendarEventLastAction({
+        payload: eventData,
+        liveAction: liveOverride?.eventId === eventData.eventId ? liveOverride.action : undefined,
+        activity: eventDetail?.activity,
+        senderDisplayName,
+        isSenderMe,
+        currentUserId,
+        fallbackMemberLabel: t.collab.memberDefault,
+      }),
+    [
+      eventData,
+      eventDetail?.activity,
+      liveOverride,
+      senderDisplayName,
+      isSenderMe,
+      currentUserId,
+      t.collab.memberDefault,
+    ],
+  );
+
+  // Realtime Socket.IO sync for RSVP updates (COL-09) — resilient to late socket connection
   useEffect(() => {
-    const socket = getSocket();
-    if (!socket) return;
+    if (!eventData.eventId) return;
 
     const handleRsvpUpdated = (data: { eventId: string; circleId: string; rsvps: any; rsvp?: any }) => {
-      if (data.eventId === eventData.eventId) {
-        if (data.rsvps) {
-          setRsvps(data.rsvps);
-        }
-        if (data.rsvp) {
-          setLastAction({
-            type: 'RSVP_UPDATED',
-            actorName: data.rsvp.user?.profile?.displayName || 'Thành viên',
-            actorUserId: data.rsvp.userId,
-            rsvpStatus: data.rsvp.status,
-          });
-        }
-        if (activeCircleId) {
-          void queryClient.invalidateQueries({
-            queryKey: TOOLS_KEYS.calendarEventDetail(activeCircleId, eventData.eventId),
-          });
-        }
+      if (data.eventId !== eventData.eventId) return;
+      setLiveOverride({
+        eventId: eventData.eventId,
+        rsvps: data.rsvps ?? undefined,
+        action: data.rsvp
+          ? {
+              type: 'RSVP_UPDATED',
+              actorName: data.rsvp.user?.profile?.displayName || t.collab.memberDefault,
+              actorUserId: data.rsvp.userId,
+              rsvpStatus: data.rsvp.status,
+            }
+          : undefined,
+      });
+      if (activeCircleId) {
+        void queryClient.invalidateQueries({
+          queryKey: TOOLS_KEYS.calendarEventDetail(activeCircleId, eventData.eventId),
+        });
       }
     };
 
-    socket.on('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
-    return () => {
-      socket.off('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
-    };
-  }, [eventData.eventId, activeCircleId, queryClient]);
-
-  const startDate = useMemo(() => new Date(eventData.startTime), [eventData.startTime]);
-  const endDate = useMemo(
-    () => (eventData.endTime ? new Date(eventData.endTime) : null),
-    [eventData.endTime],
-  );
+    return subscribeSocketEvents({
+      'circle:calendar-event-rsvp-updated': handleRsvpUpdated,
+    });
+  }, [eventData.eventId, activeCircleId, queryClient, t.collab.memberDefault]);
 
   const recurrenceSummaryText = useMemo(() => {
     if (!recurrenceConfig || recurrenceConfig.frequency === 'none') return null;
@@ -322,36 +323,29 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
 
   const handleRsvp = async (status: EventRsvpStatus) => {
     if (!activeCircleId) return;
-    try {
-      // Optimistic update
-      const prevUserRsvps = rsvps?.userRsvps || [];
-      const updatedUserRsvps = [
-        ...prevUserRsvps.filter((u) => u.userId !== currentUserId),
-        {
-          userId: currentUserId || '',
-          status,
-          displayName: t.calls.youLabel,
-        },
-      ];
-      const yesCount = updatedUserRsvps.filter((u) => u.status === EventRsvpStatus.YES).length;
-      const maybeCount = updatedUserRsvps.filter((u) => u.status === EventRsvpStatus.MAYBE).length;
-      const noCount = updatedUserRsvps.filter((u) => u.status === EventRsvpStatus.NO).length;
-      setRsvps({ yesCount, maybeCount, noCount, userRsvps: updatedUserRsvps });
-
-      // Cập nhật thông báo hệ thống phía trên thẻ
-      setLastAction({
+    setLiveOverride({
+      eventId: eventData.eventId,
+      rsvps: applyOptimisticCalendarRsvp(rsvps?.userRsvps, {
+        userId: currentUserId || '',
+        status,
+        displayName: t.calls.youLabel,
+      }),
+      action: {
         type: 'RSVP_UPDATED',
-        actorName: 'Bạn',
+        actorName: t.collab.meLabel || t.calls.youLabel,
         actorUserId: currentUserId,
         rsvpStatus: status,
-      });
+      },
+    });
 
+    try {
       await rsvpMutation.mutateAsync({
         eventId: eventData.eventId,
         status,
-        occurrenceDate: formatDateKey(startDate),
+        occurrenceDate: occKey,
       });
     } catch (err) {
+      setLiveOverride(null);
       console.error('Failed to update RSVP:', err);
     }
   };
@@ -416,14 +410,16 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
   // Nội dung thông báo hệ thống động theo hành động: Tạo, Sửa, Huỷ, Xoá, hoặc Bình chọn
   // Tất cả đều có "lịch hẹn [tên lịch hẹn]" theo yêu cầu
   const systemMessageText = useMemo(() => {
+    const meLabel = t.collab.meLabel || t.calls.youLabel;
     const isMe =
       (lastAction.actorUserId && lastAction.actorUserId === currentUserId) ||
+      lastAction.actorName === meLabel ||
       lastAction.actorName === 'Bạn' ||
       (isSenderMe && lastAction.type === 'CREATED');
     const actor = isMe
-      ? 'Bạn'
-      : (lastAction.actorName || senderDisplayName || eventData.creatorName || 'Một thành viên');
-    const eventTitle = eventData.eventTitle || 'sự kiện';
+      ? meLabel
+      : (lastAction.actorName || senderDisplayName || eventData.creatorName || t.collab.memberDefault);
+    const eventTitle = eventData.eventTitle || t.collab.calendarEventFallback;
 
     if (lastAction.type === 'DELETED' || eventData.action === 'DELETED' || eventData.latestAction === 'DELETED') {
       return isMe ? `Bạn đã xóa lịch hẹn "${eventTitle}"` : `${actor} đã xóa lịch hẹn "${eventTitle}"`;
@@ -438,15 +434,16 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
       return `Nhắc hẹn: Lịch hẹn "${eventTitle}" sắp diễn ra`;
     }
     if (lastAction.type === 'RSVP_UPDATED') {
-      let actionVerb = 'tham gia';
+      let statusText = t.collab.eventRsvpYes;
       if (lastAction.rsvpStatus === EventRsvpStatus.MAYBE) {
-        actionVerb = 'có thể tham gia';
+        statusText = t.collab.eventRsvpMaybe;
       } else if (lastAction.rsvpStatus === EventRsvpStatus.NO) {
-        actionVerb = 'từ chối tham gia';
+        statusText = t.collab.eventRsvpNo;
       }
-      return isMe
-        ? `Bạn đã xác nhận ${actionVerb} lịch hẹn "${eventTitle}"`
-        : `${actor} đã xác nhận ${actionVerb} lịch hẹn "${eventTitle}"`;
+      return (isMe ? t.collab.eventRsvpLogMe : t.collab.eventRsvpLog)
+        .replace('{actor}', actor)
+        .replace('{status}', statusText)
+        .replace('{title}', eventTitle);
     }
     return isMe ? `Bạn đã tạo lịch hẹn "${eventTitle}"` : `${actor} đã tạo lịch hẹn "${eventTitle}"`;
   }, [
@@ -459,6 +456,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
     eventData.action,
     eventData.latestAction,
     eventData.eventTitle,
+    t,
   ]);
 
   // Per-action activity log fetched from the event detail endpoint (issue #148),
@@ -651,7 +649,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               }`}
             >
               <Check className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{getUiExt(locale).yes}</span>
+              <span className="truncate">{t.collab.rsvpGoing}</span>
               <span className="shrink-0 text-[10px] opacity-75 tabular-nums">{rsvps?.yesCount || 0}</span>
             </button>
             <button
@@ -665,7 +663,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               }`}
             >
               <HelpCircle className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{getUiExt(locale).maybe}</span>
+              <span className="truncate">{t.collab.rsvpMaybe}</span>
               <span className="shrink-0 text-[10px] opacity-75 tabular-nums">{rsvps?.maybeCount || 0}</span>
             </button>
             <button
@@ -679,7 +677,7 @@ export const CalendarEventChatEmbed: React.FC<CalendarEventChatEmbedProps> = ({
               }`}
             >
               <X className="h-3.5 w-3.5 shrink-0" />
-              <span className="truncate">{getUiExt(locale).no}</span>
+              <span className="truncate">{t.collab.rsvpDeclined}</span>
               <span className="shrink-0 text-[10px] opacity-75 tabular-nums">{rsvps?.noCount || 0}</span>
             </button>
           </div>

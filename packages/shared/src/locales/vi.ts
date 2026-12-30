@@ -246,7 +246,7 @@ export const vi = {
   },
   common: {
     appName: 'CIRCLE',
-    appVersion: 'Version 1.1.2',
+    appVersion: 'Version 1.2.0',
     searchPlaceholder: 'Tìm kiếm tin nhắn, ảnh kỷ niệm, lịch hẹn...',
     loading: 'Đang tải...',
     save: 'Lưu',
@@ -1584,6 +1584,7 @@ export const vi = {
     rsvpGoing: 'Tham gia',
     rsvpMaybe: 'Chưa chắc',
     rsvpDeclined: 'Bận',
+    rsvpSelectedLabel: 'Đã chọn: {status}',
     albumTitle: 'File phương tiện, file và liên kết',
     wheelSpinning: 'Vòng quay đang quay...',
     reactionUpdated: 'Đã thả cảm xúc',

@@ -14,7 +14,7 @@ fi
 mkdir -p backups
 chmod 700 backups
 file="backups/circle-$(date -u +%Y%m%dT%H%M%SZ).dump"
-compose exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > "$file.partial"
+compose exec -T postgres sh -c 'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' < /dev/null > "$file.partial"
 # A truncated archive must never replace a good one.
 compose exec -T postgres pg_restore --list < "$file.partial" > /dev/null
 mv "$file.partial" "$file"

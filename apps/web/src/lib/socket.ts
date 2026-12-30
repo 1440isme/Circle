@@ -58,6 +58,45 @@ export function subscribeSocketReconnect(listener: () => void): () => void {
 }
 
 /**
+ * Attaches Socket.IO event handlers immediately when available and automatically
+ * re-attaches them once the socket connects or reconnects.
+ */
+export function subscribeSocketEvents(
+  handlers: Record<string, (...args: any[]) => void>,
+): () => void {
+  let attachedSocket: Socket | null = null;
+  const entries = Object.entries(handlers);
+
+  const detach = () => {
+    if (!attachedSocket) return;
+    for (const [event, handler] of entries) {
+      attachedSocket.off(event, handler);
+    }
+    attachedSocket = null;
+  };
+
+  const attach = () => {
+    const next = getSocket();
+    if (!next || next === attachedSocket) return;
+    detach();
+    attachedSocket = next;
+    for (const [event, handler] of entries) {
+      attachedSocket.on(event, handler);
+    }
+  };
+
+  attach();
+  const unsubscribe = subscribeSocketConnection((connected) => {
+    if (connected) attach();
+  });
+
+  return () => {
+    unsubscribe();
+    detach();
+  };
+}
+
+/**
  * Initializes or returns the existing Socket.IO singleton instance.
  */
 export function getSocket(): Socket | null {

@@ -40,6 +40,7 @@ import { Avatar } from '../ui/Avatar';
 import { ReactionListModal, type ReactionListMember } from '../ui/ReactionListModal';
 import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
 import {
+  useCalendarEventDetailQuery,
   useRespondEventRsvpMutation,
   useUpdateCalendarEventMutation,
 } from '../../hooks/use-circle-tools';
@@ -99,6 +100,11 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
 
   const rsvpMutation = useRespondEventRsvpMutation(circleId);
   const updateMutation = useUpdateCalendarEventMutation(circleId);
+  const { data: liveEventDetail } = useCalendarEventDetailQuery(
+    circleId,
+    event?.id ?? null,
+    isOpen && Boolean(event?.id),
+  );
   const membersQuery = useCircleMembersQuery(circleId, { enabled: isOpen && showAttendeesModal });
 
   // Sync occurrence date when prop changes
@@ -324,22 +330,32 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
   // Location parsing
   const parsedLocation = currentLocation ? parseEventLocation(currentLocation) : null;
 
-  // RSVP statistics (per occurrence, deduplicated by userId)
+  // RSVP statistics (per occurrence, deduplicated by userId) — prefer live event detail query
+  // so status changes from chat, detail modal, or realtime sockets appear immediately.
+  const t = locales[locale];
+  const rsvpSource = liveEventDetail?.rsvps ?? event.rsvps ?? [];
   const rsvps = (() => {
-    const filtered = (event.rsvps || []).filter(
+    const filtered = rsvpSource.filter(
       (r) => !r.occurrenceDate || r.occurrenceDate === currentOccKey,
     );
     const byUser = new Map<string, (typeof filtered)[number]>();
     for (const r of filtered) {
-      if (!r?.userId) continue;
-      const existing = byUser.get(r.userId);
+      const rUserId = r?.userId || r?.user?.id;
+      if (!rUserId) continue;
+      const existing = byUser.get(rUserId);
       if (!existing || (r.occurrenceDate === currentOccKey && existing.occurrenceDate !== currentOccKey)) {
-        byUser.set(r.userId, r);
+        byUser.set(rUserId, r);
       }
     }
     return Array.from(byUser.values());
   })();
-  const myRsvp = rsvps.find((r) => r.userId === user?.id)?.status;
+  const myRsvp = rsvps.find((r) => (r.userId || r.user?.id) === user?.id)?.status;
+  const rsvpStatusLabel = (status: EventRsvpStatus) =>
+    status === EventRsvpStatus.YES
+      ? t.collab.rsvpGoing
+      : status === EventRsvpStatus.MAYBE
+        ? t.collab.rsvpMaybe
+        : t.collab.rsvpDeclined;
   const yesRsvps = rsvps.filter((r) => r.status === EventRsvpStatus.YES);
   const maybeRsvps = rsvps.filter((r) => r.status === EventRsvpStatus.MAYBE);
   const noRsvps = rsvps.filter((r) => r.status === EventRsvpStatus.NO);
@@ -742,7 +758,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                         src={avUrl}
                         size={24}
                         variant="user"
-                        title={`${dName} (${r.status === EventRsvpStatus.YES ? 'Tham gia' : r.status === EventRsvpStatus.MAYBE ? 'Chưa chắc' : 'Bận'})`}
+                        title={`${dName} (${rsvpStatusLabel(r.status)})`}
                         className="border-2 border-white dark:border-circle-dark-surface shadow-2xs"
                       />
                     );
@@ -774,12 +790,8 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
           >
             <span>
               {myRsvp
-                ? myRsvp === EventRsvpStatus.YES
-                  ? 'Đã chọn: Tham gia'
-                  : myRsvp === EventRsvpStatus.MAYBE
-                  ? 'Đã chọn: Chưa chắc'
-                  : 'Đã chọn: Bận'
-                : 'Tham gia bình chọn'}
+                ? t.collab.rsvpSelectedLabel.replace('{status}', rsvpStatusLabel(myRsvp))
+                : getUiExt(locale).rsvp}
             </span>
             <ChevronRight className="h-3.5 w-3.5 opacity-80" />
           </button>
@@ -875,7 +887,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
               {[
                 {
                   status: EventRsvpStatus.YES,
-                  label: 'Tham gia',
+                  label: t.collab.rsvpGoing,
                   count: yesRsvps.length,
                   percent: totalRsvps > 0 ? Math.round((yesRsvps.length / totalRsvps) * 100) : 0,
                   activeBg: 'bg-circle-success/12 dark:bg-circle-dark-success/15 border-circle-success/50 dark:border-circle-dark-success/50 text-circle-success dark:text-circle-dark-success ring-2 ring-circle-success/20 dark:ring-circle-dark-success/20',
@@ -885,7 +897,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                 },
                 {
                   status: EventRsvpStatus.MAYBE,
-                  label: 'Chưa chắc',
+                  label: t.collab.rsvpMaybe,
                   count: maybeRsvps.length,
                   percent: totalRsvps > 0 ? Math.round((maybeRsvps.length / totalRsvps) * 100) : 0,
                   activeBg: 'bg-circle-warning/12 dark:bg-circle-dark-warning/15 border-circle-warning/50 dark:border-circle-dark-warning/50 text-circle-warning dark:text-circle-dark-warning ring-2 ring-circle-warning/20 dark:ring-circle-dark-warning/20',
@@ -895,7 +907,7 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
                 },
                 {
                   status: EventRsvpStatus.NO,
-                  label: 'Bận',
+                  label: t.collab.rsvpDeclined,
                   count: noRsvps.length,
                   percent: totalRsvps > 0 ? Math.round((noRsvps.length / totalRsvps) * 100) : 0,
                   activeBg: 'bg-circle-danger/12 dark:bg-circle-dark-danger/15 border-circle-danger/50 dark:border-circle-dark-danger/50 text-circle-danger dark:text-circle-dark-danger ring-2 ring-circle-danger/20 dark:ring-circle-dark-danger/20',
@@ -982,9 +994,9 @@ export const CircleEventDetailModal: React.FC<CircleEventDetailModalProps> = ({
           (member) => !respondedIds.has(member.userId) && !respondedIds.has(member.user?.id ?? member.userId),
         );
         const groups = [
-          { key: EventRsvpStatus.YES, label: labels.going, responses: yesRsvps },
-          { key: EventRsvpStatus.MAYBE, label: labels.maybe3, responses: maybeRsvps },
-          { key: EventRsvpStatus.NO, label: labels.busy, responses: noRsvps },
+          { key: EventRsvpStatus.YES, label: t.collab.rsvpGoing, responses: yesRsvps },
+          { key: EventRsvpStatus.MAYBE, label: t.collab.rsvpMaybe, responses: maybeRsvps },
+          { key: EventRsvpStatus.NO, label: t.collab.rsvpDeclined, responses: noRsvps },
         ];
         const unvotedKey = '__unvoted__';
         const memberItems: ReactionListMember[] = groups.flatMap(({ key, label, responses }) =>

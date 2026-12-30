@@ -1,7 +1,7 @@
 import { isMediaHubAccessError } from '@circle/shared';
 import { useAuth } from '../context/AuthContext';
 import { useEffect } from 'react';
-import { getSocket } from '../lib/socket';
+import { getSocket, subscribeSocketEvents } from '../lib/socket';
 import {
   removeRecalledMedia,
   mediaHubSearchParams,
@@ -861,13 +861,11 @@ export function useCalendarEventDetailQuery(
 
   useEffect(() => {
     if (!circleId || !eventId || !enabled) return;
-    const socket = getSocket();
-    if (!socket) return;
 
-    const handleRsvpUpdated = (payload: { circleId?: string; eventId?: string }) => {
+    const handleCalendarSync = (payload: { circleId?: string; eventId?: string }) => {
       if (
-        (!payload.circleId || payload.circleId === circleId) &&
-        (!payload.eventId || payload.eventId === eventId)
+        (!payload?.circleId || payload.circleId === circleId) &&
+        (!payload?.eventId || payload.eventId === eventId)
       ) {
         void queryClient.invalidateQueries({
           queryKey: TOOLS_KEYS.calendarEventDetail(circleId, eventId),
@@ -875,10 +873,10 @@ export function useCalendarEventDetailQuery(
       }
     };
 
-    socket.on('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
-    return () => {
-      socket.off('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
-    };
+    return subscribeSocketEvents({
+      'circle:calendar-event-rsvp-updated': handleCalendarSync,
+      'circle:calendar-event-updated': handleCalendarSync,
+    });
   }, [circleId, eventId, enabled, queryClient]);
 
   return useQuery({
@@ -936,34 +934,39 @@ export function useRespondEventRsvpMutation(circleId: string) {
 
       const patchEvent = (ev: CalendarEventEntity): CalendarEventEntity => {
         if (ev.id !== eventId || !user?.id) return ev;
+        const nowIso = new Date().toISOString();
         const existingRsvps = ev.rsvps ? [...ev.rsvps] : [];
         const matchIdx = existingRsvps.findIndex(
           (r: any) =>
-            (r.member?.userId === user.id || r.userId === user.id) &&
-            (occurrenceDate ? r.occurrenceDate === occurrenceDate : !r.occurrenceDate),
+            (r.userId === user.id || r.user?.id === user.id || r.member?.userId === user.id) &&
+            (occurrenceDate ? r.occurrenceDate === occurrenceDate || !r.occurrenceDate : !r.occurrenceDate),
         );
         if (matchIdx >= 0) {
-          existingRsvps[matchIdx] = { ...existingRsvps[matchIdx], status };
+          existingRsvps[matchIdx] = {
+            ...existingRsvps[matchIdx],
+            userId: existingRsvps[matchIdx].userId || user.id,
+            status,
+            updatedAt: nowIso,
+            ...(occurrenceDate ? { occurrenceDate } : {}),
+          };
         } else {
           existingRsvps.push({
             id: `optimistic_rsvp_${user.id}`,
             eventId,
-            memberId: user.id,
+            userId: user.id,
             status,
+            createdAt: nowIso,
+            updatedAt: nowIso,
             ...(occurrenceDate ? { occurrenceDate } : {}),
-            member: {
+            user: {
               id: user.id,
-              userId: user.id,
-              user: {
-                id: user.id,
-                email: user.email,
-                profile: user.profile
-                  ? {
-                      displayName: user.profile.displayName,
-                      avatarUrl: user.profile.avatarUrl,
-                    }
-                  : null,
-              },
+              email: user.email,
+              profile: user.profile
+                ? {
+                    displayName: user.profile.displayName,
+                    avatarUrl: user.profile.avatarUrl,
+                  }
+                : null,
             },
           } as unknown as CalendarEventRsvpEntity);
         }

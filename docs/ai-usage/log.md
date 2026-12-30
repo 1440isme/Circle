@@ -11460,23 +11460,112 @@
 
 ---
 
-## AI-0362: Align the thesis report with the system, record SUS results and correct the diagrams
+## AI-0362: Release v1.2.0 preparation, version alignment, and production CI/CD Stage 6 readiness check
 
-- **Date:** 2026-12-30 13:20:00
+- **Date:** 2026-12-30 10:10:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity CLI
+- **Model:** Gemini
+- **Related Issue:** #304
+- **Purpose:** Prepare release `v1.2.0` (`release/v1.2.0` -> `main`) with `CHANGELOG.md`, workspace manifest version alignment (`package.json`, `package-lock.json`, `apps/mobile/app.json`), and shared locale `t.common.appVersion` sync, while verifying production VPS deployment prerequisites for automated CI/CD Stage 6.
+- **Prompt Summary:** Create the release PR to `main` for the first automated CI/CD Stage 6 deployment after verifying the production environment requirements noted in PR `#305`.
+- **Files Affected:**
+  - `CHANGELOG.md`
+  - `package.json`, `package-lock.json`, `apps/backend/package.json`, `apps/mobile/package.json`, `apps/web/package.json`, `apps/mobile/app.json`
+  - `packages/config/package.json`, `packages/shared/package.json`, `packages/types/package.json`
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (changelog summary, manifest version updates, and VPS deployment prerequisite verification).
+- **Human Modifications:** Directed the `v1.2.0` release PR to `main` and production TURN/firewall pre-merge verification.
+- **Verification Method:** Built `@circle/types` and `@circle/shared`, ran `@circle/shared` unit tests (46/46 passed), ran `check-agent-map.sh` and `check-secrets.sh`, and validated `docker-compose.prod.yml` against the production server `.env` (without exposing secret values).
+- **Official Source Checked:** Keep a Changelog & Semantic Versioning 2.0.0, `.github/workflows/ci-cd.yml`, and `docker-compose.prod.yml`.
+- **Security & License Check:** Zero secrets, credentials, or restricted licenses introduced; production `.env` verified by key presence only.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** None
+  - **Root Cause:** N/A
+  - **Resolution / Fix:** N/A
+- **Commit:** Pending
+- **PR:** Pending
+
+
+---
+
+## AI-0363: Fix realtime RSVP sync between Chat and Calendar Detail plus label parity (Web & Mobile)
+
+- **Date:** 2026-12-30 11:20:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity CLI
+- **Model:** Gemini
+- **Related Issue:** #304 (release v1.2.0 pre-merge bugfix on PR #307)
+- **Purpose:** Fix two calendar RSVP defects reported before releasing `v1.2.0`: (1) Chat RSVP cards did not sync votes without a page reload because `CalendarEventChatEmbed` and `MobileCalendarEventChatEmbed` ignored live `useCalendarEventDetailQuery` RSVPs and reset local state from re-parsed message props on re-render; (2) Calendar Detail modal stayed stuck on the previous RSVP status (e.g., "Bận") when changing votes because `CircleCalendarView` only compared `rsvps.length`, optimistic RSVP entries missed `userId`, socket sync used `TOOLS_KEYS.calendar(circleId)` instead of `TOOLS_KEYS.calendarAll(circleId)`, and Chat used "Từ chối" while Calendar Detail used "Bận".
+- **Prompt Summary:** Fix chat RSVP realtime sync without page reload (using the same single-source-of-truth query pattern as Poll) and unify RSVP status labels and detail sync across Chat and Calendar Detail.
+- **Files Affected:**
+  - `packages/shared/src/utils/calendar-rsvp.ts`, `packages/shared/src/index.ts`, `packages/shared/test/calendar-rsvp.test.cjs`
+  - `packages/shared/src/locales/vi.ts`, `packages/shared/src/locales/en.ts`
+  - `apps/web/src/hooks/use-circle-tools.ts`, `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`, `apps/web/src/components/tools/CircleCalendarView.tsx`, `apps/web/src/components/tools/CircleEventDetailModal.tsx`
+  - `apps/mobile/src/hooks/use-circle-queries.ts`, `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`, `apps/mobile/src/components/tools/MobileCalendarView.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (shared RSVP summary/signature helpers, unit tests, Web/Mobile chat embed & calendar detail fixes).
+- **Human Modifications:** Reported the exact reproduction symptoms and suggested aligning with Poll's live-query sync pattern.
+- **Verification Method:** Shared build + unit tests (48/48), Mobile TypeScript check, Web & Mobile ESLint (`--max-warnings=0`), Web & Mobile unit tests, and pre-commit repo gates.
+- **Official Source Checked:** Existing `ChatPollCard` / `usePollDetailQuery` implementation and TanStack Query cache prefix invalidation rules.
+- **Security & License Check:** No new dependencies, no secrets introduced.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** None
+  - **Root Cause:** N/A
+  - **Resolution / Fix:** N/A
+- **Commit:** Pending
+- **PR:** https://github.com/1440isme/Circle/pull/307
+
+
+---
+
+## AI-0364: Fix CI/CD Stage 6 SSH stdin consumption bug and eliminate SonarCloud new-code duplication on main
+
+- **Date:** 2026-12-30 12:25:00
+- **Developer:** Trương Công Bình
+- **Tool:** Antigravity CLI
+- **Model:** Gemini
+- **Related Issue:** #304
+- **Purpose:** Fix two post-merge issues observed on `main` (`e787759`): (1) CI/CD Stage 6 exited early with status 0 right after `scripts/backup-database.sh` because `docker compose exec -T postgres` drained `stdin` from `ssh ... bash -se <<'REMOTE'`, preventing `compose up -d --build` from ever executing; (2) SonarCloud flagged 13.1% duplication on New Code on `main` (short-lived branch compared to `develop`) due to repeated RSVP action/optimistic logic between Web & Mobile chat embeds and repeated socket subscription boilerplate across Web calendar hooks/views.
+- **Prompt Summary:** Fix the Stage 6 automated VPS deployment bug together with the SonarCloud duplication failure on `main` in one PR.
+- **Files Affected:**
+  - `scripts/backup-database.sh`, `scripts/deploy-vps.sh`, `.github/workflows/ci-cd.yml`
+  - `packages/shared/src/utils/calendar-rsvp.ts`, `packages/shared/test/calendar-rsvp.test.cjs`
+  - `apps/web/src/lib/socket.ts`, `apps/web/src/hooks/use-circle-tools.ts`, `apps/web/src/components/tools/CircleCalendarView.tsx`, `apps/web/src/components/chat/CalendarEventChatEmbed.tsx`
+  - `apps/mobile/src/components/chat/MobileCalendarEventChatEmbed.tsx`
+  - `docs/ai-usage/log.md`
+- **AI-Generated Portion:** ~95% (SSH deploy script extraction, shared RSVP helpers, Web socket event helper, and unit tests).
+- **Human Modifications:** Directed fixing both the Stage 6 deploy bug and SonarCloud duplication together in one PR.
+- **Verification Method:** Shared build & tests (50/50), Web/Mobile ESLint `--max-warnings=0`, Web & Mobile unit tests, `bash -n` on shell scripts, `check-agent-map.sh`, and `check-secrets.sh`.
+- **Official Source Checked:** OpenSSH `ssh -n` documentation, `docker compose exec -T` stdin behavior, and SonarCloud branch comparison API.
+- **Security & License Check:** Validated `$VPS_DEPLOY_PATH` and `$GITHUB_SHA` regex guards before SSH execution; zero secrets or restricted licenses introduced.
+- **AI Errors / Hallucinations Found:**
+  - **Error Description:** None
+  - **Root Cause:** N/A
+  - **Resolution / Fix:** N/A
+- **Commit:** Pending
+- **PR:** Pending
+
+---
+
+## AI-0365: Finalize the thesis report, the weekly reports and the submission pages
+
+- **Date:** 2026-12-31 02:30:00
 - **Developer:** Ninh Thị Mỹ Hạnh
 - **Tool:** Claude Code
 - **Model:** Claude Opus 5.6
 - **Related Issue:** [#306](https://github.com/1440isme/Circle/issues/306)
-- **Purpose:** Make the final report match the sample report, the survey data and the source code on `develop` (`688d8d83`).
-- **Prompt Summary:** Rewrite chapters 1 to 4 against the sample and the real system, use the latest survey data and report SUS only, add a sequence diagram for sharing a moment, and check every design diagram against the code.
-- **Files Affected:** docs/thesis/BaoCao-TLCN-CIRCLE.docx, docs/evidence/kpi-evidence/README.md, docs/evidence/user-experiment/README.md, docs/ai-usage/log.md
-- **AI-Generated Portion:** Report wording, tables and diagrams, screenshots of the call screens with a test video source, and the evidence summaries.
-- **Human Modifications:** Hạnh supplied the survey data, set the scope of each section, asked for shorter wording and edited the report between revisions. Pending review by Bình.
-- **Verification Method:** Report rendered to PDF (142 pages) with the table of contents checked by script. All 72 foreign keys in the two ERDs were compared with `schema.prisma`. The other diagrams were read against the controllers, services, clients, compose file and CI workflow.
-- **Official Source Checked:** Repository source code, CI run 52626295382 and SonarQube Cloud.
-- **Security & License Check:** No code or dependencies changed. Participants appear by code only, and the raw form export is not committed.
+- **Purpose:** Make the final report match the sample report, the survey data and release 1.2.0, and bring the public evidence pages in line with it.
+- **Prompt Summary:** Rewrite chapters 1 to 4 against the sample and the real system, report the SUS results, check every business rule and diagram against the code, add a header per chapter, replace the weekly reports with the submitted versions, and update the outdated evidence and submission pages.
+- **Files Affected:** docs/thesis/BaoCao-TLCN-CIRCLE.docx, docs/evidence/ (weekly-reports, kpi-evidence, user-experiment, cicd, testing, static-analysis), docs/submission-hcmute/, docs/ai-usage/log.md
+- **AI-Generated Portion:** Report wording, tables and diagrams, screenshots of the call screens with a test video source, the evidence summaries, and the conversion of report sections into the submission pages.
+- **Human Modifications:** Hạnh supplied the survey data, the KPI-01 result and the 15 submitted weekly reports, set the scope of each section, asked for shorter wording and edited the report between revisions. Pending review by Bình.
+- **Verification Method:** Report rendered to PDF (146 pages) with the table of contents checked by script. The diagrams were read against `schema.prisma`, the services, clients, compose file and CI workflow. CI, pull request and test figures were read back from GitHub.
+- **Official Source Checked:** Repository source code, CI run 52689679184 and SonarQube Cloud.
+- **Security & License Check:** No code or dependencies changed by this entry. Participants appear by code only, and the raw form export is not committed.
 - **AI Errors / Hallucinations Found:**
   - Earlier versions of the diagrams showed the self-hosted TURN server as an external service and outside the VPS, and left out CI stage 3b. Corrected after comparison with the code.
   - The first call screenshot marked seeded messages as edited because their timestamps differed. The data was fixed and the screenshot retaken.
-- **Commit:** [`1a4f8a1`](https://github.com/1440isme/Circle/commit/1a4f8a1)
+- **Commit:** [`1a4f8a1`](https://github.com/1440isme/Circle/commit/1a4f8a1), [`bedd6dd`](https://github.com/1440isme/Circle/commit/bedd6dd)
 - **PR:** [#303](https://github.com/1440isme/Circle/pull/303)
