@@ -1,10 +1,9 @@
 import { circleMemberPickerStyleDefs } from './circle-member-picker.styles';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import {
   View,
   TouchableOpacity,
   StyleSheet,
-  Platform,
   Switch,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';

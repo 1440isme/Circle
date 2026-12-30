@@ -1,456 +1,297 @@
 'use client';
 
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  CallMesh,
+  type CallEndReason,
+  type CallMeshSnapshot,
+  type CallPeer,
+  type RtcConnection,
+  type RtcTrack,
+} from '@circle/shared';
+import { CallType, type IceServerConfig } from '@circle/types';
 import { getSocket } from '../lib/socket';
-import { CallType, IceServerConfig } from '@circle/types';
 
-import { useLanguageStore } from '../stores/language.store';
+export type WebCallPeer = CallPeer<MediaStream>;
 
-const RECOVERY_WINDOW_MS = 20_000;
-const ICE_RETRY_MS = 3_000;
-
-interface PeerStream {
-  userId: string;
-  stream: MediaStream;
-  displayName?: string;
-}
+export type CallFailure = Exclude<CallEndReason, 'ended'> | 'media-denied' | 'media-unsupported';
 
 interface UseWebRTCCallOptions {
-  callSessionId: string | null;
+  callSessionId: string;
   callType: CallType;
   currentUserId: string;
-  iceServers?: IceServerConfig[];
-  onCallEnded?: () => void;
+  /** Undefined while the relay servers are loading. Connecting without them fails behind strict NAT. */
+  iceServers: IceServerConfig[] | undefined;
+  onCallEnded: () => void;
 }
 
-export function useWebRTCCall({
-  callSessionId,
-  callType,
-  currentUserId,
-  iceServers = [{ urls: 'stun:stun.l.google.com:19302' }],
-  onCallEnded,
-}: UseWebRTCCallOptions) {
-  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-  const [remoteStreams, setRemoteStreams] = useState<PeerStream[]>([]);
-  const [isAudioMuted, setIsAudioMuted] = useState(false);
-  const [isVideoDisabled, setIsVideoDisabled] = useState(callType === CallType.AUDIO);
-  const [isConnected, setIsConnected] = useState(false);
-  const [reconnectingSince, setReconnectingSince] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+const EMPTY_SNAPSHOT: CallMeshSnapshot<MediaStream> = {
+  status: 'joining',
+  peers: [],
+  localSpeaking: false,
+  connectedAt: null,
+};
+const AUDIO_CONSTRAINTS: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+const VIDEO_CONSTRAINTS: MediaTrackConstraints = {
+  width: { ideal: 1280 },
+  height: { ideal: 720 },
+  frameRate: { ideal: 30, max: 30 },
+  facingMode: 'user',
+};
 
-  const peerConnections = useRef<Map<string, RTCPeerConnection>>(new Map());
-  const localStreamRef = useRef<MediaStream | null>(null);
-  const recoveryTimers = useRef(new Map<string, ReturnType<typeof setInterval>>());
+/** Keeps a video sender open for members without a camera, so they can share a screen or add a camera later. */
+function createBlankVideoTrack(): MediaStreamTrack {
+  const canvas = document.createElement('canvas');
+  canvas.width = 16;
+  canvas.height = 16;
+  canvas.getContext('2d')?.fillRect(0, 0, canvas.width, canvas.height);
+  return canvas.captureStream(1).getVideoTracks()[0];
+}
 
-  const clearPeerRecovery = useCallback((peerId: string) => {
-    const timer = recoveryTimers.current.get(peerId);
-    if (timer) clearInterval(timer);
-    recoveryTimers.current.delete(peerId);
-    if (recoveryTimers.current.size === 0) setReconnectingSince(null);
-  }, []);
-
-  // Initialize local media stream
-  const startLocalMedia = useCallback(async (isCurrent: () => boolean) => {
+async function captureLocalMedia(withVideo: boolean): Promise<{ audio: MediaStreamTrack; camera: MediaStreamTrack | null }> {
+  if (withVideo) {
     try {
-      if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-        throw new Error(useLanguageStore.getState().t.calls.mediaDevicesUnsupported);
-      }
-
-      const constraints: MediaStreamConstraints = {
-        audio: true,
-        video: callType === CallType.VIDEO,
-      };
-
-      const stream = await navigator.mediaDevices.getUserMedia(constraints).catch((err) => {
-        if (err?.name === 'NotSupportedError' || err?.message?.includes('Not supported')) {
-          // Fallback dummy stream for headless/virtual environments
-          const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
-          const osc = audioCtx.createOscillator();
-          const dst = audioCtx.createMediaStreamDestination();
-          osc.connect(dst);
-          osc.start();
-          const dummyStream = dst.stream;
-          if (callType === CallType.VIDEO) {
-            const canvas = document.createElement('canvas');
-            canvas.width = 640;
-            canvas.height = 480;
-            const canvasStream = canvas.captureStream(30);
-            dummyStream.addTrack(canvasStream.getVideoTracks()[0]);
-          }
-          return dummyStream;
-        }
-        throw err;
-      });
-      if (!isCurrent()) {
-        stream.getTracks().forEach((track) => track.stop());
-        return null;
-      }
-      localStreamRef.current = stream;
-      setLocalStream(stream);
-      setIsConnected(true);
-      setError(null);
-      return stream;
-    } catch (err: any) {
-      if (!isCurrent()) return null;
-      console.error('[WebRTC] Error acquiring media stream:', err);
-      setError(err?.message || useLanguageStore.getState().t.calls.mediaAccessDenied);
-      return null;
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO_CONSTRAINTS, video: VIDEO_CONSTRAINTS });
+      return { audio: stream.getAudioTracks()[0], camera: stream.getVideoTracks()[0] };
+    } catch (error) {
+      // A missing or blocked camera must not keep a member with a working microphone out of the call.
+      console.warn('[Call] Camera unavailable, joining with the microphone only:', error);
     }
-  }, [callType]);
+  }
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: AUDIO_CONSTRAINTS });
+  return { audio: stream.getAudioTracks()[0], camera: null };
+}
 
+export function useWebRTCCall({ callSessionId, callType, currentUserId, iceServers, onCallEnded }: UseWebRTCCallOptions) {
+  const isVideoCall = callType === CallType.VIDEO;
+  const [snapshot, setSnapshot] = useState(EMPTY_SNAPSHOT);
+  const [failure, setFailure] = useState<CallFailure | null>(null);
+  const [localVideo, setLocalVideo] = useState<MediaStream | null>(null);
+  const [isAudioMuted, setIsAudioMuted] = useState(false);
+  const [isVideoMuted, setIsVideoMuted] = useState(!isVideoCall);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [cameraUnavailable, setCameraUnavailable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  const meshRef = useRef<CallMesh<MediaStream> | null>(null);
+  const audioRef = useRef<MediaStreamTrack | null>(null);
+  const cameraRef = useRef<MediaStreamTrack | null>(null);
+  const screenRef = useRef<MediaStreamTrack | null>(null);
+  const blankRef = useRef<MediaStreamTrack | null>(null);
   const iceServersRef = useRef(iceServers);
-  useEffect(() => {
-    iceServersRef.current = iceServers;
-  }, [iceServers]);
-
-  // Create or get RTCPeerConnection for a remote peer
-  const getOrCreatePeerConnection = useCallback(
-    (targetUserId: string, stream: MediaStream) => {
-      if (peerConnections.current.has(targetUserId)) {
-        return peerConnections.current.get(targetUserId)!;
-      }
-
-      const servers = iceServersRef.current.length > 0
-        ? iceServersRef.current
-        : [{ urls: 'stun:stun.l.google.com:19302' }];
-
-      const pc = new RTCPeerConnection({
-        iceServers: servers.map((s) => ({
-          urls: s.urls,
-          username: s.username,
-          credential: s.credential,
-        })),
-      });
-
-      // Add local stream tracks to this peer connection
-      stream.getTracks().forEach((track) => {
-        const sender = pc.addTrack(track, stream);
-        if (track.kind === 'video') {
-          const parameters = sender.getParameters();
-          if (parameters.encodings?.length) {
-            parameters.degradationPreference = 'maintain-framerate';
-            void sender.setParameters(parameters).catch(() => undefined);
-          }
-        }
-      });
-
-      // Handle ICE Candidate generation
-      pc.onicecandidate = (event) => {
-        if (event.candidate && callSessionId) {
-          const socket = getSocket();
-          socket?.emit('webrtc:signal', {
-            callSessionId,
-            targetUserId,
-            signal: { candidate: event.candidate },
-          });
-        }
-      };
-
-      // Handle incoming remote media tracks
-      pc.ontrack = (event) => {
-        let incomingStream = event.streams[0];
-        if (!incomingStream) {
-          incomingStream = new MediaStream([event.track]);
-        }
-        if (incomingStream) {
-          setRemoteStreams((prev) => {
-            const exists = prev.some((p) => p.userId === targetUserId);
-            if (exists) {
-              return prev.map((p) =>
-                p.userId === targetUserId ? { ...p, stream: incomingStream } : p,
-              );
-            }
-            return [...prev, { userId: targetUserId, stream: incomingStream }];
-          });
-        }
-      };
-
-      pc.onconnectionstatechange = () => {
-        if (pc.connectionState === 'connected' || pc.connectionState === 'closed') {
-          clearPeerRecovery(targetUserId);
-          return;
-        }
-        if (pc.connectionState !== 'disconnected' && pc.connectionState !== 'failed') return;
-        if (recoveryTimers.current.has(targetUserId)) return;
-
-        const startedAt = Date.now();
-        setReconnectingSince((current) => current ?? startedAt);
-        const retry = async () => {
-          if (Date.now() - startedAt >= RECOVERY_WINDOW_MS) {
-            clearPeerRecovery(targetUserId);
-            peerConnections.current.delete(targetUserId);
-            pc.close();
-            setRemoteStreams((current) => current.filter((peer) => peer.userId !== targetUserId));
-            setError(useLanguageStore.getState().t.calls.connectionRecoveryFailed);
-            return;
-          }
-          const socket = getSocket();
-          if (!socket?.connected || pc.signalingState !== 'stable' || (pc as any).isMakingOffer) return;
-          // Start from one side first. The other side takes over if it detects the outage alone.
-          if (currentUserId < targetUserId && Date.now() - startedAt < 2 * ICE_RETRY_MS) return;
-          try {
-            (pc as any).isMakingOffer = true;
-            const offer = await pc.createOffer({ iceRestart: true });
-            if (pc.signalingState !== 'stable') return;
-            await pc.setLocalDescription(offer);
-            socket.emit('webrtc:signal', { callSessionId, targetUserId, signal: offer });
-          } catch (error) {
-            console.warn('[WebRTC] ICE restart failed:', error);
-          } finally {
-            (pc as any).isMakingOffer = false;
-          }
-        };
-        recoveryTimers.current.set(targetUserId, setInterval(() => void retry(), ICE_RETRY_MS));
-      };
-
-      peerConnections.current.set(targetUserId, pc);
-      return pc;
-    },
-    [callSessionId, clearPeerRecovery, currentUserId],
-  );
-
-  // Toggle Microphone
-  const toggleAudio = useCallback(() => {
-    if (localStreamRef.current) {
-      const audioTrack = localStreamRef.current.getAudioTracks()[0];
-      if (audioTrack) {
-        audioTrack.enabled = !audioTrack.enabled;
-        setIsAudioMuted(!audioTrack.enabled);
-      }
-    }
-  }, []);
-
-  // Toggle Camera
-  const toggleVideo = useCallback(() => {
-    if (localStreamRef.current) {
-      const videoTrack = localStreamRef.current.getVideoTracks()[0];
-      if (videoTrack) {
-        videoTrack.enabled = !videoTrack.enabled;
-        setIsVideoDisabled(!videoTrack.enabled);
-      }
-    }
-  }, []);
-
   const onCallEndedRef = useRef(onCallEnded);
   useEffect(() => {
+    iceServersRef.current = iceServers;
     onCallEndedRef.current = onCallEnded;
-  }, [onCallEnded]);
+  }, [iceServers, onCallEnded]);
 
-  const startLocalMediaRef = useRef(startLocalMedia);
-  useEffect(() => {
-    startLocalMediaRef.current = startLocalMedia;
-  }, [startLocalMedia]);
-
-  // Main lifecycle & signaling listeners
-  useEffect(() => {
-    if (!callSessionId || !currentUserId) return;
-
-    let isMounted = true;
-    let activeStream: MediaStream | null = null;
-    let cleanupSocket: (() => void) | undefined;
-    const socket = getSocket();
-
-    const initCall = async () => {
-      activeStream = await startLocalMediaRef.current(() => isMounted);
-      if (!isMounted || !activeStream || !socket) return;
-
-      // Signal handler for incoming WebRTC SDP / ICE messages
-      const handleSignal = async (payload: any) => {
-        if (!isMounted || payload.callSessionId !== callSessionId) return;
-        const senderId = payload.senderUserId;
-        if (!senderId || senderId === currentUserId || !activeStream) return;
-
-        const pc = getOrCreatePeerConnection(senderId, activeStream);
-
-        try {
-          if (payload.signal?.type === 'offer') {
-            const isOfferCollision =
-              pc.signalingState !== 'stable' ||
-              (pc as any).isMakingOffer;
-            
-            // Deterministic collision resolution: lower userId yields to higher userId
-            const isPolite = currentUserId.localeCompare(senderId) < 0;
-
-            if (isOfferCollision && !isPolite) {
-              // Ignore colliding offer from peer if impolite
-              return;
-            }
-
-            if (isOfferCollision && isPolite) {
-              await Promise.all([
-                pc.setLocalDescription({ type: 'rollback' }),
-                pc.setRemoteDescription(new RTCSessionDescription(payload.signal)),
-              ]);
-            } else {
-              await pc.setRemoteDescription(new RTCSessionDescription(payload.signal));
-            }
-
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-
-            // Flush buffered candidates if any
-            const pendingCandidates = (pc as any)._pendingCandidates || [];
-            while (pendingCandidates.length > 0) {
-              const cand = pendingCandidates.shift();
-              try {
-                await pc.addIceCandidate(cand);
-              } catch (e) {
-                console.warn('[WebRTC] Buffered candidate add error:', e);
-              }
-            }
-
-            socket.emit('webrtc:signal', {
-              callSessionId,
-              targetUserId: senderId,
-              signal: answer,
-            });
-          } else if (payload.signal?.type === 'answer') {
-            if (pc.signalingState === 'have-local-offer') {
-              await pc.setRemoteDescription(new RTCSessionDescription(payload.signal));
-
-              // Flush buffered candidates
-              const pendingCandidates = (pc as any)._pendingCandidates || [];
-              while (pendingCandidates.length > 0) {
-                const cand = pendingCandidates.shift();
-                try {
-                  await pc.addIceCandidate(cand);
-                } catch (e) {
-                  console.warn('[WebRTC] Buffered candidate add error:', e);
-                }
-              }
-            }
-          } else if (payload.signal?.candidate) {
-            try {
-              const candidate = new RTCIceCandidate(payload.signal.candidate);
-              if (pc.remoteDescription && pc.remoteDescription.type) {
-                await pc.addIceCandidate(candidate);
-              } else {
-                if (!(pc as any)._pendingCandidates) {
-                  (pc as any)._pendingCandidates = [];
-                }
-                (pc as any)._pendingCandidates.push(candidate);
-              }
-            } catch (candErr) {
-              console.warn('[WebRTC] Candidate add warning:', candErr);
-            }
-          }
-        } catch (signalErr) {
-          console.error('[WebRTC] Signaling processing error:', signalErr);
-        }
-      };
-
-      // Peer joined -> initiate an offer if in stable state
-      const handlePeerJoined = async (payload: any) => {
-        if (!isMounted || payload.callSessionId !== callSessionId) return;
-        const newPeerUserId =
-          payload.participant?.member?.userId ||
-          payload.participant?.member?.user?.id ||
-          payload.participant?.userId;
-        if (!newPeerUserId || newPeerUserId === currentUserId || !activeStream) return;
-
-        const pc = getOrCreatePeerConnection(newPeerUserId, activeStream);
-        if (pc.signalingState !== 'stable' || (pc as any).isMakingOffer || pc.connectionState === 'connected') return;
-
-        try {
-          (pc as any).isMakingOffer = true;
-          const offer = await pc.createOffer();
-          await pc.setLocalDescription(offer);
-
-          socket.emit('webrtc:signal', {
-            callSessionId,
-            targetUserId: newPeerUserId,
-            signal: offer,
-          });
-        } catch (offerErr) {
-          console.error('[WebRTC] Error creating offer:', offerErr);
-        } finally {
-          (pc as any).isMakingOffer = false;
-        }
-      };
-
-      const handlePeerLeft = (payload: any) => {
-        if (!isMounted) return;
-        if (payload.callSessionId === callSessionId && payload.userId) {
-          clearPeerRecovery(payload.userId);
-          const pc = peerConnections.current.get(payload.userId);
-          if (pc) {
-            pc.close();
-            peerConnections.current.delete(payload.userId);
-          }
-          setRemoteStreams((prev) => prev.filter((p) => p.userId !== payload.userId));
-        }
-      };
-
-      const handleCallEnded = (payload: any) => {
-        if (!isMounted) return;
-        if (payload.callSessionId === callSessionId) {
-          onCallEndedRef.current?.();
-        }
-      };
-
-      socket.on('webrtc:signal', handleSignal);
-      socket.on('call:participant-joined', handlePeerJoined);
-      socket.on('call:participant-left', handlePeerLeft);
-      socket.on('call:ended', handleCallEnded);
-
-      const joinRoom = () => socket.emit('call:join', { callSessionId }, (result: { success: boolean } | undefined) => {
-        if (isMounted && result && !result.success) {
-          setError(useLanguageStore.getState().t.calls.connectionRecoveryFailed);
-        }
-      });
-      socket.on('connect', joinRoom);
-      if (socket.connected) joinRoom();
-      cleanupSocket = () => {
-        socket.off('connect', joinRoom);
-        socket.off('webrtc:signal', handleSignal);
-        socket.off('call:participant-joined', handlePeerJoined);
-        socket.off('call:participant-left', handlePeerLeft);
-        socket.off('call:ended', handleCallEnded);
-      };
+  const attachCamera = useCallback((camera: MediaStreamTrack) => {
+    cameraRef.current = camera;
+    setCameraUnavailable(false);
+    setIsVideoMuted(false);
+    if (!screenRef.current) setLocalVideo(new MediaStream([camera]));
+    camera.onended = () => {
+      cameraRef.current = null;
+      setCameraUnavailable(true);
+      setIsVideoMuted(true);
+      meshRef.current?.setMediaState({ videoMuted: true });
     };
+  }, []);
 
-    const timers = recoveryTimers.current;
-    const peers = peerConnections.current;
+  const isReady = iceServers !== undefined;
+  useEffect(() => {
+    if (!isReady || !callSessionId || !currentUserId) return;
+    let isCurrent = true;
+    setFailure(null);
+    setSnapshot(EMPTY_SNAPSHOT);
+    setIsAudioMuted(false);
+    setIsVideoMuted(!isVideoCall);
+    setCameraUnavailable(false);
 
-    void initCall();
-
-    return () => {
-      isMounted = false;
-      // Cleanup all connections and tracks
-      if (activeStream) {
-        activeStream.getTracks().forEach((track) => track.stop());
+    const releaseMedia = () => {
+      for (const ref of [audioRef, cameraRef, screenRef, blankRef]) {
+        if (ref.current) ref.current.onended = null;
+        ref.current?.stop();
+        ref.current = null;
       }
-      timers.forEach((timer) => clearInterval(timer));
-      timers.clear();
-      setReconnectingSince(null);
-      peers.forEach((pc) => {
-        pc.onconnectionstatechange = null;
-        pc.close();
-      });
-      peers.clear();
-      setRemoteStreams([]);
-      setLocalStream(null);
-      localStreamRef.current = null;
-
-      setIsConnected(false);
-      cleanupSocket?.();
+      setLocalVideo(null);
+      setIsScreenSharing(false);
     };
-  }, [
-    callSessionId,
-    currentUserId,
-    getOrCreatePeerConnection,
-    clearPeerRecovery,
-  ]);
+
+    const start = async () => {
+      if (!navigator.mediaDevices?.getUserMedia || typeof RTCPeerConnection === 'undefined') {
+        setFailure('media-unsupported');
+        return;
+      }
+      let media: Awaited<ReturnType<typeof captureLocalMedia>>;
+      try {
+        media = await captureLocalMedia(isVideoCall);
+      } catch (error) {
+        console.warn('[Call] Microphone unavailable:', error);
+        if (isCurrent) setFailure('media-denied');
+        return;
+      }
+      const socket = getSocket();
+      if (!isCurrent || !socket) {
+        media.audio.stop();
+        media.camera?.stop();
+        if (isCurrent) setFailure('failed');
+        return;
+      }
+
+      audioRef.current = media.audio;
+      const localStream = new MediaStream([media.audio]);
+      if (isVideoCall) {
+        if (media.camera) attachCamera(media.camera);
+        else {
+          blankRef.current = createBlankVideoTrack();
+          setIsVideoMuted(true);
+          setCameraUnavailable(true);
+        }
+        localStream.addTrack(media.camera ?? blankRef.current!);
+      }
+
+      const mesh = new CallMesh<MediaStream>({
+        callSessionId,
+        userId: currentUserId,
+        socket,
+        localStream,
+        localTracks: localStream.getTracks(),
+        receiveVideo: isVideoCall,
+        // The browser type is a superset of the shared subset. Only its overloads differ.
+        createConnection: () =>
+          new RTCPeerConnection({ iceServers: iceServersRef.current }) as unknown as RtcConnection<MediaStream>,
+        createStream: (track: RtcTrack) => new MediaStream([track as MediaStreamTrack]),
+        onChange: setSnapshot,
+        onEnd: (reason) => {
+          meshRef.current = null;
+          releaseMedia();
+          if (reason === 'ended') onCallEndedRef.current();
+          else setFailure(reason);
+        },
+      });
+      meshRef.current = mesh;
+      mesh.start({ audioMuted: false, videoMuted: !media.camera, screenSharing: false });
+    };
+    void start();
+
+    // Without this, closing the tab leaves the member visible in the call until the server timeout.
+    const leaveOnUnload = () => leaveRef.current();
+    const confirmUnload = (event: BeforeUnloadEvent) => {
+      if (meshRef.current) event.preventDefault();
+    };
+    window.addEventListener('pagehide', leaveOnUnload);
+    window.addEventListener('beforeunload', confirmUnload);
+    return () => {
+      isCurrent = false;
+      window.removeEventListener('pagehide', leaveOnUnload);
+      window.removeEventListener('beforeunload', confirmUnload);
+      meshRef.current?.close();
+      meshRef.current = null;
+      releaseMedia();
+    };
+  }, [attempt, callSessionId, currentUserId, isReady, isVideoCall, attachCamera]);
+
+  const leave = () => {
+    if (meshRef.current) meshRef.current.close();
+    // Whoever starts a call has a place from the first moment, before the microphone is ready.
+    else if (!failure || failure === 'media-denied' || failure === 'media-unsupported') {
+      getSocket()?.emit('call:leave', { callSessionId });
+    }
+    meshRef.current = null;
+  };
+  const leaveRef = useRef(leave);
+  useEffect(() => {
+    leaveRef.current = leave;
+  });
+
+  const toggleAudio = useCallback(() => {
+    const track = audioRef.current;
+    if (!track) return;
+    track.enabled = !track.enabled;
+    setIsAudioMuted(!track.enabled);
+    meshRef.current?.setMediaState({ audioMuted: !track.enabled });
+  }, []);
+
+  const toggleVideo = useCallback(async () => {
+    const camera = cameraRef.current;
+    const mesh = meshRef.current;
+    if (camera) {
+      camera.enabled = !camera.enabled;
+      setIsVideoMuted(!camera.enabled);
+      mesh?.setMediaState({ videoMuted: !camera.enabled });
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: VIDEO_CONSTRAINTS });
+      const [track] = stream.getVideoTracks();
+      if (!mesh || meshRef.current !== mesh) {
+        track.stop();
+        return;
+      }
+      attachCamera(track);
+      if (!screenRef.current) await mesh.setVideoTrack(track);
+      mesh.setMediaState({ videoMuted: false });
+    } catch (error) {
+      console.warn('[Call] Camera unavailable:', error);
+      setCameraUnavailable(true);
+    }
+  }, [attachCamera]);
+
+  const stopScreenShare = useCallback(async () => {
+    const screen = screenRef.current;
+    if (!screen) return;
+    screen.onended = null;
+    screen.stop();
+    screenRef.current = null;
+    setIsScreenSharing(false);
+    setLocalVideo(cameraRef.current ? new MediaStream([cameraRef.current]) : null);
+    const fallback = cameraRef.current ?? (blankRef.current ??= createBlankVideoTrack());
+    await meshRef.current?.setVideoTrack(fallback);
+    meshRef.current?.setMediaState({ screenSharing: false });
+  }, []);
+
+  const toggleScreenShare = useCallback(async () => {
+    if (screenRef.current) {
+      await stopScreenShare();
+      return;
+    }
+    const mesh = meshRef.current;
+    if (!mesh) return;
+    try {
+      const stream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { max: 15 } }, audio: false });
+      const [screen] = stream.getVideoTracks();
+      if (meshRef.current !== mesh) {
+        screen.stop();
+        return;
+      }
+      screen.contentHint = 'detail';
+      screen.onended = () => void stopScreenShare();
+      screenRef.current = screen;
+      setIsScreenSharing(true);
+      setLocalVideo(new MediaStream([screen]));
+      await mesh.setVideoTrack(screen);
+      mesh.setMediaState({ screenSharing: true });
+    } catch (error) {
+      // Closing the browser's screen picker also ends up here.
+      console.warn('[Call] Screen sharing did not start:', error);
+    }
+  }, [stopScreenShare]);
+
+  const retry = useCallback(() => setAttempt((current) => current + 1), []);
 
   return {
-    localStream,
-    remoteStreams,
+    ...snapshot,
+    failure,
+    localVideo,
     isAudioMuted,
-    isVideoDisabled,
-    isConnected,
-    reconnectingSince,
-    error,
+    isVideoMuted,
+    isScreenSharing,
+    cameraUnavailable,
     toggleAudio,
     toggleVideo,
+    toggleScreenShare,
+    leave,
+    retry,
   };
 }

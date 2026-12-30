@@ -19,14 +19,12 @@ import {
   useWindowDimensions,
   NativeSyntheticEvent,
   NativeScrollEvent,
-  BackHandler,
 } from 'react-native';
-import { Text, TextInput } from '../ui/UserTypography';
+import { Text } from '../ui/UserTypography';
 import { Avatar } from '../ui/Avatar';
 import { BlurView } from 'expo-blur';
 import { getDocumentAsync } from 'expo-document-picker';
 import * as Haptics from 'expo-haptics';
-import { useLocalSearchParams, useRouter, Stack } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Flag,
@@ -34,59 +32,36 @@ import {
   Compass,
   Phone,
   Video,
-  Users,
-  MessageSquare,
   Camera,
-  Crown,
-  ShieldCheck,
-  Globe,
-  Lock,
   Share2,
   Send,
-  Radio,
   Image as ImageIcon,
   Calendar,
-  Map as MapIcon,
   MapPin,
-  Vote,
-  Sparkles,
-  Heart,
-  Flame,
-  ThumbsUp,
   Smile,
   Navigation,
-  Maximize2,
-  Edit2,
-  KeyRound,
   FileSpreadsheet,
   FileText,
   Plus,
-  UserPlus,
   X,
+  XCircle,
   Pin,
   Reply,
   Check,
-  Clock,
   AlertCircle,
-  WifiOff,
   ArrowUpCircle,
   RefreshCw,
   ChevronRight,
   Mic,
   PhoneCall,
-  PhoneOff,
   Pencil,
   Trash2,
   Ban,
-  EyeOff,
-  Volume2,
-  VolumeX,
   Copy,
   Search,
   Hash,
   Download,
   Play,
-  Square,
 } from 'lucide-react-native';
 import {
   requestRecordingPermissionsAsync,
@@ -98,7 +73,6 @@ import { MobileInlineComposerBar } from '../common/MobileInlineComposerBar';
 import * as MediaLibrary from 'expo-media-library';
 import { hiddenMessagesStorageKey, useLocallyHiddenItems } from '../../hooks/use-locally-hidden-items';
 import { editMessageApi, clearChannelHistoryApi } from '../../services/chat.service';
-import { respondEventRsvpApi } from '../../services/circle-tools.service';
 import { copyTextSafe } from '../../utils/clipboard';
 import { webUserRadius } from '../ui/control-styles';
 import { useThemeStore, MessageBubbleThemes, MessageTheme } from '../../stores/theme.store';
@@ -107,18 +81,13 @@ import {
   triggerSendHaptic,
   triggerSelectionHaptic,
   triggerSuccessHaptic,
-  triggerMediumHaptic,
 } from '../../services/sound.service';
-
-const triggerLightHaptic = triggerSendHaptic;
-const triggerHapticFeedback = triggerSendHaptic;
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
 import { useCircleStore } from '../../stores/circle.store';
 import {
-  useCircleDetailQuery,
-  useCircleMembersQuery,
+
   useChannelMessagesQuery,
   useRecallCircleMessage,
   useSendMessageMutation,
@@ -126,19 +95,11 @@ import {
   usePinMessageMutation,
   usePinnedMessagesQuery,
   useMobileChannelTyping,
-  useMyCirclesQuery,
 } from '../../hooks/use-circle-queries';
-import {
-  useActiveCallQuery,
-  useInitiateCallMutation,
-  useJoinCallMutation,
-} from '../../hooks/use-call-queries';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
 import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
-import { savePreviewPhotos } from '../ui/MobilePreviewAttachment';
 import { MobileTransferProgressBanner } from '../ui/MobileTransferProgressBanner';
 import { useCircleAttachment } from '../../services/circle-attachment.service';
-import { uploadMobileMedia } from '../../services/storage-upload.service';
 import {
   subscribeSocketConnection,
   subscribeSocketReconnect,
@@ -148,31 +109,21 @@ import {
 import { getStorageItem, setStorageItem } from '../../services/storage';
 import { mobileApiRequest } from '../../services/api';
 import { useQuery, useQueryClient, InfiniteData } from '@tanstack/react-query';
-import { MessageType, CursorPaginatedMessages, CallType, CallSessionDetailEntity, ClearChatMode, EventRsvpStatus, CircleNotificationSettings } from '@circle/types';
-import { CircleManagementModal } from '../../components/circle/CircleManagementModal';
+import { MessageType, CursorPaginatedMessages, ClearChatMode, CircleNotificationSettings } from '@circle/types';
 import { parseMomentPhotos, MomentFeedPipView, formatMomentRelativeTime } from '../../components/moment/MomentsView';
 import { MomentVideoPlayer } from '../../components/moment/MomentVideoPlayer';
-import { CreateCircleModal } from '../../components/circle/CreateCircleModal';
-import { JoinCircleModal } from '../../components/circle/JoinCircleModal';
 import { PinnedMessagesModal } from './PinnedMessagesModal';
 import { MobileCalendarEventChatEmbed } from './MobileCalendarEventChatEmbed';
 import { SearchMessagesModal } from './SearchMessagesModal';
 import { Emoji } from '../../components/ui/Emoji';
 import { FullEmojiPickerModal } from '../../components/ui/FullEmojiPickerModal';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, isHiddenChatEmbedMessage, getPinnedMessagePreview, getRichReplyPreviewData, maxStorageBytesForContentType, isMomentVideoUrl, locales, getUiExt } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, isHiddenChatEmbedMessage, getPinnedMessagePreview, getRichReplyPreviewData, maxStorageBytesForContentType, isMomentVideoUrl, getUiExt, stripEdgeChars } from '@circle/shared';
 import { MobileDeleteMessageModal } from './MobileDeleteMessageModal';
 import { MobileReactionListModal } from './MobileReactionListModal';
 import { MobileConfirmModal } from '../../components/ui/MobileConfirmModal';
 import { MobileVoiceMessagePlayer } from './MobileVoiceMessagePlayer';
 import { MobileVoiceRecorderBar } from './MobileVoiceRecorderBar';
 import { MobileMessageRow, MobileChatListItem } from './MobileMessageRow';
-import { MobileAlbumsView } from '../../components/tools/MobileAlbumsView';
-import { MobileCalendarView } from '../../components/tools/MobileCalendarView';
-import { MobileWheelView } from '../../components/tools/MobileWheelView';
-import { MobileAnonymousView } from '../../components/tools/MobileAnonymousView';
-import { MobilePlanningView } from '../../components/tools/MobilePlanningView';
-import { MobileLocationView } from '../../components/tools/MobileLocationView';
-import { MobilePollView } from '../../components/tools/MobilePollView';
 import { MobileChatPollCard } from './MobileChatPollCard';
 import { MobileChatLocationCard } from './MobileChatLocationCard';
 import { MobileChatPlanningCard } from './MobileChatPlanningCard';
@@ -183,6 +134,9 @@ import { MobileLiveWheelChatEmbed } from './MobileLiveWheelChatEmbed';
 import { MobileCreateEventModal } from './MobileCreateEventModal';
 import * as Location from 'expo-location';
 import { MOBILE_PALETTE } from '../../constants/theme';
+
+const triggerLightHaptic = triggerSendHaptic;
+const triggerHapticFeedback = triggerSendHaptic;
 
 type ComposerAttachment = {
   uri: string;
@@ -200,22 +154,12 @@ function isDocumentAttachment(url?: string | null, fileName?: string | null): bo
   );
 }
 
-function formatAttachmentDuration(durationMs?: number): string | null {
-  if (!durationMs || !Number.isFinite(durationMs) || durationMs <= 0) return null;
-  const totalSeconds = Math.round(durationMs / 1000);
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${String(seconds).padStart(2, '0')}`;
-}
-
 function formatAttachmentSize(bytes?: number): string | null {
   if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return null;
   if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
   if (bytes >= 1_000) return `${(bytes / 1_000).toFixed(1)} KB`;
   return `${bytes} B`;
 }
-
-type WorkspaceTab = 'chat' | 'moments' | 'tools';
 
 interface MobileMessageCluster {
   senderUserId: string;
@@ -321,8 +265,6 @@ function buildMobileClusters(
   return clusters;
 }
 
-const QUICK_EMOJIS = ['👍', '❤️', '😂', '🔥', '🎉'];
-
 interface MomentReplyMetadata {
   type: string;
   momentId?: string;
@@ -344,7 +286,9 @@ function parseMomentReplyMetadata(
       if (parsed.type === 'MOMENT_REPLY') {
         return parsed;
       }
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
   if (fileName.startsWith('Khoảnh khắc: ') || fileName.startsWith('Khoảnh khắc của ')) {
     let caption: string | null = null;
@@ -491,40 +435,6 @@ function MomentCardChatEmbed({
   );
 }
 
-interface MobileChatCalendarCardProps {
-  circleId: string;
-  data: any;
-  colors: any;
-  t?: any;
-  locale?: string;
-  senderDisplayName?: string;
-  senderAvatarUrl?: string | null;
-  sentAt?: string;
-  onViewOnCalendar?: (eventId?: string) => void;
-}
-
-function MobileChatCalendarCard({
-  circleId,
-  data,
-  colors,
-  senderDisplayName,
-  senderAvatarUrl,
-  sentAt,
-  onViewOnCalendar,
-}: MobileChatCalendarCardProps) {
-  return (
-    <MobileCalendarEventChatEmbed
-      circleId={circleId}
-      data={data}
-      colors={colors}
-      senderDisplayName={senderDisplayName}
-      senderAvatarUrl={senderAvatarUrl}
-      sentAt={sentAt}
-      onViewOnCalendar={onViewOnCalendar}
-    />
-  );
-}
-
 interface MobileSwipeMessageBubbleProps {
   circleId?: string;
   msg: any;
@@ -616,7 +526,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
     }
     const match = msg.content.match(/(?:https?:\/\/|www\.)[^\s<]+/i);
     if (!match?.[0]) return null;
-    const cleaned = __stripEdgeChars(match[0], ".,;:!?'\"]");
+    const cleaned = stripEdgeChars(match[0], ".,;:!?'\"]");
     return cleaned.startsWith('http') ? cleaned : `https://${cleaned}`;
   }, [msg.deletedAt, msg.fileUrl, msg.content]);
 
@@ -653,7 +563,7 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
     return parts.map((part, index) => {
       if (!part) return null;
       if (/^(?:https?:\/\/|www\.)/i.test(part)) {
-        const cleanUrl = __stripEdgeChars(part, ".,;:!?'\"]");
+        const cleanUrl = stripEdgeChars(part, ".,;:!?'\"]");
         const trailing = part.slice(cleanUrl.length);
         const href = cleanUrl.startsWith('http') ? cleanUrl : `https://${cleanUrl}`;
         return (
@@ -1447,7 +1357,9 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                 let locData: any = null;
                 try {
                   locData = JSON.parse(msg.content.replace('[LOCATION_PIN]:', ''));
-                } catch {}
+                } catch {
+                  // Malformed content is ignored and the fallback is shown.
+                }
                 if (!locData) return null;
                 return (
                   <MobileChatLocationCard
@@ -1707,7 +1619,6 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                 </View>
               ) : null}
 
-
             </TouchableOpacity>
 
             {/* Overlapping Reaction Badge: Anchored cleanly to bubble bottom-right corner (synchronized with Web) */}
@@ -1768,7 +1679,10 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                     hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     style={styles.retryBtnRow}
                   >
-                    <AlertCircle size={12} color={colors.danger} />
+                    <XCircle size={13} color={colors.danger} />
+                    <Text style={[styles.retryBtnText, { color: colors.danger }]}>
+                      {t.common.retry}
+                    </Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -1847,7 +1761,10 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 style={styles.retryBtnRow}
               >
-                <AlertCircle size={12} color={colors.danger} />
+                <XCircle size={13} color={colors.danger} />
+                <Text style={[styles.retryBtnText, { color: colors.danger }]}>
+                  {t.common.retry}
+                </Text>
               </TouchableOpacity>
             )}
           </View>
@@ -1856,7 +1773,6 @@ const MobileSwipeMessageBubble = React.memo(function MobileSwipeMessageBubble({
     </View>
   );
 });
-
 
 export interface CircleChatFullscreenViewProps {
   circleId: string;
@@ -1908,7 +1824,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const isDark = resolvedTheme === 'dark';
   const isGlass = uiStyle === 'glass';
   const glassTheme = getGlassTheme(isDark, uiStyle);
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const { height: screenHeight } = useWindowDimensions();
 
   const themeKey = ((currentCircleTheme as MessageTheme) || 'sage') as MessageTheme;
   const themeConfig = MessageBubbleThemes[themeKey] || MessageBubbleThemes.sage;
@@ -1949,8 +1865,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
   const [messageInput, setMessageInput] = useState('');
   const [selectedAttachment, setSelectedAttachment] = useState<ComposerAttachment | null>(null);
-  const [isUploadingMedia, setIsUploadingMedia] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<number | null>(null);
   const [isEditingSubmitting, setIsEditingSubmitting] = useState(false);
 
@@ -1968,7 +1882,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const [chatNotice, setChatNotice] = useState<{ message: string; variant: 'info' | 'error' } | null>(null);
   const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false);
-  const [confirmRecallId, setConfirmRecallId] = useState<string | null>(null);
   const [clearChatError, setClearChatError] = useState<string | null>(null);
   const typingIndicatorEnabledRef = useRef<boolean>(true);
   const storeTypingIndicator = useCircleStore((s) =>
@@ -2103,7 +2016,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
   const handleOpenActionMenu = useCallback((msg: any, pageY?: number, isSenderMe?: boolean) => {
     if (isSpecialSystemMessage(msg)) return;
-    setConfirmRecallId(null);
     setActiveActionMessage(msg);
     setActiveActionLayout({
       pageY: typeof pageY === 'number' && !Number.isNaN(pageY) ? pageY : 300,
@@ -2137,8 +2049,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
   const flatListRef = useRef<FlatList<MobileChatListItem>>(null);
 
-  const initiateCallMutation = useInitiateCallMutation();
-  const joinCallMutation = useJoinCallMutation();
   const initSoundSettings = useMobileSoundStore((s) => s.initSoundSettings);
 
   useEffect(() => {
@@ -2188,7 +2098,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                   };
                   return false;
                 }
-              } catch {}
+              } catch {
+                // Malformed content is ignored and the fallback is shown.
+              }
             }
             return true;
           });
@@ -2227,7 +2139,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         content: `[CALENDAR_EVENT]:${JSON.stringify({ ...parsed, rsvps: payload.rsvps })}`,
                       };
                     }
-                  } catch {}
+                  } catch {
+                    // Malformed content is ignored and the fallback is shown.
+                  }
                 }
                 return m;
               }),
@@ -2365,45 +2279,40 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   });
   const displayedMessages = needsHistory && history.data ? history.data.messages : messages;
   const sendMessageMutation = useSendMessageMutation(currentChannelId);
+  const uploadInput = sendMessageMutation.variables;
+  const isUploadingMedia = sendMessageMutation.isPending
+    && typeof uploadInput === 'object' && Boolean(uploadInput?.pendingUpload);
 
   const handleUploadAndSendVoice = useCallback(async (uri: string, durationSec: number) => {
-    if (!currentChannelId || isUploadingMedia || sendMessageMutation.isPending) return;
+    if (!currentChannelId) return;
     const replyToId = replyingMessage?.id;
-    setIsUploadingMedia(true);
-    setUploadProgress(0);
+    const fileName = `voice_${Date.now()}.m4a`;
     setReplyingMessage(null);
+    setRecordedVoice(null);
+    setVoiceMode('idle');
     triggerSendHaptic();
+    isNearBottomRef.current = true;
+    setTimeout(() => {
+      flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
+    }, 50);
     try {
-      const fileName = `voice_${Date.now()}.m4a`;
-      const uploaded = await uploadMobileMedia({
-        folder: 'attachments',
-        circleId,
-        uri,
-        fileName,
-        contentType: 'audio/mp4',
-        onProgress: (progress) => setUploadProgress(progress),
-      });
-      setIsUploadingMedia(false);
-      setUploadProgress(null);
       await sendMessageMutation.mutateAsync({
         type: MessageType.VOICE,
-        fileUrl: uploaded.publicUrl,
         fileName,
         audioDuration: Math.max(1, Math.round(durationSec)),
         replyToId,
+        pendingUpload: {
+          folder: 'attachments',
+          circleId,
+          uri,
+          fileName,
+          contentType: 'audio/mp4',
+        },
       });
-      setRecordedVoice(null);
-      setVoiceMode('idle');
-      isNearBottomRef.current = true;
-      setTimeout(() => {
-        flatListRef.current?.scrollToOffset({ offset: 0, animated: true });
-      }, 50);
-    } catch (error) {
-      setIsUploadingMedia(false);
-      setUploadProgress(null);
-      showChatNotice(error instanceof Error ? error.message : t.chat.sendFailedAlert, 'error');
+    } catch {
+      // Failed message remains in chat with red X + retry button
     }
-  }, [currentChannelId, isUploadingMedia, sendMessageMutation, replyingMessage?.id, circleId, showChatNotice, t.chat.sendFailedAlert]);
+  }, [currentChannelId, sendMessageMutation, replyingMessage?.id, circleId]);
 
   const handleStartVoiceRecording = useCallback(async () => {
     if (voiceMode !== 'idle' || isUploadingMedia || sendMessageMutation.isPending) return;
@@ -2469,7 +2378,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       try {
         const stored = await getStorageItem(`circle_${circleId}_read_receipts`);
         if (stored === 'false') return;
-      } catch {}
+      } catch {
+        // Storage can be blocked. The default then applies.
+      }
 
       const unreadMessages = messages.filter((m: any) => {
         const senderUserId = m.sender?.user?.id || m.sender?.userId;
@@ -2512,7 +2423,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         );
       }
     })();
-  }, [currentChannelId, circleId, messages, user?.id, queryClient]);
+  }, [currentChannelId, circleId, messages, user?.id, queryClient, user]);
 
   const handleToggleTimestamp = useCallback((msgId: string) => {
     setActiveTimestampMessageId((prev) => (prev === msgId ? null : msgId));
@@ -2521,7 +2432,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         try {
           const stored = await getStorageItem(`circle_${circleId}_read_receipts`);
           if (stored === 'false') return;
-        } catch {}
+        } catch {
+          // Storage can be blocked. The default then applies.
+        }
         void sendMobileMessageRead(currentChannelId, msgId);
       })();
     }
@@ -2548,11 +2461,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       year: 'numeric',
     });
   }, [t.chat.today, t.chat.yesterday, locale]);
-
-  interface MobileDateSection {
-    date: string;
-    clusters: MobileMessageCluster[];
-  }
 
   // Locally hidden messages ("Xóa phía tôi" - CHT-11)
   const hiddenMessagesKey = currentChannelId && user?.id ? hiddenMessagesStorageKey(currentChannelId, user.id) : null;
@@ -2596,7 +2504,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
             }
             seenPollIds.add(data.pollId);
           }
-        } catch {}
+        } catch {
+          // Malformed content is ignored and the fallback is shown.
+        }
       } else if (content.startsWith('[CALENDAR_EVENT]:')) {
         try {
           const data = JSON.parse(content.replace('[CALENDAR_EVENT]:', '').trim());
@@ -2901,7 +2811,7 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         }, 50);
       }
     }
-  }, [messages.length, lastMessageId, currentChannelId, user?.id]);
+  }, [messages.length, lastMessageId, currentChannelId, user?.id, messages]);
 
   const handlePickImage = async () => {
     try {
@@ -2997,7 +2907,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
   const handleRecallMessage = async (msgId: string) => {
     setActiveActionMessage(null);
     setActiveActionLayout(null);
-    setConfirmRecallId(null);
     try {
       await recallMessage.mutateAsync(msgId);
       showChatNotice(t.chat.recallMessageSuccess, 'info');
@@ -3084,24 +2993,20 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
 
     try {
       if (attachmentToUpload) {
-        setIsUploadingMedia(true);
-        setUploadProgress(0);
-        const uploaded = await uploadMobileMedia({
-          folder: 'attachments',
-          circleId,
-          ...attachmentToUpload,
-          onProgress: (progress) => setUploadProgress(progress),
-        });
-        setIsUploadingMedia(false);
-        setUploadProgress(null);
-
         await sendMessageMutation.mutateAsync({
           content: content || undefined,
           type: MessageType.FILE,
-          fileUrl: uploaded.publicUrl,
           fileName: attachmentToUpload.fileName,
           fileSize: attachmentToUpload.fileSize,
           replyToId,
+          pendingUpload: {
+            folder: 'attachments',
+            circleId,
+            uri: attachmentToUpload.uri,
+            fileName: attachmentToUpload.fileName ?? `attachment_${Date.now()}`,
+            contentType: attachmentToUpload.contentType,
+            fileSize: attachmentToUpload.fileSize,
+          },
         });
       } else {
         await sendMessageMutation.mutateAsync({
@@ -3110,12 +3015,8 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
           replyToId,
         });
       }
-    } catch (error) {
-      setIsUploadingMedia(false);
-      setUploadProgress(null);
-      setSelectedAttachment((current) => current ?? attachmentToUpload);
-      setMessageInput((current) => current || content);
-      showChatNotice(error instanceof Error ? error.message : t.chat.sendFailedAlert, 'error');
+    } catch {
+      // Failed message remains in chat with red X + retry button
     }
   };
 
@@ -3124,14 +3025,18 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
       await sendMessageMutation.mutateAsync({
         content: msg.content,
         type: msg.type || MessageType.TEXT,
-        fileUrl: msg.fileUrl,
+        fileUrl: msg.pendingUpload ? undefined : msg.fileUrl,
+        fileName: msg.fileName,
+        fileSize: msg.fileSize,
+        audioDuration: msg.audioDuration,
         replyToId: msg.replyToId,
         tempId: msg.tempId || msg.id,
+        pendingUpload: msg.pendingUpload,
       });
     } catch {
-      showChatNotice(t.chat.sendFailedAlert, 'error');
+      // Failed state remains visible in chat for further retry
     }
-  }, [sendMessageMutation, showChatNotice, t.chat.sendFailedAlert]);
+  }, [sendMessageMutation]);
 
   const handleSwipeReplyMessage = useCallback((msg: any) => {
     setReplyingMessage(msg);
@@ -3328,7 +3233,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
     pinMessageMutation.mutate({ messageId, isPinned });
     setActiveActionMessage(null);
   };
-
 
   return (
     <KeyboardAvoidingView
@@ -3716,12 +3620,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                 </View>
               );
             })()}
-
-            {isUploadingMedia && uploadProgress !== null && (
-              <View style={{ paddingHorizontal: 14, marginBottom: 6 }}>
-                <MobileTransferProgressBanner mode="upload" progress={uploadProgress} />
-              </View>
-            )}
 
             {/* Realtime Typing Indicator Bar */}
             {typingUsers.length > 0 && (
@@ -4155,7 +4053,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
         onRequestClose={() => {
           setActiveActionMessage(null);
           setActiveActionLayout(null);
-          setConfirmRecallId(null);
         }}
       >
         <TouchableOpacity
@@ -4171,7 +4068,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
           onPress={() => {
             setActiveActionMessage(null);
             setActiveActionLayout(null);
-            setConfirmRecallId(null);
           }}
         >
           {Boolean(activeActionMessage) && (() => {
@@ -4239,7 +4135,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         handleReact(activeActionMessage.id, emoji);
                         setActiveActionMessage(null);
                         setActiveActionLayout(null);
-                        setConfirmRecallId(null);
                       }}
                       hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                       style={styles.actionEmojiBtn}
@@ -4254,7 +4149,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       setTargetReactMessageId(activeActionMessage.id);
                       setActiveActionMessage(null);
                       setActiveActionLayout(null);
-                      setConfirmRecallId(null);
                       setIsFullEmojiModalVisible(true);
                     }}
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
@@ -4334,7 +4228,9 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                     let locData: any = null;
                     try {
                       locData = JSON.parse(rawContent.replace('[LOCATION_PIN]:', ''));
-                    } catch {}
+                    } catch {
+                      // Malformed content is ignored and the fallback is shown.
+                    }
                     if (!locData) return null;
                     return (
                       <>
@@ -4346,7 +4242,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                             Linking.openURL(url).catch(() => showChatNotice(t.chat.openLinkError, 'error'));
                             setActiveActionMessage(null);
                             setActiveActionLayout(null);
-                            setConfirmRecallId(null);
                           }}
                           style={styles.contextMenuItem}
                         >
@@ -4364,7 +4259,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                             triggerSendHaptic();
                             setActiveActionMessage(null);
                             setActiveActionLayout(null);
-                            setConfirmRecallId(null);
                             showChatNotice(ok ? t.chat.copiedNotice : t.common.copyFailed, ok ? 'info' : 'error');
                           }}
                           style={styles.contextMenuItem}
@@ -4387,7 +4281,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         const targetUrl = activeActionMessage.fileUrl;
                         setActiveActionMessage(null);
                         setActiveActionLayout(null);
-                        setConfirmRecallId(null);
                         Share.share(Platform.OS === 'ios' ? { url: targetUrl } : { message: targetUrl }).catch(() => {});
                       }}
                       style={styles.contextMenuItem}
@@ -4408,7 +4301,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         triggerSendHaptic();
                         setActiveActionMessage(null);
                         setActiveActionLayout(null);
-                        setConfirmRecallId(null);
                         showChatNotice(ok ? t.chat.copiedNotice : t.common.copyFailed, ok ? 'info' : 'error');
                       }}
                       style={styles.contextMenuItem}
@@ -4429,7 +4321,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       setEditingMessage(null);
                       setActiveActionMessage(null);
                       setActiveActionLayout(null);
-                      setConfirmRecallId(null);
                     }}
                     style={styles.contextMenuItem}
                   >
@@ -4448,7 +4339,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         setReportMessageId(activeActionMessage.id);
                         setActiveActionMessage(null);
                         setActiveActionLayout(null);
-                        setConfirmRecallId(null);
                       }}>
                         <Flag size={16} color={colors.text} />
                         <Text style={[styles.contextMenuItemText, { color: colors.text }]}>{t.moderation.report}</Text>
@@ -4462,7 +4352,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       handleTogglePin(activeActionMessage.id, Boolean(activeActionMessage.isPinned));
                       setActiveActionMessage(null);
                       setActiveActionLayout(null);
-                      setConfirmRecallId(null);
                     }}
                     style={styles.contextMenuItem}
                   >
@@ -4487,7 +4376,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                         const msgToEdit = activeActionMessage;
                         setActiveActionMessage(null);
                         setActiveActionLayout(null);
-                        setConfirmRecallId(null);
                         setReplyingMessage(null);
                         setEditingMessage(msgToEdit);
                         setMessageInput(msgToEdit.content || '');
@@ -4509,7 +4397,6 @@ export const CircleChatFullscreenView: React.FC<CircleChatFullscreenViewProps> =
                       const msg = activeActionMessage;
                       setActiveActionMessage(null);
                       setActiveActionLayout(null);
-                      setConfirmRecallId(null);
                       setTargetDeleteMessage(msg);
                       setIsDeleteModalOpen(true);
                     }}
@@ -6153,10 +6040,3 @@ const styles = StyleSheet.create({
     fontSize: 11,
   },
 });
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
-}

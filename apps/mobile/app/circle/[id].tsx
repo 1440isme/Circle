@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useEffectEvent } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View,
   StyleSheet,
@@ -10,8 +11,6 @@ import {
   Modal,
   LayoutAnimation,
   UIManager,
-  NativeSyntheticEvent,
-  NativeScrollEvent,
   BackHandler,
 } from 'react-native';
 import PagerView, {
@@ -26,7 +25,6 @@ import { useFocusEffect, useLocalSearchParams, useRouter, Stack } from 'expo-rou
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   ArrowLeft,
-  Users,
   MessageSquare,
   Camera,
   Layers,
@@ -52,19 +50,18 @@ import {
 } from '../../src/hooks/use-circle-queries';
 import {
   useActiveCallQuery,
+  getCallStartError,
   useInitiateCallMutation,
 } from '../../src/hooks/use-call-queries';
 import { useEdgeSwipeDismiss } from '../../src/hooks/use-edge-swipe';
 import { triggerSelectionHaptic, triggerSuccessHaptic } from '../../src/services/sound.service';
-import { subscribeSocketConnection, getMobileSocket } from '../../src/services/socket';
-import { CallType, CallSessionDetailEntity, HomeSummaryResponse } from '@circle/types';
+import { CallType, HomeSummaryResponse } from '@circle/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { mobileApiRequest } from '../../src/services/api';
 
 import { CircleChatFullscreenView } from '../../src/components/chat/CircleChatFullscreenView';
 import { CircleActivityHubView, ToolKey } from '../../src/components/circle/CircleActivityHubView';
 import { MomentsView } from '../../src/components/moment/MomentsView';
-import { MobileCallStageModal } from '../../src/components/call/MobileCallStageModal';
 import { isNativeCircleCallSupported } from '../../src/hooks/use-native-circle-call';
 
 import { MobileAlbumsView } from '../../src/components/tools/MobileAlbumsView';
@@ -179,7 +176,7 @@ function CircleWorkspaceScreenContent() {
   }, [action, circle, setActiveCircle, setManageModalVisible]);
 
   const [isChatMenuOpen, setIsChatMenuOpen] = useState(false);
-  const [activeCallStageSession, setActiveCallStageSession] = useState<CallSessionDetailEntity | null>(null);
+  const openCallSession = useCircleStore((s) => s.setActiveCallSession);
   const [headerHeight, setHeaderHeight] = useState(Math.max(insets.top + 8, 16) + 44);
 
   // Moments filter state
@@ -363,9 +360,11 @@ function CircleWorkspaceScreenContent() {
     }
   }, [tool, handleSectionSelect]);
 
+  const onHandleStartCallRequested = useEffectEvent((...args: Parameters<typeof handleStartCall>) => handleStartCall(...args));
+
   useEffect(() => {
     if (openCall === 'audio' || openCall === 'video') {
-      void handleStartCall(openCall);
+      void onHandleStartCallRequested(openCall);
     }
   }, [openCall]);
 
@@ -380,7 +379,7 @@ function CircleWorkspaceScreenContent() {
     void refetchActiveCall().then(({ data }) => {
       if (cancelled) return;
       if (data?.id === joinCallId) {
-        setActiveCallStageSession(data);
+        openCallSession(data);
       } else {
         Alert.alert(t.calls.defaultCircleName, t.calls.connectionRecoveryFailed);
       }
@@ -389,6 +388,7 @@ function CircleWorkspaceScreenContent() {
     return () => { cancelled = true; };
   }, [
     joinCallId,
+    openCallSession,
     refetchActiveCall,
     router,
     t.common.appName,
@@ -412,21 +412,18 @@ function CircleWorkspaceScreenContent() {
       return;
     }
     if (activeCallSession?.id) {
-      setActiveCallStageSession(activeCallSession);
+      openCallSession(activeCallSession);
       return;
     }
     if (initiateCallMutation.isPending) return;
     try {
       triggerSuccessHaptic();
       const callType = type === 'video' ? CallType.VIDEO : CallType.AUDIO;
-      const res: any = await initiateCallMutation.mutateAsync({ circleId, callType });
-      const session = res?.callSession || res;
-      if (session && session.id) {
-        setActiveCallStageSession(session);
-      }
-    } catch (err: any) {
-      console.warn('Start call error:', err);
-      Alert.alert(t.calls.defaultCircleName, t.calls.connectionError);
+      const { callSession } = await initiateCallMutation.mutateAsync({ circleId, callType });
+      openCallSession(callSession);
+    } catch (error) {
+      console.warn('[Call] Could not start the call:', error);
+      Alert.alert(t.calls.defaultCircleName, getCallStartError(error, t));
     }
   };
 
@@ -900,14 +897,6 @@ function CircleWorkspaceScreenContent() {
           </MobileOverlayHost>
         </GestureHandlerRootView>
       </Modal>
-
-      {activeCallStageSession && (
-        <MobileCallStageModal
-          visible
-          callSession={activeCallSession?.id === activeCallStageSession.id ? activeCallSession : activeCallStageSession}
-          onClose={() => setActiveCallStageSession(null)}
-        />
-      )}
     </View>
   );
 }

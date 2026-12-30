@@ -2,9 +2,9 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import dynamic from 'next/dynamic';
-import { MapPin, Search, Map, X, Loader2 } from 'lucide-react';
+import { MapPin, Map, X, Loader2 } from 'lucide-react';
 import type { SelectedLocationData } from './MapLocationPickerModal';
-import { searchLocationsUnified, sanitizeLocationQuery, locales, getUiExt } from '@circle/shared';
+import { searchLocationsUnified, sanitizeLocationQuery, getUiExt } from '@circle/shared';
 import { useLanguageStore } from '../../stores/language.store';
 
 const MapLocationPickerModal = dynamic(
@@ -35,7 +35,6 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
   const [suggestions, setSuggestions] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [isFocused, setIsFocused] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const isUserTypingRef = useRef(false);
 
@@ -142,13 +141,9 @@ export const LocationSearchInput: React.FC<LocationSearchInputProps> = ({
               onChange(e.target.value);
             }}
             onFocus={() => {
-              setIsFocused(true);
               if (suggestions.length > 0 && isUserTypingRef.current) {
                 setShowSuggestions(true);
               }
-            }}
-            onBlur={() => {
-              setIsFocused(false);
             }}
             placeholder={resolvedPlaceholder}
             className="w-full rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-white dark:bg-circle-dark-canvas pl-3.5 pr-8 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text placeholder:text-circle-slate/60 hover:border-circle-primary/50 focus:outline-none focus:border-circle-primary/70 focus:ring-1 focus:ring-circle-primary/20 transition-all"

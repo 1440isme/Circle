@@ -1,8 +1,5 @@
 {
-  "platforms": ["apple", "android"],
-  "apple": {
-    "modules": ["ExpoNativePipModule"]
-  },
+  "platforms": ["android"],
   "android": {
     "modules": ["expo.modules.nativepip.ExpoNativePipModule"]
   }

@@ -26,7 +26,6 @@ import {
   Luggage,
   ListTodo,
   MapPin,
-  Sparkles,
   Edit3,
   User,
   Calendar,
@@ -39,6 +38,7 @@ import {
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
 import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
+import { useFloatingToolbarInset } from '../../hooks/use-floating-toolbar-inset';
 import {
   usePlanningSheetsQuery,
   usePlanningSheetDetailQuery,
@@ -561,6 +561,7 @@ const ExpenseSettlementDetailsButton: React.FC<ExpenseSettlementDetailsButtonPro
 };
 
 export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId }) => {
+  const { toolbarRef, contentStyle } = useFloatingToolbarInset();
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
   const queryClient = useQueryClient();
@@ -1351,7 +1352,7 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
       <div className="relative flex-1 flex flex-col h-full bg-circle-canvas dark:bg-circle-dark-surface overflow-hidden transition-colors">
         {/* Floating Top Controls */}
         <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-20 flex flex-col items-center px-4 md:px-6 gap-2">
-          <div className="w-full flex items-center justify-between gap-2 flex-wrap">
+          <div ref={toolbarRef} className="w-full flex items-center justify-between gap-2 flex-wrap">
             {/* Left side: Back to Planning Board + Sheet Title with Inline Rename */}
             <div className="pointer-events-auto flex items-center gap-2 max-w-full sm:max-w-md">
               <Pill
@@ -1492,7 +1493,10 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
         </div>
 
         {/* Spreadsheet Content Area */}
-        <div className="flex-1 overflow-auto p-6 pt-28 lg:pt-20 pb-28 bg-transparent">
+        <div
+          style={contentStyle}
+          className="flex-1 overflow-auto p-6 pt-28 lg:pt-20 pb-28 bg-transparent"
+        >
           {planningError && (
             <div className="mb-4 max-w-5xl mx-auto flex items-center justify-between gap-2 rounded-2xl border border-circle-danger/30 bg-circle-danger/10 px-4 py-2.5 text-xs font-medium text-circle-danger dark:text-circle-dark-danger">
               <div className="flex items-center gap-2">
@@ -1768,7 +1772,9 @@ export const CirclePlanningView: React.FC<CirclePlanningViewProps> = ({ circleId
                                             if (el && focusedCellIdRef.current !== cell.id) {
                                               focusedCellIdRef.current = cell.id;
                                               const len = el.value.length;
-                                              try { el.setSelectionRange(len, len); } catch {}
+                                              try { el.setSelectionRange(len, len); } catch {
+                                                // This input type has no text selection.
+                                              }
                                             }
                                           }}
                                           onChange={(e) => handleCellChange(cell.id, e.target.value)}

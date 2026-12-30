@@ -71,7 +71,7 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
     });
 
     return () => cleanup?.();
-  }, [circleId, payload?.stageStatus]);
+  }, [circleId, payload, payload?.stageStatus]);
 
   if (!payload) return null;
 
@@ -88,8 +88,9 @@ export const MobileLiveWheelChatEmbed: React.FC<MobileLiveWheelChatEmbedProps> =
     try {
       setIsJoining(true);
       joinedSession = await joinLiveWheelApi(circleId, payload?.sessionId);
-    } catch {}
-    finally {
+    } catch {
+      // The stage opens anyway and shows the current state of the session.
+    } finally {
       setIsJoining(false);
       DeviceEventEmitter.emit('circle:open-live-wheel', {
         circleId,

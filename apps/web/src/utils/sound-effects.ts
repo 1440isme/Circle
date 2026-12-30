@@ -48,7 +48,9 @@ export function playMessageSentSound(): void {
 
     osc.start(now);
     osc.stop(now + 0.07);
-  } catch {}
+  } catch {
+    // It has already stopped or been released.
+  }
 }
 
 /**
@@ -87,7 +89,9 @@ export function playMessageReceivedSound(): void {
     gain2.connect(ctx.destination);
     osc2.start(now + 0.06);
     osc2.stop(now + 0.19);
-  } catch {}
+  } catch {
+    // It has already stopped or been released.
+  }
 }
 
 /**
@@ -117,7 +121,9 @@ export function playReactionPopSound(): void {
 
     osc.start(now);
     osc.stop(now + 0.06);
-  } catch {}
+  } catch {
+    // It has already stopped or been released.
+  }
 }
 
 /**
@@ -149,7 +155,9 @@ export function playRoomJoinSound(): void {
       osc.start(startTime);
       osc.stop(startTime + 0.16);
     });
-  } catch {}
+  } catch {
+    // It has already stopped or been released.
+  }
 }
 
 let incomingRingTimer: NodeJS.Timeout | null = null;
@@ -191,7 +199,9 @@ export function playIncomingCallChime(): void {
         osc.start(time);
         osc.stop(time + 0.3);
       });
-    } catch {}
+    } catch {
+      // It has already stopped or been released.
+    }
   };
 
   playChimePattern();
@@ -213,7 +223,9 @@ export function stopIncomingCallChime(): void {
       node.osc.stop();
       node.osc.disconnect();
       node.gain.disconnect();
-    } catch {}
+    } catch {
+      // It has already stopped or been released.
+    }
   }
   activeIncomingNodes = [];
 }

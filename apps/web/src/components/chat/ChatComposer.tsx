@@ -1,10 +1,10 @@
 'use client';
 
+import NextImage from 'next/image';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import dynamic from 'next/dynamic';
 import {
   Send,
-  Paperclip,
   Image as ImageIcon,
   Smile,
   X,
@@ -18,7 +18,6 @@ import {
   Check,
   Vote,
   MapPin,
-  Navigation,
   AlertTriangle,
   Compass,
   BarChart2,
@@ -27,14 +26,12 @@ import {
   Camera,
 } from 'lucide-react';
 import { MessageEntity, MessageType } from '@circle/types';
-import { getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, maxStorageBytesForContentType, AS_FILE_FRAGMENT } from '@circle/shared';
+import { getRichReplyPreviewData, MAX_STORAGE_FILE_BYTES, maxStorageBytesForContentType } from '@circle/shared';
 import { useLanguageStore } from '../../stores/language.store';
-import { useThemeStore } from '../../stores/theme.store';
 import { useUploadMedia } from '../../hooks/use-upload-media';
 import { useCircleAttachment } from '../../hooks/use-circle-attachment';
 import { useAuthStore } from '../../stores/auth.store';
 import { createPreviewUrl, revokePreviewUrl } from '../../lib/image-optimizer';
-import { Emoji } from '../ui/Emoji';
 const FullEmojiPickerModal = dynamic(
   () => import('../ui/FullEmojiPickerModal').then((m) => m.FullEmojiPickerModal),
   { ssr: false, loading: () => null },
@@ -84,8 +81,6 @@ interface ChatComposerProps {
   }) => Promise<void>;
   reportTyping: (isTyping: boolean) => void;
 }
-
-const EMOJI_LIST = ['👍', '❤️', '😂', '🎉', '🔥', '✨', '👏', '😍', '🚀', '💡', '💯', '🙌'];
 
 export const ChatComposer: React.FC<ChatComposerProps> = ({
   circleId,
@@ -231,7 +226,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
     });
   };
 
-  const { uploadMedia, isUploading, progress } = useUploadMedia();
+  const { uploadMedia, isUploading } = useUploadMedia();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -321,7 +316,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         try {
           mediaRecorderRef.current.stop();
-        } catch {}
+        } catch {
+          // It has already stopped or been released.
+        }
       }
       mediaRecorderRef.current = null;
       cleanupVoiceResources();
@@ -341,48 +338,50 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         setComposerNotice(t.chat.fileSizeLimit);
         return;
       }
-      setIsSubmitting(true);
+      const cleanMime = (mimeType || 'audio/webm').split(';')[0]?.trim() || 'audio/webm';
+      const ext = cleanMime.includes('mp4') || cleanMime.includes('m4a')
+        ? 'm4a'
+        : cleanMime.includes('ogg')
+        ? 'ogg'
+        : cleanMime.includes('wav')
+        ? 'wav'
+        : 'webm';
+      const fileName = `voice_${Date.now()}.${ext}`;
+      const voiceFile = new File([blob], fileName, { type: cleanMime });
+      const previewUrl = URL.createObjectURL(blob);
+      const replyToId = replyingMessage?.id;
+
+      clearRecordedVoice();
+      onCancelReply();
+
       try {
-        const cleanMime = (mimeType || 'audio/webm').split(';')[0]?.trim() || 'audio/webm';
-        const ext = cleanMime.includes('mp4') || cleanMime.includes('m4a')
-          ? 'm4a'
-          : cleanMime.includes('ogg')
-          ? 'ogg'
-          : cleanMime.includes('wav')
-          ? 'wav'
-          : 'webm';
-        const fileName = `voice_${Date.now()}.${ext}`;
-        const voiceFile = new File([blob], fileName, { type: cleanMime });
-
-        const uploadRes = await uploadMedia({
-          folder: 'attachments',
-          circleId,
-          file: voiceFile,
-          fileName,
-        });
-
-        await onSendMessage({
+        await (onSendMessage as any)({
           type: MessageType.VOICE,
-          fileUrl: uploadRes.publicUrl,
           fileName,
           fileSize: voiceFile.size,
           audioDuration: Math.max(1, Math.round(durationSec)),
-          replyToId: replyingMessage?.id,
+          replyToId,
+          pendingUpload: {
+            previewUrl,
+            uploadFn: async () =>
+              (
+                await uploadMedia({
+                  folder: 'attachments',
+                  circleId,
+                  file: voiceFile,
+                  fileName,
+                })
+              ).publicUrl,
+          },
         });
-
-        clearRecordedVoice();
-        onCancelReply();
-      } catch (err: any) {
-        setComposerNotice(err?.message || t.chat.sendFailedAlert);
-      } finally {
-        setIsSubmitting(false);
+      } catch {
+        // Failed message remains in chat with red X + retry button
       }
     },
     [
       isSubmitting,
       isUploading,
       t.chat.fileSizeLimit,
-      t.chat.sendFailedAlert,
       uploadMedia,
       circleId,
       onSendMessage,
@@ -651,7 +650,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         } else {
           localStorage.removeItem(`circle_draft_${channelId}`);
         }
-      } catch {}
+      } catch {
+        // Storage can be blocked. The default then applies.
+      }
     }
 
     // Detect mention trigger (@name query)
@@ -698,26 +699,44 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       }
 
       if (attachedFile) {
-        const uploadRes = await uploadMedia({
-          folder: 'attachments',
-          circleId,
-          file: attachedFile.file,
-          fileName: attachedFile.file.name,
-        });
+        const pendingAttachment = attachedFile;
+        const replyToId = replyingMessage?.id;
+        setAttachedFile(null);
+        setContent('');
+        onCancelReply();
+        reportTyping(false);
+        setShowEmojiPicker(false);
+        setMentionQuery(null);
+        setMentionStartIndex(null);
+        if (channelId) {
+          try {
+            localStorage.removeItem(`circle_draft_${channelId}`);
+          } catch {
+            // Storage can be blocked or full. The value then lasts for this session only.
+          }
+        }
 
-        await onSendMessage({
+        await (onSendMessage as any)({
           content: trimmed || undefined,
           type: MessageType.FILE,
-          fileUrl: !attachedFile.isImage && !attachedFile.isVideo
-            ? `${uploadRes.publicUrl}${AS_FILE_FRAGMENT}`
-            : uploadRes.publicUrl,
-          fileName: attachedFile.file.name,
-          fileSize: attachedFile.file.size,
-          replyToId: replyingMessage?.id,
+          fileName: pendingAttachment.file.name,
+          fileSize: pendingAttachment.file.size,
+          replyToId,
+          pendingUpload: {
+            previewUrl: pendingAttachment.previewUrl,
+            appendAsFileFragment: !pendingAttachment.isImage && !pendingAttachment.isVideo,
+            uploadFn: async () =>
+              (
+                await uploadMedia({
+                  folder: 'attachments',
+                  circleId,
+                  file: pendingAttachment.file,
+                  fileName: pendingAttachment.file.name,
+                })
+              ).publicUrl,
+          },
         });
-
-        revokePreviewUrl(attachedFile.previewUrl);
-        setAttachedFile(null);
+        return;
       } else {
         await onSendMessage({
           content: trimmed,
@@ -730,7 +749,9 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
       if (channelId) {
         try {
           localStorage.removeItem(`circle_draft_${channelId}`);
-        } catch {}
+        } catch {
+          // Storage can be blocked or full. The value then lasts for this session only.
+        }
       }
 
       setContent('');
@@ -880,7 +901,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           <div className="mb-2 flex items-center justify-between rounded-xl chat-composer-reply-banner px-3 py-1.5 text-xs border animate-in fade-in duration-150">
             <div className="flex items-center gap-2 truncate min-w-0 flex-1">
               {replyAttachment.url ? (
-                <img
+                <NextImage unoptimized width={24} height={24}
                   src={replyAttachment.url}
                   alt="preview"
                   loading="lazy"
@@ -954,7 +975,7 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
         attachedFile.isImage || attachedFile.isVideo ? (
           <div className="mb-2 relative inline-block rounded-xl border border-circle-hairline dark:border-circle-dark-hairline bg-circle-canvas/80 dark:bg-circle-dark-canvas/80 overflow-hidden shadow-sm animate-in fade-in duration-100">
             {attachedFile.isImage ? (
-              <img
+              <NextImage unoptimized width={160} height={160}
                 src={attachedFile.previewUrl}
                 alt="preview"
                 loading="lazy"
@@ -1012,33 +1033,6 @@ export const ChatComposer: React.FC<ChatComposerProps> = ({
           onClose={() => setShowEmojiPicker(false)}
           onSelectEmoji={(emoji) => handleAddEmoji(emoji)}
         />
-      )}
-
-      {/* Upload Progress & Stay Notice */}
-      {isUploading && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="mb-2 rounded-2xl border border-circle-primary/25 bg-circle-primary/10 px-3.5 py-2 text-xs text-circle-charcoal dark:text-circle-dark-text space-y-1.5"
-        >
-          <div className="flex items-center justify-between gap-2 font-semibold">
-            <span className="text-circle-sage dark:text-circle-primary truncate">
-              {t.storage.uploading.replace('{percent}', String(progress))}
-            </span>
-            <span className="text-[11px] font-bold text-circle-sage dark:text-circle-primary shrink-0">
-              {progress}%
-            </span>
-          </div>
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-circle-hairline dark:bg-circle-dark-hairline">
-            <div
-              className="h-full rounded-full bg-circle-primary transition-all duration-200"
-              style={{ width: `${Math.max(5, Math.min(100, progress))}%` }}
-            />
-          </div>
-          <p className="text-[11px] text-circle-slate dark:text-circle-dark-muted">
-            {t.storage.loadingStayNotice}
-          </p>
-        </div>
       )}
 
       {/* Mention Autocomplete Popup (Minimalism: Name only) */}

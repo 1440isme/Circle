@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import React, { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
@@ -149,7 +150,9 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
       resizeObserver.disconnect();
       try {
         map.remove();
-      } catch {}
+      } catch {
+        // It has already stopped or been released.
+      }
       if ((container as any)._leaflet_id) {
         delete (container as any)._leaflet_id;
       }
@@ -421,7 +424,7 @@ export const MomentPlacesMap: React.FC<MomentPlacesMapProps> = ({
       {selectedCluster && (
         <div className="glass-sheet absolute bottom-24 inset-x-4 sm:inset-x-auto sm:left-6 sm:w-96 rounded-3xl border border-circle-hairline dark:border-circle-dark-hairline p-4 shadow-2xl z-20 animate-fade-in flex flex-col gap-3">
           <div className="flex items-start gap-3">
-            <img
+            <NextImage unoptimized width={64} height={64}
               src={selectedCluster.thumbUrl}
               alt=""
               loading="lazy"

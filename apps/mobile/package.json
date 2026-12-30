@@ -1,6 +1,6 @@
 {
   "name": "@circle/mobile",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "private": true,
   "main": "expo-router/entry",
   "scripts": {
@@ -14,12 +14,10 @@
   "dependencies": {
     "@circle/shared": "*",
     "@circle/types": "*",
-    "@expo/vector-icons": "^15.0.2",
     "@react-native-community/datetimepicker": "9.2.1",
     "@tanstack/react-query": "^5.104.0",
-    "expo": "~58.0.23",
+    "expo": "~58.1.4",
     "expo-audio": "~58.0.12",
-    "expo-blob": "^58.0.3",
     "expo-blur": "~58.0.5",
     "expo-camera": "~58.0.14",
     "expo-constants": "~58.0.15",
@@ -36,7 +34,7 @@
     "expo-local-authentication": "~58.0.2",
     "expo-location": "~58.0.20",
     "expo-media-library": "~58.0.13",
-    "expo-modules-core": "~58.0.30",
+    "expo-modules-core": "~58.2.3",
     "expo-notifications": "~58.1.9",
     "expo-router": "~58.0.30",
     "expo-secure-store": "~58.0.2",
@@ -48,7 +46,6 @@
     "lucide-react-native": "^0.378.0",
     "react": "19.2.3",
     "react-native": "0.88.0",
-    "react-native-calendars": "^1.1314.0",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-pager-view": "9.0.7",
     "react-native-reanimated": "4.7.1",
@@ -60,7 +57,6 @@
     "react-native-webview": "13.16.1",
     "react-native-worklets": "0.13.0",
     "socket.io-client": "^4.8.4",
-    "zod": "^3.23.8",
     "zustand": "^4.5.2"
   },
   "devDependencies": {

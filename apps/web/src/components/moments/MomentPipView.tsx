@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import React, { useState, useRef, useEffect } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { isMomentVideoUrl } from '@circle/shared';
@@ -59,7 +60,9 @@ export const MomentPipView: React.FC<MomentPipViewProps> = ({
 
     try {
       (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
-    } catch {}
+    } catch {
+      // The pointer was already released.
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -83,7 +86,9 @@ export const MomentPipView: React.FC<MomentPipViewProps> = ({
 
     try {
       (e.target as HTMLElement).releasePointerCapture?.(e.pointerId);
-    } catch {}
+    } catch {
+      // The pointer was already released.
+    }
 
     const moved = hasMovedRef.current;
     dragStartRef.current = null;
@@ -160,7 +165,7 @@ export const MomentPipView: React.FC<MomentPipViewProps> = ({
           className="w-full h-full object-cover pointer-events-none"
         />
       ) : (
-        <img
+        <NextImage unoptimized width={960} height={960}
           src={pipUrl}
           alt={t.moments.swapPhotoTitle}
           className="w-full h-full object-cover pointer-events-none"

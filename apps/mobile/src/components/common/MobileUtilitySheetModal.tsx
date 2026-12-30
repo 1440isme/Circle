@@ -335,7 +335,7 @@ export function MobileUtilitySheetModal({
           ]).start();
         },
       }),
-    [backdropOpacity, fullSheetHeight, halfSheetHeight, heightPreset, isSubmitting, screenHeight, sheetHeightAnim, sheetTranslateY],
+    [autoMaxHeight, backdropOpacity, fullSheetHeight, halfSheetHeight, heightPreset, isSubmitting, screenHeight, sheetHeightAnim, sheetTranslateY],
   );
 
   useEffect(() => {

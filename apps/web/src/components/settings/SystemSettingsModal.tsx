@@ -4,7 +4,6 @@ import { MyReports } from '../moderation/MyReports';
 import React, { useEffect, useState } from 'react';
 import {
   X,
-  Sliders,
   Sun,
   Moon,
   Monitor,
@@ -21,15 +20,10 @@ import {
   MapPin,
   RefreshCw,
   Check,
-  Sparkles,
-  Layout,
   Palette,
-  ChevronRight,
-  ArrowUpRight,
   HelpCircle,
   Key,
   FileText,
-  User as UserIcon,
   Eye,
   EyeOff,
   Lock,
@@ -39,7 +33,6 @@ import { checkPasswordRequirements, executePasswordUpdate, getUiExt } from '@cir
 import { useLanguageStore } from '../../stores/language.store';
 import {
   useThemeStore,
-  Theme,
 } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 import {

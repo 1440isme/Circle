@@ -1,0 +1,37 @@
+@startuml circle-auth-usecase
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam nodesep 25
+skinparam ranksep 70
+
+actor "Guest" as Guest
+actor "User" as User
+
+actor "Email Service" as Email
+actor "Google OAuth" as Google
+
+rectangle "Hệ thống CIRCLE — Tài khoản & Xác thực" {
+  package "Xác thực (Guest)" {
+    usecase "UC01: Đăng ký" as UC01
+    usecase "UC03: Khôi phục mật khẩu" as UC03
+    usecase "UC02: Đăng nhập" as UC02
+  }
+
+  package "Quản lý tài khoản (User)" {
+    usecase "UC04: Quản lý hồ sơ cá nhân" as UC04
+    usecase "UC05: Đổi mật khẩu & quản lý phiên" as UC05
+  }
+}
+
+Guest -- UC01
+Guest -- UC03
+Guest -- UC02
+
+User -- UC04
+User -- UC05
+
+UC01 -- Email
+UC03 -- Email
+UC02 -- Google
+@enduml

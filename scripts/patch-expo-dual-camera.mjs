@@ -159,13 +159,13 @@ import androidx.camera.core.UseCaseGroup`,
 
                 val backConfig = ConcurrentCamera.SingleCameraConfig(
                     backSelector,
-                    lifecycleOwner,
-                    backGroup
+                    backGroup,
+                    lifecycleOwner
                 )
                 val frontConfig = ConcurrentCamera.SingleCameraConfig(
                     frontSelector,
-                    lifecycleOwner,
-                    frontGroup
+                    frontGroup,
+                    lifecycleOwner
                 )
 
                 val concurrentCamera = provider.bindToLifecycle(listOf(backConfig, frontConfig))
@@ -261,7 +261,7 @@ import androidx.camera.core.UseCaseGroup`,
         )`,
   },
   {
-    marker: 'val exif = androidx.exifinterface.media.ExifInterface(file.absolutePath)',
+    marker: 'val exif = android.media.ExifInterface(file.absolutePath)',
     find: `                if (quality < 1.0) {
                     try {
                         val bitmap = BitmapFactory.decodeFile(file.absolutePath)
@@ -273,28 +273,28 @@ import androidx.camera.core.UseCaseGroup`,
                 }`,
     replace: `                if (quality < 1.0) {
                     try {
-                        val exif = androidx.exifinterface.media.ExifInterface(file.absolutePath)
+                        val exif = android.media.ExifInterface(file.absolutePath)
                         val orientation = exif.getAttributeInt(
-                            androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
-                            androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
+                            android.media.ExifInterface.TAG_ORIENTATION,
+                            android.media.ExifInterface.ORIENTATION_NORMAL
                         )
                         val rawBitmap = BitmapFactory.decodeFile(file.absolutePath)
                         if (rawBitmap != null) {
                             val matrix = android.graphics.Matrix()
                             when (orientation) {
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_TRANSPOSE -> {
+                                android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+                                android.media.ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+                                android.media.ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.setScale(1f, -1f)
+                                android.media.ExifInterface.ORIENTATION_TRANSPOSE -> {
                                     matrix.setRotate(90f)
                                     matrix.postScale(-1f, 1f)
                                 }
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_TRANSVERSE -> {
+                                android.media.ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+                                android.media.ExifInterface.ORIENTATION_TRANSVERSE -> {
                                     matrix.setRotate(270f)
                                     matrix.postScale(-1f, 1f)
                                 }
-                                androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(270f)
+                                android.media.ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(270f)
                             }
                             val finalBitmap = if (!matrix.isIdentity) {
                                 android.graphics.Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true)
@@ -377,6 +377,22 @@ patchFile('ios/DualCameraView.swift', [
     replace: `    private var side: String = "back"
     private var pendingMirror: Bool = false
     private var errorLabel: UILabel?`,
+  },
+  {
+    marker: 'CATransaction.setDisableActions(true)',
+    find: `    public override func layoutSubviews() {
+        super.layoutSubviews()
+        previewLayer?.frame = bounds
+        errorLabel?.frame = bounds
+    }`,
+    replace: `    public override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        previewLayer?.frame = bounds
+        errorLabel?.frame = bounds
+        CATransaction.commit()
+    }`,
   },
   {
     marker: 'DualCameraSessionManager.shared.setMirror(side: side, mirror: pendingMirror)',
@@ -473,8 +489,8 @@ patchFile('ios/DualCameraSessionManager.swift', [
     private var flashMode: AVCaptureDevice.FlashMode = .off
     private var frontMirror: Bool = false
     private var backMirror: Bool = false
-    private var frontZoom: Double = 0.0
-    private var backZoom: Double = 0.0`,
+    private var frontZoom: Double = 0.1386468838
+    private var backZoom: Double = 0.3010299957`,
   },
   {
     marker: 'if isStopping {\n            pendingStartAfterStop = true',
@@ -510,17 +526,29 @@ patchFile('ios/DualCameraSessionManager.swift', [
         let minZoom = dev.minAvailableVideoZoomFactor
         let maxZoom = dev.maxAvailableVideoZoomFactor
         let clampedNorm = max(0.0, min(1.0, normalizedZoom))
-        // Exponential zoom curve matches perceptual optical zoom (0.5x -> 1x -> 2x)
-        // and smooths transitions across physical ultra-wide / wide lenses on iOS.
-        let safeMin = max(0.01, minZoom)
-        let ratio = max(1.0, maxZoom / safeMin)
-        let factor = max(minZoom, min(maxZoom, safeMin * pow(ratio, CGFloat(clampedNorm))))
+        // Apple-native perceptual zoom scale (back 0.5x..5x via virtual switchOver, front 0.8x..4x)
+        let targetFactor: CGFloat
+        if side == "front" {
+            let displayZoom = 0.8 * pow(5.0, Double(clampedNorm))
+            targetFactor = CGFloat(displayZoom / 0.8) * minZoom
+        } else {
+            let wideFactor: CGFloat
+            if dev.constituentDevices.contains(where: { $0.deviceType == .builtInUltraWideCamera }),
+               let switchOver = dev.virtualDeviceSwitchOverVideoZoomFactors.first {
+                wideFactor = CGFloat(truncating: switchOver)
+            } else {
+                wideFactor = 1.0
+            }
+            let displayZoom = 0.5 * pow(10.0, Double(clampedNorm))
+            targetFactor = CGFloat(displayZoom) * wideFactor
+        }
+        let factor = max(minZoom, min(maxZoom, targetFactor))
 
         do {
             try dev.lockForConfiguration()
             let delta = abs(dev.videoZoomFactor - factor)
-            if delta > 0.18 && !dev.isRampingVideoZoom {
-                dev.ramp(toVideoZoomFactor: factor, withRate: 6.0)
+            if delta > 0.15 && !dev.isRampingVideoZoom {
+                dev.ramp(toVideoZoomFactor: factor, withRate: 8.0)
             } else {
                 dev.cancelVideoZoomRamp()
                 dev.videoZoomFactor = factor
@@ -847,18 +875,28 @@ patchFile('ios/DualCameraSessionManager.swift', [
             return
         }
 
-        // Select the widest uncropped activeFormat (highest videoFieldOfView) on the front sensor
-        // so users get the full selfie field of view instead of Apple's cropped default format.
-        if let widestFormat = frontDev.formats
-            .filter({ $0.isMultiCamSupported && $0.videoFieldOfView > 0 })
-            .max(by: { a, b in
-                if abs(a.videoFieldOfView - b.videoFieldOfView) > 0.5 {
-                    return a.videoFieldOfView < b.videoFieldOfView
-                }
-                let dimA = CMVideoFormatDescriptionGetDimensions(a.formatDescription)
-                let dimB = CMVideoFormatDescriptionGetDimensions(b.formatDescription)
-                return (dimA.width * dimA.height) < (dimB.width * dimB.height)
-            }) {
+        // Select the widest uncropped 4:3 activeFormat (within MultiCam bandwidth, <= 1920px wide)
+        // so users get the full selfie field of view without exceeding hardwareCost on MultiCam.
+        let front43Formats = frontDev.formats.filter {
+            guard $0.isMultiCamSupported && $0.videoFieldOfView > 0 else { return false }
+            let dim = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
+            return dim.width <= 1920 && dim.height > 0 && abs(Double(dim.width) / Double(dim.height) - (4.0 / 3.0)) < 0.05
+        }
+        let frontPool = front43Formats.isEmpty
+            ? frontDev.formats.filter({
+                guard $0.isMultiCamSupported && $0.videoFieldOfView > 0 else { return false }
+                let dim = CMVideoFormatDescriptionGetDimensions($0.formatDescription)
+                return dim.width <= 1920
+            })
+            : front43Formats
+        if let widestFormat = frontPool.max(by: { a, b in
+            if abs(a.videoFieldOfView - b.videoFieldOfView) > 0.5 {
+                return a.videoFieldOfView < b.videoFieldOfView
+            }
+            let dimA = CMVideoFormatDescriptionGetDimensions(a.formatDescription)
+            let dimB = CMVideoFormatDescriptionGetDimensions(b.formatDescription)
+            return (dimA.width * dimA.height) < (dimB.width * dimB.height)
+        }) {
             do {
                 try frontDev.lockForConfiguration()
                 frontDev.activeFormat = widestFormat
@@ -867,17 +905,9 @@ patchFile('ios/DualCameraSessionManager.swift', [
             } catch {}
         }
 
+        // Note: AVCaptureMultiCamSession only supports physical cameras (not virtual triple/dualWide cameras).
         let preferredType = backDeviceType()
-        let backDiscovery = AVCaptureDevice.DiscoverySession(
-            deviceTypes: [.builtInTripleCamera, .builtInDualWideCamera, preferredType, .builtInWideAngleCamera],
-            mediaType: .video,
-            position: .back
-        )
-        let virtualBackCandidate = backDiscovery.devices.first(where: {
-            $0.deviceType == .builtInTripleCamera || $0.deviceType == .builtInDualWideCamera
-        })
-        guard let backDev = virtualBackCandidate
-                ?? AVCaptureDevice.default(preferredType, for: .video, position: .back)
+        guard let backDev = AVCaptureDevice.default(preferredType, for: .video, position: .back)
                 ?? AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back),
               let backInput = try? AVCaptureDeviceInput(device: backDev) else {
             backView.showError("Back camera unavailable")

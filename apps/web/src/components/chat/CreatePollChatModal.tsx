@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Vote, Plus, Trash2, Clock, Loader2, Lock } from 'lucide-react';
+import { X, Vote, Plus, Trash2, Loader2, Lock } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
 import { getDefaultPollDeadlineInput, MAX_POLL_OPTIONS, getPollQuickTemplates } from '@circle/shared';
 import { useCreatePollMutation } from '../../hooks/use-circle-tools';

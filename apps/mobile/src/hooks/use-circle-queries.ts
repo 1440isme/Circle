@@ -3,8 +3,9 @@ import { AppState } from 'react-native';
 import { useAuthStore } from '../stores/auth.store';
 import { useEffect, useState, useRef, useCallback } from 'react';
 import { useMutation, useQuery, useInfiniteQuery, InfiniteData, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { markMessageRecalled, removeRecalledMedia } from '@circle/shared';
+import { markMessageRecalled, removeRecalledMedia, upsertOptimisticChatMessage } from '@circle/shared';
 import { mobileApiRequest } from '../services/api';
+import { uploadMobileMedia } from '../services/storage-upload.service';
 import { recallMessageApi } from '../services/chat.service';
 import {
   getCalendarEventDetailApi,
@@ -33,7 +34,6 @@ import {
   CreateCircleInput,
   UpdateCircleInput,
   JoinCircleInput,
-  CreateInviteInput,
   ReviewJoinRequestInput,
   AddMembersInput,
   createMomentApi,
@@ -51,7 +51,6 @@ import {
   LiveWheelSession,
   MemberRole,
   NotificationEntity,
-  SelectableFriendItem,
   MessageEntity,
   MediaHubChange,
   MediaHubPage,
@@ -78,7 +77,6 @@ export const CIRCLE_KEYS = {
   lists: () => [...CIRCLE_KEYS.all, 'list'] as const,
   homeSummary: () => [...CIRCLE_KEYS.all, 'home-summary'] as const,
   detail: (idOrHandle: string) => [...CIRCLE_KEYS.all, 'detail', idOrHandle] as const,
-  friends: () => [...CIRCLE_KEYS.all, 'friends', 'selectable'] as const,
   members: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'members'] as const,
   invites: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'invites'] as const,
   mediaHub: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'media-hub'] as const,
@@ -197,18 +195,7 @@ export interface CircleListItem extends CircleEntity {
   role: MemberRole;
   nickname: string | null;
   memberCount: number;
-  channels: Array<{ id: string; name: string; type: string; topic: string | null }>;
-}
-
-export function useSelectableFriendsQuery() {
-  return useQuery({
-    queryKey: CIRCLE_KEYS.friends(),
-    queryFn: async () => {
-      const res = await mobileApiRequest<SelectableFriendItem[]>('/circles/friends/selectable');
-      return res.data || [];
-    },
-    staleTime: 1000 * 60 * 5, // 5 minutes
-  });
+  channels: { id: string; name: string; type: string; topic: string | null }[];
 }
 
 export function useMyCirclesQuery(options?: { enabled?: boolean }) {
@@ -232,42 +219,34 @@ export function useMyCirclesQuery(options?: { enabled?: boolean }) {
 }
 
 export interface MobileHomeSummaryData {
-  upcomingEvents: Array<
-    CalendarEventEntity & {
+  upcomingEvents: (CalendarEventEntity & {
       circleId: string;
       circleName?: string;
       circleAvatarUrl?: string | null;
-    }
-  >;
-  openPolls: Array<
-    GroupPollEntity & {
+    })[];
+  openPolls: (GroupPollEntity & {
       circleId: string;
       circleName?: string;
       circleAvatarUrl?: string | null;
-    }
-  >;
-  activeCalls: Array<
-    CallSessionDetailEntity & {
+    })[];
+  activeCalls: (CallSessionDetailEntity & {
       circleId: string;
       circleName?: string;
       circleAvatarUrl?: string | null;
-    }
-  >;
-  activeWheels: Array<
-    LiveWheelSession & {
+    })[];
+  activeWheels: (LiveWheelSession & {
       circleId: string;
       circleName?: string;
       circleAvatarUrl?: string | null;
-    }
-  >;
-  activeLocations: Array<{
+    })[];
+  activeLocations: {
     id: string;
     circleId: string;
     circleName?: string;
     circleAvatarUrl?: string | null;
     activeCount: number;
     updatedAt: string;
-  }>;
+  }[];
   unreadNotificationCount?: number;
 }
 
@@ -663,11 +642,13 @@ export function useCalendarEventDetailQuery(
       if (!isMounted || !socket) return;
       activeSocket = socket;
       socket.on('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+      socket.on('circle:calendar-event-updated', handleRsvpUpdated);
     });
 
     return () => {
       isMounted = false;
       activeSocket?.off('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+      activeSocket?.off('circle:calendar-event-updated', handleRsvpUpdated);
     };
   }, [circleId, eventId, enabled, queryClient]);
 
@@ -1214,6 +1195,15 @@ export function useChannelMessagesQuery(channelId: string | null, circleId?: str
   };
 }
 
+export type PendingMobileUpload = {
+  folder: 'attachments' | 'moments' | 'avatars';
+  circleId: string;
+  uri: string;
+  fileName: string;
+  contentType: string;
+  fileSize?: number;
+};
+
 export type SendMobileMessageInput =
   | string
   | {
@@ -1225,6 +1215,7 @@ export type SendMobileMessageInput =
       audioDuration?: number;
       replyToId?: string;
       tempId?: string;
+      pendingUpload?: PendingMobileUpload;
     };
 
 export function useSendMessageMutation(channelId: string | null) {
@@ -1234,7 +1225,17 @@ export function useSendMessageMutation(channelId: string | null) {
     mutationFn: async (input: SendMobileMessageInput) => {
       if (!channelId) throw new Error('No channel ID');
       const payload = typeof input === 'string' ? { content: input.trim() } : input;
-      const { tempId, ...cleanPayload } = payload as any;
+      const { tempId, pendingUpload, ...cleanPayload } = payload as any;
+      if (pendingUpload && !cleanPayload.fileUrl) {
+        const uploaded = await uploadMobileMedia({
+          folder: pendingUpload.folder,
+          circleId: pendingUpload.circleId,
+          uri: pendingUpload.uri,
+          fileName: pendingUpload.fileName,
+          contentType: pendingUpload.contentType,
+        });
+        cleanPayload.fileUrl = uploaded.publicUrl;
+      }
       const res = await mobileApiRequest<any>(`/channels/${channelId}/messages`, {
         method: 'POST',
         body: JSON.stringify(cleanPayload),
@@ -1249,39 +1250,33 @@ export function useSendMessageMutation(channelId: string | null) {
           ? input.tempId
           : `temp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
 
-      const optimisticMsg: MessageEntity = {
+      const optimisticMsg: MessageEntity & { pendingUpload?: PendingMobileUpload } = {
         id: tempId,
         tempId,
         channelId,
         memberId: 'optimistic_me',
         type: typeof input === 'object' && input.type ? input.type : MessageType.TEXT,
         content: typeof input === 'string' ? input.trim() : input.content?.trim() || null,
-        fileUrl: typeof input === 'object' ? input.fileUrl : null,
-        fileName: typeof input === 'object' ? input.fileName : null,
-        fileSize: typeof input === 'object' ? input.fileSize : null,
+        fileUrl:
+          typeof input === 'object'
+            ? (input.fileUrl ?? input.pendingUpload?.uri ?? null)
+            : null,
+        fileName: typeof input === 'object' ? (input.fileName ?? input.pendingUpload?.fileName ?? null) : null,
+        fileSize: typeof input === 'object' ? (input.fileSize ?? input.pendingUpload?.fileSize ?? null) : null,
         audioDuration: typeof input === 'object' ? (input.audioDuration ?? null) : null,
         replyToId: typeof input === 'object' ? input.replyToId : null,
         sentAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         status: 'SENDING',
+        ...(typeof input === 'object' && input.pendingUpload ? { pendingUpload: input.pendingUpload } : {}),
       };
 
       queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
         ['messages', 'channel', channelId],
-        (oldData) => {
-          if (!oldData || oldData.pages.length === 0) {
-            return {
-              pageParams: [null],
-              pages: [{ messages: [optimisticMsg], nextCursor: null, hasMore: false }],
-            };
-          }
-          const updatedPages = [...oldData.pages];
-          updatedPages[0] = {
-            ...updatedPages[0],
-            messages: deduplicateMessages([...updatedPages[0].messages, optimisticMsg]),
-          };
-          return { ...oldData, pages: updatedPages };
-        },
+        (oldData) =>
+          upsertOptimisticChatMessage(oldData, optimisticMsg, tempId, deduplicateMessages) as
+            | InfiniteData<CursorPaginatedMessages>
+            | undefined,
       );
 
       return { tempId };
@@ -1359,12 +1354,14 @@ export function useSendMessageMutation(channelId: string | null) {
       const activeTempId = context?.tempId;
       if (channelId && isNetworkOrOfflineError(err)) {
         const rawPayload = typeof input === 'string' ? { content: input.trim() } : input;
-        const { tempId: _ignored, ...cleanPayload } = (rawPayload ?? {}) as Record<string, unknown>;
-        void enqueueOfflineMutation({
-          kind: 'chat_message',
-          channelId,
-          payload: cleanPayload,
-        }).catch(() => {});
+        const { tempId: _ignored, pendingUpload, ...cleanPayload } = (rawPayload ?? {}) as Record<string, unknown>;
+        if (!pendingUpload) {
+          void enqueueOfflineMutation({
+            kind: 'chat_message',
+            channelId,
+            payload: cleanPayload,
+          }).catch(() => {});
+        }
       }
       if (channelId && activeTempId) {
         queryClient.setQueryData<InfiniteData<CursorPaginatedMessages>>(
@@ -1482,7 +1479,6 @@ export function useReactMomentMutation() {
   });
 }
 
-
 export function useRetryMomentProcessingMutation() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -1513,7 +1509,6 @@ export function useCreateMomentMutation() {
   });
 }
 
-
 export function useDeleteMomentMutation() {
   const queryClient = useQueryClient();
 
@@ -1528,17 +1523,17 @@ export function useDeleteMomentMutation() {
   });
 }
 
-
 /**
  * Hook to manage real-time typing indicators in mobile channel chat.
  */
 export function useMobileChannelTyping(channelId: string | null) {
-  const [typingUsers, setTypingUsers] = useState<Array<{ userId: string; userName: string }>>([]);
+  const [typingUsers, setTypingUsers] = useState<{ userId: string; userName: string }[]>([]);
   const typingTimeoutsRef = useRef<Map<string, any>>(new Map());
   const myTypingTimerRef = useRef<any>(null);
 
   useEffect(() => {
     if (!channelId) return;
+    const typingTimeouts = typingTimeoutsRef.current;
     let unsubscribed = false;
     let attachedSocket: Awaited<ReturnType<typeof getMobileSocket>> = null;
     let attachedHandler: ((data: any) => void) | null = null;
@@ -1557,7 +1552,7 @@ export function useMobileChannelTyping(channelId: string | null) {
         const { userId, isTyping, userName } = data;
         const resolvedName =
           userName || useLanguageStore.getState().t.chat.defaultMemberName;
-        const timeouts = typingTimeoutsRef.current;
+        const timeouts = typingTimeouts;
 
         if (isTyping) {
           if (timeouts.has(userId)) {
@@ -1594,8 +1589,8 @@ export function useMobileChannelTyping(channelId: string | null) {
       if (attachedSocket && attachedHandler) {
         attachedSocket.off('chat:user-typing', attachedHandler);
       }
-      typingTimeoutsRef.current.forEach((t) => clearTimeout(t));
-      typingTimeoutsRef.current.clear();
+      typingTimeouts.forEach((t) => clearTimeout(t));
+      typingTimeouts.clear();
     };
   }, [channelId]);
 
@@ -1628,27 +1623,6 @@ export function useReplyMomentMutation() {
     mutationFn: momentApi.reply,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['messages'] });
-    },
-  });
-}
-
-export function useCreateReportMutation(circleId: string | null) {
-  return useMutation({
-    mutationFn: async (payload: {
-      targetType?: 'CIRCLE' | 'USER';
-      targetUserId?: string | null;
-      reason: string;
-      details?: string | null;
-    }) => {
-      if (!circleId) throw new Error('No circle ID');
-      const res = await mobileApiRequest<{ success: boolean; message?: string; data?: { id: string } }>(
-        `/circles/${circleId}/reports`,
-        {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        },
-      );
-      return res.data;
     },
   });
 }
@@ -1765,5 +1739,4 @@ export function useCircleMembershipRealtime(options?: {
     };
   }, [queryClient]);
 }
-
 

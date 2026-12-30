@@ -1,7 +1,7 @@
 import { isMediaHubAccessError } from '@circle/shared';
 import { useAuth } from '../context/AuthContext';
 import { useEffect } from 'react';
-import { getSocket } from '../lib/socket';
+import { getSocket, subscribeSocketConnection } from '../lib/socket';
 import {
   removeRecalledMedia,
   mediaHubSearchParams,
@@ -22,9 +22,6 @@ import {
   LiveWheelSession,
   LiveSpinWheelInput,
   UpdateLiveWheelSettingsInput,
-  WheelFolderEntity,
-  CreateWheelFolderInput,
-  UpdateWheelFolderInput,
   SpinWheelResult,
   AnonymousPostEntity,
   AnonymousPostReactionResult,
@@ -401,95 +398,6 @@ export function useDeleteAllWheelsMutation(circleId: string) {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
-    },
-  });
-}
-
-export function useWheelFoldersQuery(circleId: string | null) {
-  return useQuery({
-    queryKey: TOOLS_KEYS.wheelFolders(circleId || ''),
-    queryFn: async () => {
-      if (!circleId) return [];
-      const res = await apiRequest<WheelFolderEntity[]>(
-        `/circles/${circleId}/wheels/folders`,
-      );
-      return res.data;
-    },
-    enabled: !!circleId,
-  });
-}
-
-export function useCreateWheelFolderMutation(circleId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: CreateWheelFolderInput) => {
-      const res = await apiRequest<WheelFolderEntity>(
-        `/circles/${circleId}/wheels/folders`,
-        {
-          method: 'POST',
-          body: JSON.stringify(input),
-        },
-      );
-      return res.data;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
-    },
-  });
-}
-
-export function useRestoreWheelFolderMutation(circleId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (folderId: string) => {
-      const res = await apiRequest<DecisionWheelEntity[]>(
-        `/circles/${circleId}/wheels/folders/${folderId}/restore`,
-        {
-          method: 'POST',
-        },
-      );
-      return res.data;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheels(circleId) });
-      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
-    },
-  });
-}
-
-export function useDeleteWheelFolderMutation(circleId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (folderId: string) => {
-      const res = await apiRequest<{ success: boolean }>(
-        `/circles/${circleId}/wheels/folders/${folderId}`,
-        {
-          method: 'DELETE',
-        },
-      );
-      return res.data;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
-    },
-  });
-}
-
-export function useUpdateWheelFolderMutation(circleId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ folderId, input }: { folderId: string; input: UpdateWheelFolderInput }) => {
-      const res = await apiRequest<WheelFolderEntity>(
-        `/circles/${circleId}/wheels/folders/${folderId}`,
-        {
-          method: 'PUT',
-          body: JSON.stringify(input),
-        },
-      );
-      return res.data;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: TOOLS_KEYS.wheelFolders(circleId) });
     },
   });
 }
@@ -953,13 +861,13 @@ export function useCalendarEventDetailQuery(
 
   useEffect(() => {
     if (!circleId || !eventId || !enabled) return;
-    const socket = getSocket();
-    if (!socket) return;
 
-    const handleRsvpUpdated = (payload: { circleId?: string; eventId?: string }) => {
+    let attachedSocket: ReturnType<typeof getSocket> = null;
+
+    const handleCalendarSync = (payload: { circleId?: string; eventId?: string }) => {
       if (
-        (!payload.circleId || payload.circleId === circleId) &&
-        (!payload.eventId || payload.eventId === eventId)
+        (!payload?.circleId || payload.circleId === circleId) &&
+        (!payload?.eventId || payload.eventId === eventId)
       ) {
         void queryClient.invalidateQueries({
           queryKey: TOOLS_KEYS.calendarEventDetail(circleId, eventId),
@@ -967,9 +875,29 @@ export function useCalendarEventDetailQuery(
       }
     };
 
-    socket.on('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+    const attach = () => {
+      const next = getSocket();
+      if (!next || next === attachedSocket) return;
+      if (attachedSocket) {
+        attachedSocket.off('circle:calendar-event-rsvp-updated', handleCalendarSync);
+        attachedSocket.off('circle:calendar-event-updated', handleCalendarSync);
+      }
+      attachedSocket = next;
+      attachedSocket.on('circle:calendar-event-rsvp-updated', handleCalendarSync);
+      attachedSocket.on('circle:calendar-event-updated', handleCalendarSync);
+    };
+
+    attach();
+    const unsubscribe = subscribeSocketConnection((connected) => {
+      if (connected) attach();
+    });
+
     return () => {
-      socket.off('circle:calendar-event-rsvp-updated', handleRsvpUpdated);
+      unsubscribe();
+      if (attachedSocket) {
+        attachedSocket.off('circle:calendar-event-rsvp-updated', handleCalendarSync);
+        attachedSocket.off('circle:calendar-event-updated', handleCalendarSync);
+      }
     };
   }, [circleId, eventId, enabled, queryClient]);
 
@@ -1028,34 +956,39 @@ export function useRespondEventRsvpMutation(circleId: string) {
 
       const patchEvent = (ev: CalendarEventEntity): CalendarEventEntity => {
         if (ev.id !== eventId || !user?.id) return ev;
+        const nowIso = new Date().toISOString();
         const existingRsvps = ev.rsvps ? [...ev.rsvps] : [];
         const matchIdx = existingRsvps.findIndex(
           (r: any) =>
-            (r.member?.userId === user.id || r.userId === user.id) &&
-            (occurrenceDate ? r.occurrenceDate === occurrenceDate : !r.occurrenceDate),
+            (r.userId === user.id || r.user?.id === user.id || r.member?.userId === user.id) &&
+            (occurrenceDate ? r.occurrenceDate === occurrenceDate || !r.occurrenceDate : !r.occurrenceDate),
         );
         if (matchIdx >= 0) {
-          existingRsvps[matchIdx] = { ...existingRsvps[matchIdx], status };
+          existingRsvps[matchIdx] = {
+            ...existingRsvps[matchIdx],
+            userId: existingRsvps[matchIdx].userId || user.id,
+            status,
+            updatedAt: nowIso,
+            ...(occurrenceDate ? { occurrenceDate } : {}),
+          };
         } else {
           existingRsvps.push({
             id: `optimistic_rsvp_${user.id}`,
             eventId,
-            memberId: user.id,
+            userId: user.id,
             status,
+            createdAt: nowIso,
+            updatedAt: nowIso,
             ...(occurrenceDate ? { occurrenceDate } : {}),
-            member: {
+            user: {
               id: user.id,
-              userId: user.id,
-              user: {
-                id: user.id,
-                email: user.email,
-                profile: user.profile
-                  ? {
-                      displayName: user.profile.displayName,
-                      avatarUrl: user.profile.avatarUrl,
-                    }
-                  : null,
-              },
+              email: user.email,
+              profile: user.profile
+                ? {
+                    displayName: user.profile.displayName,
+                    avatarUrl: user.profile.avatarUrl,
+                  }
+                : null,
             },
           } as unknown as CalendarEventRsvpEntity);
         }
@@ -1758,7 +1691,9 @@ export function useVotePollMutation(circleId: string) {
                   };
                   return false;
                 }
-              } catch {}
+              } catch {
+                // Malformed content is ignored and the fallback is shown.
+              }
             }
             return true;
           });
@@ -1806,7 +1741,9 @@ export function useClosePollMutation(circleId: string) {
                   };
                   return false;
                 }
-              } catch {}
+              } catch {
+                // Malformed content is ignored and the fallback is shown.
+              }
             }
             return true;
           });

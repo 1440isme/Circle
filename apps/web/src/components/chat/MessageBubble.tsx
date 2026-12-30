@@ -1,8 +1,8 @@
 'use client';
 
+import NextImage from 'next/image';
 import React, { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
-import { createPortal } from 'react-dom';
 import { Avatar } from '../ui/Avatar';
 import {
   Flag,
@@ -12,7 +12,6 @@ import {
   Download,
   Clock,
   Check,
-  AlertCircle,
   Video,
   Phone,
   PhoneCall,
@@ -22,10 +21,9 @@ import {
   Pencil,
   Trash2,
   Ban,
-  EyeOff,
   MoreVertical,
   Copy,
-  X,
+  XCircle,
   Navigation,
   Maximize2,
   Share2,
@@ -47,7 +45,7 @@ const MediaPreviewModal = dynamic(
 import { MessageEntity, MessageType, CalendarEventMessagePayload } from '@circle/types';
 import { CalendarEventChatEmbed } from './CalendarEventChatEmbed';
 import { LiveWheelChatEmbed } from './LiveWheelChatEmbed';
-import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, isHiddenChatEmbedMessage, getRichReplyPreviewData, AS_FILE_FRAGMENT } from '@circle/shared';
+import { PROMINENT_QUICK_EMOJIS, isSpecialSystemMessage, isHiddenChatEmbedMessage, getRichReplyPreviewData, AS_FILE_FRAGMENT, stripEdgeChars } from '@circle/shared';
 import { useCircleAttachment } from '../../hooks/use-circle-attachment';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
@@ -99,8 +97,6 @@ interface MessageBubbleProps {
   onJumpToMessage?: (messageId: string) => void;
   onStartCall?: (callType: 'AUDIO' | 'VIDEO') => void;
 }
-
-const QUICK_EMOJIS = ['👍', '❤️', '😂', '🔥', '🎉'];
 
 const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   message,
@@ -307,7 +303,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   if (isCalendarEvent) {
     try {
       calendarEventData = JSON.parse(message.content!.replace('[CALENDAR_EVENT]:', ''));
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
 
   const isGroupPoll = Boolean(message.content?.startsWith('[GROUP_POLL]:'));
@@ -315,7 +313,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   if (isGroupPoll) {
     try {
       groupPollData = JSON.parse(message.content!.replace('[GROUP_POLL]:', ''));
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
 
   const isPlanningSheet = Boolean(message.content?.startsWith('[PLANNING_SHEET]:'));
@@ -323,7 +323,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   if (isPlanningSheet) {
     try {
       planningSheetData = JSON.parse(message.content!.replace('[PLANNING_SHEET]:', ''));
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
 
   const isLocationPin = Boolean(message.content?.startsWith('[LOCATION_PIN]:'));
@@ -331,7 +333,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   if (isLocationPin) {
     try {
       locationPinData = JSON.parse(message.content!.replace('[LOCATION_PIN]:', ''));
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
 
   const isVoiceMessage = Boolean(
@@ -352,7 +356,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   if (isCallSummary) {
     try {
       callSummaryData = JSON.parse(message.content!.replace('[CALL_SUMMARY]:', ''));
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
 
   const isLiveWheel = Boolean(message.content?.startsWith('[LIVE_WHEEL]:'));
@@ -360,7 +366,9 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
   if (isLiveWheel) {
     try {
       liveWheelData = JSON.parse(message.content!.replace('[LIVE_WHEEL]:', ''));
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   }
 
   const isBorderlessMessage = isLocationPin || isImageMessage || isFileMessage;
@@ -382,7 +390,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
     }
     const match = message.content.match(/(?:https?:\/\/|www\.)[^\s<]+/i);
     if (!match?.[0]) return null;
-    const cleaned = __stripEdgeChars(match[0], ".,;:!?'\"]");
+    const cleaned = stripEdgeChars(match[0], ".,;:!?'\"]");
     return cleaned.startsWith('http') ? cleaned : `https://${cleaned}`;
   }, [
     message.type,
@@ -455,7 +463,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
     return parts.map((part, i) => {
       if (!part) return null;
       if (/^(?:https?:\/\/|www\.)/i.test(part)) {
-        const cleanUrl = __stripEdgeChars(part, ".,;:!?'\"]");
+        const cleanUrl = stripEdgeChars(part, ".,;:!?'\"]");
         const trailing = part.slice(cleanUrl.length);
         const href = cleanUrl.startsWith('http') ? cleanUrl : `https://${cleanUrl}`;
         return (
@@ -686,7 +694,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
               >
                 <Reply className="h-3 w-3 shrink-0 scale-x-[-1] opacity-75" />
                 {preview.thumbnailUrl && replyAttachment.url ? (
-                  <img
+                  <NextImage unoptimized width={24} height={24}
                     src={getOptimizedMediaUrl(replyAttachment.url, { width: 96, quality: 75 }) || replyAttachment.url}
                     alt="preview"
                     loading="lazy"
@@ -854,7 +862,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                 >
                   {linkPreview.image && (
                     <div className="w-full max-h-40 overflow-hidden bg-black/5 dark:bg-white/5">
-                      <img
+                      <NextImage unoptimized width={512} height={512}
                         src={linkPreview.image}
                         alt={linkPreview.title || linkPreview.domain}
                         loading="lazy"
@@ -899,7 +907,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                 onClick={handleOpenPreview}
                 className={`group/img relative max-w-sm overflow-hidden rounded-2xl border border-white/20 dark:border-black/20 shadow-sm hover:opacity-95 transition-opacity block cursor-pointer ${highlightClass}`}
               >
-                <img
+                <NextImage unoptimized width={400} height={400}
                   src={getOptimizedMediaUrl(attachment.url, { width: 400, quality: 80 }) || attachment.url}
                   loading="lazy"
                   decoding="async"
@@ -909,7 +917,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                       e.currentTarget.src = attachment.url;
                     }
                   }}
-                  className="max-h-72 w-auto object-cover rounded-2xl block"
+                  className="max-h-72 h-auto w-auto object-cover rounded-2xl block"
                 />
               </button>
             </div>
@@ -926,7 +934,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                 controls
                 preload="metadata"
                 playsInline
-                className="max-h-72 w-auto max-w-sm rounded-2xl border border-white/20 dark:border-black/20 shadow-sm block"
+                className="h-auto max-h-72 w-auto max-w-sm rounded-2xl border border-white/20 dark:border-black/20 shadow-sm block"
               />
               <button
                 type="button"
@@ -1169,7 +1177,10 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                                 url: imageUrl,
                               });
                               return;
-                            } catch {}
+                            } catch (error) {
+                              // Closing the share sheet is a choice. Other failures fall back to the next step.
+                              if (error instanceof Error && error.name === 'AbortError') return;
+                            }
                           }
                           if (navigator.clipboard) {
                             void navigator.clipboard.writeText(imageUrl);
@@ -1299,10 +1310,11 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                       e.stopPropagation();
                       onRetry?.(message);
                     }}
-                    className="inline-flex items-center text-circle-danger hover:opacity-80 cursor-pointer"
-                    title={t.chat.retryAction}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-circle-danger hover:opacity-80 cursor-pointer"
+                    title={t.common.retry}
                   >
-                    <AlertCircle className="w-3 h-3 text-circle-danger" />
+                    <XCircle className="w-3.5 h-3.5 text-circle-danger" />
+                    <span>{t.common.retry}</span>
                   </button>
                 )}
               </span>
@@ -1363,7 +1375,7 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
         ) : isSenderMe && (message.status === 'SENDING' || message.status === 'FAILED') ? (
           <div className="w-full flex items-center justify-end mt-1 px-1">
             {message.status === 'SENDING' ? (
-              <Clock className="w-3 h-3 text-circle-primary animate-spin" />
+              <Loader2 className="w-3 h-3 text-circle-primary animate-spin" />
             ) : (
               <button
                 type="button"
@@ -1371,8 +1383,11 @@ const MessageBubbleInner: React.FC<MessageBubbleProps> = ({
                   e.stopPropagation();
                   onRetry?.(message);
                 }}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-circle-danger hover:opacity-80 cursor-pointer"
+                title={t.common.retry}
               >
-                <AlertCircle className="w-3 h-3 text-circle-danger" />
+                <XCircle className="w-3.5 h-3.5 text-circle-danger" />
+                <span>{t.common.retry}</span>
               </button>
             )}
           </div>
@@ -1440,10 +1455,3 @@ function areMessageBubblePropsEqual(
 }
 
 export const MessageBubble = React.memo(MessageBubbleInner, areMessageBubblePropsEqual);
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
-}

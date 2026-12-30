@@ -1,3 +1,4 @@
+import type { JwtSignOptions } from '@nestjs/jwt';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
@@ -20,7 +21,7 @@ import { requireJwtSecret } from '../../common/config/security.config';
       useFactory: (configService: ConfigService) => ({
         secret: requireJwtSecret(configService, 'JWT_ACCESS_SECRET'),
         signOptions: {
-          expiresIn: configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '15m',
+          expiresIn: configService.get<JwtSignOptions['expiresIn']>('JWT_ACCESS_EXPIRES_IN') || '15m',
         },
       }),
     }),

@@ -159,7 +159,7 @@ export const MobilePollVotersSheet: React.FC<{
     }
 
     return { filterTabs: tabs, customItems: items };
-  }, [poll, circleMembers, t.collab.memberDefault, t.collab.pollNotVotedYet]);
+  }, [poll, circleMembers, t.collab.pollNotVotedYet, t.collab.pollAllMembersVoted, t.collab.memberDefault]);
 
   return (
     <MobileReactionListModal

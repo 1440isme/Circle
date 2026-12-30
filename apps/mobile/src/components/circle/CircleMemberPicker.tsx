@@ -1,11 +1,10 @@
 import { circleMemberPickerStyleDefs } from './circle-member-picker.styles';
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   View,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
-  Platform,
   ActivityIndicator,
 } from 'react-native';
 import { Avatar } from '../ui/Avatar';
@@ -116,7 +115,9 @@ export function CircleMemberPicker({
       if (raw) {
         try {
           list = JSON.parse(raw);
-        } catch {}
+        } catch {
+          // Malformed content is ignored and the fallback is shown.
+        }
       }
       const updated = [targetUser, ...list.filter((u) => u.id !== targetUser.id)].slice(0, 8);
       void setStorageItem(getRecentSearchesKey(user?.id), JSON.stringify(updated));

@@ -1,3 +1,4 @@
+import { useEffectEvent } from 'react';
 import { MobileSearchInput } from '../common/MobileSearchInput';
 import {
   createFailedUploadBatch,
@@ -8,7 +9,7 @@ import {
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
 import { MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
 import { useQueryClient } from '@tanstack/react-query';
-import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, loadVisibleMediaHubPages, mediaHubDateBounds, mediaHubExtension, mediaHubKind, type MediaHubFileType, locales, getUiExt } from '@circle/shared';
+import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, loadVisibleMediaHubPages, mediaHubDateBounds, mediaHubExtension, mediaHubKind, type MediaHubFileType, getUiExt } from '@circle/shared';
 import { MomentVideoPlayer } from '../moment/MomentVideoPlayer';
 import { MobileMediaPreview, mobilePreviewActionStyle } from '../ui/MobileMediaPreview';
 import { MobilePreviewSave, savePreviewFile, savePreviewPhotos } from '../ui/MobilePreviewAttachment';
@@ -29,7 +30,6 @@ import {
   Modal,
   FlatList,
   useWindowDimensions,
-  KeyboardAvoidingView,
   Platform,
   Linking,
   Alert,
@@ -716,6 +716,8 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     return selectedAlbumSenderId !== 'ALL' || Boolean(albumDateFrom) || Boolean(albumDateTo);
   }, [selectedAlbumSenderId, albumDateFrom, albumDateTo]);
 
+  const onLoadAlbumsRequested = useEffectEvent((...args: Parameters<typeof loadAlbums>) => loadAlbums(...args));
+
   useEffect(() => {
     if (onRegisterBack) {
       if (hubMenu) {
@@ -766,7 +768,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
           setIsSelectionMode(false);
           setSelectedPhotoIds(new Set());
           setSelectedAlbum(null);
-          void loadAlbums();
+          void onLoadAlbumsRequested();
           return true;
         });
       } else {
@@ -980,7 +982,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
   };
 
   useEffect(() => {
-    void loadAlbums();
+    void onLoadAlbumsRequested();
   }, [circleId]);
 
 
@@ -1459,7 +1461,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     onChangeSearchQuery: (val: string) => void;
     selectedSenderId: string;
     onSelectSenderId: (id: string) => void;
-    senders: Array<{ id: string; name: string; avatarUrl?: string | null }>;
+    senders: { id: string; name: string; avatarUrl?: string | null }[];
   }) => (
     <ScrollView showsVerticalScrollIndicator={false}>
       <Text style={[styles.filterSectionTitle, { color: colors.subtle, marginBottom: 8 }]}>
@@ -1554,7 +1556,7 @@ export const MobileAlbumsView: React.FC<MobileAlbumsViewProps> = ({ circleId, on
     onClose: () => void;
     onReset: () => void;
     onApply: () => void;
-    tabs: Array<{ key: string; label: string; icon: any; hasFilter: boolean }>;
+    tabs: { key: string; label: string; icon: any; hasFilter: boolean }[];
     activeTabKey: string;
     onSelectTab: (key: any) => void;
     body: any;

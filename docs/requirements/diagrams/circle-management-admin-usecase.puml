@@ -1,0 +1,68 @@
+@startuml circle-management-admin-usecase
+left to right direction
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam nodesep 22
+skinparam ranksep 75
+
+actor "User" as User
+actor "Circle Member" as Member
+actor "Circle Owner" as Owner
+
+User <|-- Member
+Member <|-- Owner
+
+actor "System Admin" as SysAdmin
+
+rectangle "Hệ thống CIRCLE — Không gian Circle, An toàn & Quản trị" {
+  package "Kết nối & Quản trị Circle" {
+    usecase "UC13: Rời khỏi Circle" as UC13
+    usecase "UC12: Chuyển quyền sở hữu Circle" as UC12
+    usecase "UC14: Giải tán Circle" as UC14
+    usecase "UC11: Cập nhật thông tin &\nthiết lập Circle" as UC11
+    usecase "UC10: Duyệt yêu cầu &\nquản lý thành viên" as UC10
+    usecase "UC08: Mời thành viên vào Circle" as UC08
+    usecase "UC06: Tìm người dùng &\ngợi ý từ Circle chung" as UC06
+    usecase "UC07: Tạo Circle mới" as UC07
+    usecase "UC09: Tham gia Circle" as UC09
+  }
+
+  package "Thông báo, An toàn & Hỗ trợ" {
+    usecase "UC27: Quản lý thông báo" as UC27
+    usecase "UC28: Báo cáo vi phạm" as UC28
+    usecase "UC29: Gửi & theo dõi\nyêu cầu hỗ trợ" as UC29
+  }
+
+  package "Quản trị Hệ thống (/admin)" {
+    usecase "UC30: Xem Dashboard &\nthống kê tăng trưởng" as UC30
+    usecase "UC31: Quản lý người dùng &\ndanh bạ Circle" as UC31
+    usecase "UC32: Kiểm duyệt báo cáo\n& Audit Log" as UC32
+    usecase "UC33: Phản hồi yêu cầu hỗ trợ" as UC33
+  }
+}
+
+User -- UC06
+User -- UC07
+User -- UC09
+User -- UC27
+User -- UC28
+User -- UC29
+
+Member -- UC08
+Member -- UC11
+Member -- UC13
+
+Owner -- UC10
+Owner -- UC11
+Owner -- UC12
+Owner -- UC14
+
+UC13 .left.> UC12 : <<include>>\n(nếu là Owner)
+
+UC30 -- SysAdmin
+UC31 -- SysAdmin
+UC32 -- SysAdmin
+UC33 -- SysAdmin
+
+UC11 -[hidden]down- UC30
+@enduml

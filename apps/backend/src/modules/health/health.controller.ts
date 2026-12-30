@@ -11,6 +11,13 @@ export class HealthController {
     private readonly redis: RedisService,
   ) {}
 
+  /** Tells the container runtime that the process answers. A Redis outage must not restart it. */
+  @Public()
+  @Get('live')
+  live() {
+    return { status: 'ok' };
+  }
+
   @Public()
   @Get()
   async check(@Res() res: Response) {
@@ -33,7 +40,7 @@ export class HealthController {
       redis = 'down';
     }
 
-    const healthy = database === 'up';
+    const healthy = database === 'up' && redis === 'up';
     return res.status(healthy ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE).json({
       status: healthy ? 'ok' : 'degraded',
       database,

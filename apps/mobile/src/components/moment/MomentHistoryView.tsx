@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   View,
   StyleSheet,
@@ -683,7 +683,9 @@ export const MomentHistoryView: React.FC<MomentHistoryViewProps> = ({
         const cluster = clusters.find((item) => item.id === data.id);
         if (cluster) selectMapCluster(cluster);
       }
-    } catch {}
+    } catch {
+      // Malformed content is ignored and the fallback is shown.
+    }
   };
 
   // Calculate 7-column calendar day cell size dynamically from screenWidth

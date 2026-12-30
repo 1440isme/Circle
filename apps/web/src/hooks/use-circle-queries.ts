@@ -6,9 +6,6 @@ import {
   CreateCircleInput,
   UpdateCircleInput,
   JoinCircleInput,
-  CreateInviteInput,
-  ReviewJoinRequestInput,
-  AddMembersInput,
 } from '@circle/shared';
 import {
   CircleDetailResponse,
@@ -16,7 +13,6 @@ import {
   CircleInvitePreview,
   CircleMemberEntity,
   CircleJoinRequestEntity,
-  SelectableFriendItem,
   MemberRole,
 } from '@circle/types';
 import { useCircleStore } from '../stores/circle.store';
@@ -25,7 +21,6 @@ export const CIRCLE_KEYS = {
   all: ['circles'] as const,
   lists: () => [...CIRCLE_KEYS.all, 'list'] as const,
   detail: (idOrHandle: string) => [...CIRCLE_KEYS.all, 'detail', idOrHandle] as const,
-  friends: () => [...CIRCLE_KEYS.all, 'friends', 'selectable'] as const,
   members: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'members'] as const,
   joinRequests: (circleId: string) => [...CIRCLE_KEYS.all, circleId, 'join-requests'] as const,
 };
@@ -36,18 +31,6 @@ export interface CircleListItem extends CircleEntity {
   memberCount: number;
   channels: Array<{ id: string; name: string; type: string; topic: string | null }>;
 }
-
-export function useSelectableFriendsQuery() {
-  return useQuery({
-    queryKey: CIRCLE_KEYS.friends(),
-    queryFn: async () => {
-      const res = await apiRequest<SelectableFriendItem[]>('/circles/friends/selectable');
-      return res.data;
-    },
-    staleTime: 1000 * 60 * 5, // 5 minutes
-  });
-}
-
 
 export function useMyCirclesQuery() {
   return useQuery({
@@ -297,7 +280,6 @@ export function useAddCircleMembersMutation(circleId: string) {
       void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.members(circleId) });
       void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.detail(circleId) });
       void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
-      void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.friends() });
     },
   });
 }
@@ -321,21 +303,6 @@ export function useDeleteCircleMutation(circleId: string) {
       void queryClient.invalidateQueries({ queryKey: CIRCLE_KEYS.lists() });
       useCircleStore.getState().setActiveCircle(null);
       useCircleStore.getState().setManageModalOpen(false);
-    },
-  });
-}
-
-export function useCreateReportMutation(circleId: string) {
-  return useMutation({
-    mutationFn: async (payload: { targetType?: 'CIRCLE' | 'USER'; targetUserId?: string | null; reason: string; details?: string | null }) => {
-      const res = await apiRequest<{ success: boolean; message?: string; data?: { id: string } }>(
-        `/circles/${circleId}/reports`,
-        {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        },
-      );
-      return res.data;
     },
   });
 }

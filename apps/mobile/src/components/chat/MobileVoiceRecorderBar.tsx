@@ -4,10 +4,10 @@ import {
   useAudioRecorder,
   useAudioRecorderState,
   RecordingPresets,
-  setAudioModeAsync,
 } from 'expo-audio';
 import { Send, Square, Trash2 } from 'lucide-react-native';
 import { Text } from '../ui/UserTypography';
+import { setMessageAudioMode } from '../../services/audio-mode.service';
 import { MOBILE_PALETTE } from '../../constants/theme';
 import { formatMobileVoiceDuration } from './MobileVoiceMessagePlayer';
 
@@ -72,10 +72,7 @@ export const MobileVoiceRecorderBar: React.FC<MobileVoiceRecorderBarProps> = Rea
         if (audioRecorder.isRecording) {
           await audioRecorder.stop();
         }
-        await setAudioModeAsync({
-          allowsRecording: false,
-          playsInSilentMode: true,
-        }).catch(() => {});
+        await setMessageAudioMode(false);
 
         const recordedUri = audioRecorder.uri;
 
@@ -108,15 +105,17 @@ export const MobileVoiceRecorderBar: React.FC<MobileVoiceRecorderBarProps> = Rea
   );
 
   // Start recording immediately on mount; clean up on unmount or channel change
+  const onRecordError = React.useEffectEvent(() => {
+    onNotice(t.chat.voiceRecordError, 'error');
+    onCancel();
+  });
+
   useEffect(() => {
     let cancelled = false;
 
     void (async () => {
       try {
-        await setAudioModeAsync({
-          allowsRecording: true,
-          playsInSilentMode: true,
-        });
+        await setMessageAudioMode(true);
         if (cancelled) return;
         await audioRecorder.prepareToRecordAsync();
         if (cancelled) return;
@@ -125,10 +124,9 @@ export const MobileVoiceRecorderBar: React.FC<MobileVoiceRecorderBarProps> = Rea
         setRecordingBars(DEFAULT_MOBILE_WAVE);
         audioRecorder.record();
       } catch {
-        await setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+        await setMessageAudioMode(false);
         if (!cancelled) {
-          onNotice(t.chat.voiceRecordError, 'error');
-          onCancel();
+          onRecordError();
         }
       }
     })();
@@ -138,9 +136,9 @@ export const MobileVoiceRecorderBar: React.FC<MobileVoiceRecorderBarProps> = Rea
       if (audioRecorder.isRecording) {
         audioRecorder.stop().catch(() => {});
       }
-      setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true }).catch(() => {});
+      void setMessageAudioMode(false);
     };
-  }, [channelId]);
+  }, [channelId, audioRecorder]);
 
   // Update live metering bars and enforce 5-minute voice cap while recording
   useEffect(() => {

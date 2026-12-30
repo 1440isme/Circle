@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'expo-router';
 import { MobileNotificationCenterModal } from '../src/components/notifications/MobileNotificationCenterModal';
 import { getUnreadCountApi } from '../src/services/notifications.service';

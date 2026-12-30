@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { CircleEntity } from '@circle/types';
+import { CallSessionDetailEntity, CircleEntity } from '@circle/types';
 import { mergeActiveCircle } from '@/lib/circle-sync';
 
 interface CircleState {
@@ -14,8 +14,11 @@ interface CircleState {
   isManageModalOpen: boolean;
   isMobileDrawerOpen: boolean;
   manageActiveTab: 'chatInfo' | 'members' | 'privacySupport' | 'circleSettings' | 'supportReports' | 'requests';
-  activeCallStageSession: any | null;
-  setActiveCallStageSession: (session: any | null) => void;
+  activeCallStageSession: CallSessionDetailEntity | null;
+  /** Opens the call full size, or closes it with null. */
+  setActiveCallStageSession: (session: CallSessionDetailEntity | null) => void;
+  isCallMinimized: boolean;
+  setCallMinimized: (minimized: boolean) => void;
   setActiveCircleId: (id: string | null) => void;
   setActiveCircle: (circle: CircleEntity | null) => void;
   setActiveCircleView: (view: string) => void;
@@ -65,7 +68,9 @@ export const useCircleStore = create<CircleState>()(
   activeCircleView: 'chat',
   activeChannelId: null,
   activeCallStageSession: null,
-  setActiveCallStageSession: (session) => set({ activeCallStageSession: session }),
+  setActiveCallStageSession: (session) => set({ activeCallStageSession: session, isCallMinimized: false }),
+  isCallMinimized: false,
+  setCallMinimized: (minimized) => set({ isCallMinimized: minimized }),
   isAddCircleModalOpen: false,
   isCreateModalOpen: false,
   isJoinModalOpen: false,
@@ -116,7 +121,8 @@ export const useCircleStore = create<CircleState>()(
         activeCircleId: mergedCircle.id,
         activeCircleView: state.activeCircleId === mergedCircle.id ? state.activeCircleView : 'chat',
         activeChannelId: defaultChannelId,
-        isMobileDrawerOpen: false,
+        // A data refresh of the same Circle must not close a drawer the member just opened.
+        isMobileDrawerOpen: state.activeCircleId === mergedCircle.id && state.isMobileDrawerOpen,
       };
     });
   },

@@ -1,14 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  Calendar,
   Clock,
   CalendarDays,
   MapPin,
   Navigation,
-  Plus,
   ChevronRight,
   ChevronDown,
   ChevronUp,
@@ -16,8 +14,6 @@ import {
   Video,
   Phone,
   PhoneCall,
-  ShieldCheck,
-  UserCheck,
   UserPlus,
   Users,
   Settings,
@@ -42,10 +38,10 @@ import {
 import { useCirclePresence } from '../../hooks/use-circle-presence';
 import {
   useActiveCallQuery,
+  getCallStartError,
   useInitiateCallMutation,
-  useJoinCallMutation,
 } from '../../hooks/use-call-queries';
-import { MemberRole, CallType, CallStatus } from '@circle/types';
+import { MemberRole, CallType } from '@circle/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { getSocket } from '../../lib/socket';
 import { Avatar } from '../ui/Avatar';
@@ -57,9 +53,9 @@ export const PresenceRail: React.FC = () => {
   const locale = useLanguageStore((s) => s.locale);
   const activeCircle = useCircleStore((s) => s.activeCircle);
   const setManageModalOpen = useCircleStore((s) => s.setManageModalOpen);
+  const currentCallId = useCircleStore((s) => s.activeCallStageSession?.id);
   const setActiveCallStageSession = useCircleStore((s) => s.setActiveCallStageSession);
   const setActiveCircleView = useCircleStore((s) => s.setActiveCircleView);
-  const activeCircleView = useCircleStore((s) => s.activeCircleView);
   const setTargetCalendarEvent = useCircleStore((s) => s.setTargetCalendarEvent);
   const resetCalendarView = useCircleStore((s) => s.resetCalendarView);
   const setTargetLocationCoords = useCircleStore((s) => s.setTargetLocationCoords);
@@ -79,7 +75,6 @@ export const PresenceRail: React.FC = () => {
 
   const { data: activeCall } = useActiveCallQuery(gatedCircleId, { enabled: isRailVisible });
   const initiateCallMutation = useInitiateCallMutation();
-  const joinCallMutation = useJoinCallMutation();
   const { data: calendarEvents = [] } = useUpcomingCalendarEventsQuery(
     gatedCircleId,
     { enabled: isRailVisible },
@@ -144,25 +139,23 @@ export const PresenceRail: React.FC = () => {
       .slice(0, 4);
   }, [calendarEvents]);
 
+  const [callError, setCallError] = useState<string | null>(null);
   const handleStartCall = async (type: CallType) => {
     if (!activeCircle) return;
+    setCallError(null);
     try {
-      const res = await initiateCallMutation.mutateAsync({
+      const { callSession } = await initiateCallMutation.mutateAsync({
         circleId: activeCircle.id,
         callType: type,
       });
-      const session = (res as any)?.callSession || res;
-      if (session) {
-        setActiveCallStageSession(session);
-      }
-    } catch (err) {
-      console.warn('Failed to initiate call from PresenceRail:', err);
+      setActiveCallStageSession(callSession);
+    } catch (error) {
+      setCallError(getCallStartError(error, t));
     }
   };
 
   const handleJoinActiveCall = () => {
     if (!activeCall) return;
-    joinCallMutation.mutate({ callSessionId: activeCall.id, circleId: activeCircle?.id });
     setActiveCallStageSession(activeCall);
   };
 
@@ -217,9 +210,6 @@ export const PresenceRail: React.FC = () => {
     gatedCircleId,
     isRailVisible && isOwner,
   );
-
-  const displayName = user?.profile?.displayName || user?.email?.split('@')[0] || t.auth.guest;
-  const roleLabel = user?.globalRole === 'ADMIN' ? t.auth.admin : t.auth.member;
 
   if (!activeCircle) {
     return null;
@@ -436,7 +426,7 @@ export const PresenceRail: React.FC = () => {
               className="flex w-full items-center justify-center gap-2 rounded-lg bg-circle-primary hover:bg-circle-primary/90 active:scale-98 text-circle-charcoal dark:text-circle-dark-canvas py-2 px-3 text-xs font-bold transition-all shadow-md shadow-circle-primary/20"
             >
               <PhoneCall className="h-3.5 w-3.5 animate-pulse" />
-              <span>{t.calls.joinCall}</span>
+              <span>{activeCall?.id === currentCallId ? t.calls.expandCall : t.calls.joinCall}</span>
             </button>
           </div>
         ) : (
@@ -462,6 +452,7 @@ export const PresenceRail: React.FC = () => {
                 <span>{t.calls.startVideoCall}</span>
               </button>
             </div>
+            {callError && <p role="alert" className="mt-2 px-1 text-xs text-circle-danger dark:text-circle-dark-danger">{callError}</p>}
           </div>
         )}
       </div>

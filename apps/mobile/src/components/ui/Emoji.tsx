@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Image as RNImage, View, StyleSheet } from 'react-native';
+import { Image as RNImage, View } from 'react-native';
 import { Text } from './UserTypography';
 
 export function emojiToCodePoint(str: string): string {

@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { CircleEntity } from '@circle/types';
+import type { CallSessionDetailEntity, CircleEntity } from '@circle/types';
 
 export type CircleManageTab =
   | 'menu'
@@ -22,6 +22,12 @@ interface CircleState {
   entryRedirectConsumed: boolean;
   typingIndicatorByCircleId: Record<string, boolean>;
   callsMutedByCircleId: Record<string, boolean>;
+  /** The call this member is in. It outlives the screen that started it. */
+  activeCallSession: CallSessionDetailEntity | null;
+  isCallMinimized: boolean;
+  /** Opens the call at full size, or closes it with null. */
+  setActiveCallSession: (session: CallSessionDetailEntity | null) => void;
+  setCallMinimized: (minimized: boolean) => void;
   setActiveCircleId: (id: string | null) => void;
   setActiveCircle: (circle: CircleEntity | null) => void;
   setCreateModalVisible: (open: boolean) => void;
@@ -54,6 +60,10 @@ export const useCircleStore = create<CircleState>((set) => ({
   entryRedirectConsumed: false,
   typingIndicatorByCircleId: {},
   callsMutedByCircleId: {},
+  activeCallSession: null,
+  isCallMinimized: false,
+  setActiveCallSession: (session) => set({ activeCallSession: session, isCallMinimized: false }),
+  setCallMinimized: (minimized) => set({ isCallMinimized: minimized }),
   setActiveCircleId: (id) => set({ activeCircleId: id }),
   setActiveCircle: (circle) =>
     set({

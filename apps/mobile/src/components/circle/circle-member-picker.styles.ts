@@ -1,4 +1,4 @@
-import { Platform, StyleSheet } from 'react-native';
+import { Platform } from 'react-native';
 
 export const circleMemberPickerStyleDefs = {
   friendSectionHeader: { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 6 },
@@ -24,5 +24,3 @@ export const circleMemberPickerStyleDefs = {
   recentClearText: { fontSize: 11, fontWeight: '600' as const },
   removeRecentBtn: { padding: 4 },
 };
-
-export const circleMemberPickerStyles = StyleSheet.create(circleMemberPickerStyleDefs);

@@ -1,13 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
-import { MobilePill, MobilePillGroup, MobilePillSegment } from '../common/MobilePill';
+import { MobilePill } from '../common/MobilePill';
 import { useAuthStore } from '../../stores/auth.store';
 import { useCircleStore } from '../../stores/circle.store';
 import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
 import { useThemeStore } from '../../stores/theme.store';
 import { CircleColors } from '../../constants/theme';
 import { useLanguageStore } from '../../stores/language.store';
-import { MobileActionChoiceModal } from '../ui/MobileActionChoiceModal';
 import { MobileUtilityHeader, MobileUtilityIconButton } from '../common/MobileUtilityHeader';
 import { MobileUtilitySheetModal, useSheetKeyboardAutoScroll } from '../common/MobileUtilitySheetModal';
 import { MobileCreateEventModal } from '../chat/MobileCreateEventModal';
@@ -38,10 +37,8 @@ import {
   ScrollView,
   FlatList,
   ActivityIndicator,
-  Modal,
   Alert,
   Linking,
-  KeyboardAvoidingView,
   Platform,
   Keyboard,
   Animated,
@@ -52,15 +49,13 @@ import { Text, TextInput } from '../ui/UserTypography';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
-  Calendar as CalendarIcon,
-  ArrowLeft,
+
   Plus,
   Minus,
   Clock,
   MapPin,
   Trash2,
   Pencil,
-  MoreVertical,
   MoreHorizontal,
   Ban,
   X,
@@ -69,14 +64,11 @@ import {
   ChevronDown,
   Bell,
   CalendarDays,
-  AlertCircle,
   Check,
   Search,
   Info,
-  HelpCircle,
   Users,
   Repeat,
-  MessageSquareShare,
   Sparkles,
 } from 'lucide-react-native';
 import {
@@ -86,9 +78,9 @@ import {
   cancelCalendarEventApi,
   deleteCalendarEventApi,
   respondCalendarEventRsvpApi,
-  shareCalendarEventToChatApi,
 } from '../../services/circle-tools.service';
 import { getSocket } from '../../services/socket';
+import { CIRCLE_KEYS } from '../../hooks/use-circle-queries';
 import { CalendarEventEntity, CalendarEventRsvpEntity, CalendarEventType, EventRsvpStatus } from '@circle/types';
 import { MOBILE_PALETTE } from '../../constants/theme';
 
@@ -109,7 +101,6 @@ import {
   formatRecurrenceSummary,
   createDefaultRecurrenceConfig,
   formatDateKey,
-  parseDateKey,
   serializeRecurrence,
   parseEventRecurrence,
   isEventOccurringOnDate,
@@ -119,11 +110,9 @@ import {
   resolveEventOccurrence,
   resolveEventOccurrencesForDate,
   buildThisAndFollowingEventStages,
-  getMatchingStagesForDate,
   getActiveStageForDate,
   isRecurrenceRuleChanged,
-  buildMonthEventsMap,
-  type CalendarEventOccurrence, locales, getUiExt } from '@circle/shared';
+  buildMonthEventsMap, getUiExt } from '@circle/shared';
 
 export type {
   RecurrenceFrequency,
@@ -150,11 +139,6 @@ export {
   resolveEventOccurrence,
   resolveEventOccurrencesForDate,
   buildThisAndFollowingEventStages,
-};
-
-const isLocationUrl = (loc?: string | null): boolean => {
-  if (!loc) return false;
-  return /(https?:\/\/[^\s]+|(?:meet\.google\.com|maps\.google\.com|maps\.app\.goo\.gl|goo\.gl\/maps)\/[^\s]+)/i.test(loc);
 };
 
 const extractLocationUrl = (loc?: string | null): string | null => {
@@ -220,24 +204,8 @@ const getOccurrenceRsvps = (
   return Array.from(byUser.values());
 };
 
-const formatAppleDate = (d: Date, locale: 'vi' | 'en' = 'vi') => {
-  if (locale === 'en') {
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  }
-  return `${d.getDate()} thg ${d.getMonth() + 1}, ${d.getFullYear()}`;
-};
-
 const formatTimeOnly = (h: number, m: number) => {
   return `${pad2(h)}:${pad2(m)}`;
-};
-
-const formatDateTimeDisplay = (d: Date, h: number, m: number) => {
-  const day = pad2(d.getDate());
-  const month = pad2(d.getMonth() + 1);
-  const year = d.getFullYear();
-  const hour = pad2(h);
-  const min = pad2(m);
-  return `${day}/${month}/${year} ${hour}:${min}`;
 };
 
 const createDateFromParts = (d: Date, h: number, m: number): Date => {
@@ -246,11 +214,9 @@ const createDateFromParts = (d: Date, h: number, m: number): Date => {
 
 const START_YEAR = 1950;
 const END_YEAR = 2100;
-const YEAR_SECTION_HEIGHT = 614;
+
 const MAX_YEAR_SCROLL_RETRIES = 3;
-const MONTH_INDICES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-const MINI_WEEKDAY_CHARS_VI = ['C', '2', '3', '4', '5', '6', '7'];
-const MINI_WEEKDAY_CHARS_EN = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
 const EN_MONTH_NAMES = [
   'January',
   'February',
@@ -337,17 +303,8 @@ const formatLocalizedRecurrenceSummary = (config: RecurrenceConfig, locale: 'vi'
   }
   return 'Does not repeat';
 };
-const EMPTY_SLOTS_POOL = Array.from({ length: 7 }, (_, i) => i);
-const DAY_NUMBERS_POOL = Array.from({ length: 31 }, (_, i) => i + 1);
-const yearKeyExtractor = (item: number) => String(item);
-const getYearItemLayout = (_: ArrayLike<number> | null | undefined, index: number) => ({
-  length: YEAR_SECTION_HEIGHT,
-  offset: YEAR_SECTION_HEIGHT * index,
-  index,
-});
 
-const HOURS = Array.from({ length: 24 }, (_, i) => i);
-const MINUTES = Array.from({ length: 60 }, (_, i) => i); // 00 - 59
+ // 00 - 59
 const YEARS = Array.from({ length: END_YEAR - START_YEAR + 1 }, (_, i) => START_YEAR + i); // 1950 - 2100
 
 const WHEEL_ITEM_HEIGHT = 38;
@@ -443,6 +400,7 @@ const DayCell = React.memo<DayCellProps>(
     );
   },
 );
+DayCell.displayName = 'DayCell';
 
 interface MonthPageBlockProps {
   item: { year: number; month: number; key: string };
@@ -553,6 +511,7 @@ const MonthPageBlock = React.memo<MonthPageBlockProps>(
     return true;
   },
 );
+MonthPageBlock.displayName = 'MonthPageBlock';
 
 interface MobileCalendarViewProps {
   notificationEventId?: string;
@@ -642,7 +601,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   }, [detailEvent, isAddModalOpen, onRegisterBack]);
   const [isYearView, setIsYearView] = useState(false);
   const [calendarTab, setCalendarTab] = useState<'month' | 'upcoming'>('month');
-  const [isSharingToChat, setIsSharingToChat] = useState<string | null>(null);
 
   // Search State & All Events for Search
   const [isSearchActive, setIsSearchActive] = useState(false);
@@ -687,22 +645,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     event: CalendarEventEntity | null;
     occDate: Date | null;
   }>({ isOpen: false, event: null, occDate: null });
-
-  const handleShareToChat = useCallback(
-    async (eventId: string) => {
-      try {
-        setIsSharingToChat(eventId);
-        void Haptics.selectionAsync();
-        await shareCalendarEventToChatApi(circleId, eventId);
-        Alert.alert(t.collab.shareToChatSuccess);
-      } catch (err: any) {
-        Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotShareEventTo));
-      } finally {
-        setIsSharingToChat(null);
-      }
-    },
-    [circleId],
-  );
 
   const MONTH_PAGE_HEIGHT = 276;
 
@@ -780,25 +722,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
       });
     },
     [YEARS_RANGE.length],
-  );
-
-  const handleYearScrollToIndexFailed = useCallback(
-    (info: { index: number; highestMeasuredFrameIndex: number; averageItemLength: number }) => {
-      if (yearScrollFailCountRef.current >= MAX_YEAR_SCROLL_RETRIES) {
-        return;
-      }
-      yearScrollFailCountRef.current += 1;
-      if (yearScrollRetryTimerRef.current) {
-        clearTimeout(yearScrollRetryTimerRef.current);
-      }
-      yearScrollRetryTimerRef.current = setTimeout(() => {
-        yearScrollRef.current?.scrollToOffset({
-          offset: info.index * YEAR_SECTION_HEIGHT,
-          animated: false,
-        });
-      }, 50);
-    },
-    [],
   );
 
   const handleMonthScrollEnd = useCallback(
@@ -887,15 +810,11 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   const [startMinute, setStartMinute] = useState(0);
 
   // End Date & Time (Mặc định là ngày đó và lúc 23:59)
-  const [hasEndTime, setHasEndTime] = useState(true);
   const [endDate, setEndDate] = useState<Date>(new Date());
   const [endHour, setEndHour] = useState(23);
   const [endMinute, setEndMinute] = useState(59);
 
   // Location suggestions
-  const [locationSuggestions, setLocationSuggestions] = useState<any[]>([]);
-  const [isSearchingLocation, setIsSearchingLocation] = useState(false);
-  const [showLocationSuggestions, setShowLocationSuggestions] = useState(false);
 
   // Date & Time Picker (Hiển thị ngay dưới, tách riêng ngày và giờ)
   const [activePickerTarget, setActivePickerTarget] = useState<
@@ -907,8 +826,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
   // Picker Month calculations
   const pickerYear = pickerMonthDate.getFullYear();
   const pickerMonth = pickerMonthDate.getMonth() + 1;
-  const pickerDaysInMonth = new Date(pickerYear, pickerMonth, 0).getDate();
-  const pickerFirstDayOfWeek = new Date(pickerYear, pickerMonth - 1, 1).getDay();
 
   const pickerMonthScrollRef = useRef<any>(null);
   const pickerYearScrollRef = useRef<any>(null);
@@ -1090,12 +1007,13 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
         activeSocket.off('circle:calendar-event-updated', handleCalendarChanged);
       }
     };
-  }, [circleId, loadEvents, loadAllSearchEvents]);
+  }, [circleId, loadEvents, loadAllSearchEvents, queryClient]);
 
+  const onInitialScroll = React.useEffectEvent(() => scrollToMonth(year, month, false));
   // Tự động cuộn đến tháng hiện tại sau khi layout khởi tạo
   useEffect(() => {
     const timer = setTimeout(() => {
-      scrollToMonth(year, month, false);
+      onInitialScroll();
       setTimeout(() => {
         isInitialScrollDoneRef.current = true;
       }, 250);
@@ -1119,12 +1037,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     }
     return undefined;
   }, [isYearView, year, scrollToYear]);
-
-  const daysInMonth = useMemo(() => new Date(year, month, 0).getDate(), [year, month]);
-  const firstDayOfWeek = useMemo(
-    () => new Date(year, month - 1, 1).getDay(),
-    [year, month],
-  );
 
   const repeatOptions = useMemo(() => getRepeatOptions(locale), [locale]);
   const reminderOptions = useMemo(() => getReminderOptions(locale), [locale]);
@@ -1245,10 +1157,7 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
     setIsReminderModalOpen(false);
     setIsEndRepeatPickerOpen(false);
     setIsEndRepeatMonthYearOpen(false);
-    setLocationSuggestions([]);
-    setShowLocationSuggestions(false);
     setStartDate(targetDate);
-    setHasEndTime(true);
     setEndDate(targetDate);
     setActivePickerTarget(null);
     setIsPickerMonthYearOpen(false);
@@ -1258,72 +1167,6 @@ export const MobileCalendarView: React.FC<MobileCalendarViewProps> = ({ circleId
 
   const handleOpenCreateModal = () => {
     openCreateFormWithType(CalendarEventType.EVENT);
-  };
-
-  // Location search autocomplete with Photon API
-  useEffect(() => {
-    const trimmed = location.trim();
-    if (
-      !trimmed ||
-      trimmed.length < 2 ||
-      trimmed.startsWith('http://') ||
-      trimmed.startsWith('https://') ||
-      trimmed.includes('meet.google.com') ||
-      trimmed.includes('google.com/maps')
-    ) {
-      setLocationSuggestions([]);
-      setShowLocationSuggestions(false);
-      return;
-    }
-
-    const timer = setTimeout(async () => {
-      setIsSearchingLocation(true);
-      try {
-        const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(
-          trimmed,
-        )}&lat=10.7769&lon=106.7009&limit=5`;
-        const res = await fetch(url);
-        if (res.ok) {
-          const data = await res.json();
-          const mapped = (data.features || []).map((f: any) => {
-            const p = f.properties || {};
-            const name = p.name || p.street || trimmed;
-            const parts = [
-              p.name,
-              p.housenumber ? (locale === 'en' ? `No. ${p.housenumber}` : `Số ${p.housenumber}`) : '',
-              p.street,
-              p.locality || p.district,
-              p.city,
-              p.country,
-            ].filter(Boolean);
-            const address = Array.from(new Set(parts)).join(', ');
-            return {
-              name,
-              address: address || name,
-              lat: f.geometry?.coordinates?.[1],
-              lon: f.geometry?.coordinates?.[0],
-            };
-          });
-          setLocationSuggestions(mapped);
-          setShowLocationSuggestions(mapped.length > 0);
-        }
-      } catch (err) {
-        console.warn('Mobile location search error:', err);
-      } finally {
-        setIsSearchingLocation(false);
-      }
-    }, 350);
-
-    return () => clearTimeout(timer);
-  }, [location]);
-
-  const handleSelectLocation = (item: any) => {
-    // Để tên địa điểm (ví dụ: Gigamall thay vì Gigamall, số 240-242...)
-    const displayName = item.name || item.address;
-    setLocation(displayName);
-    setShowLocationSuggestions(false);
-    Keyboard.dismiss();
-    void Haptics.selectionAsync();
   };
 
   // Hàm kiểm tra tính hợp lệ khi người dùng nhấn "Thêm"
@@ -1411,12 +1254,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       const evEnd = new Date(ev.endTime);
       const durationMs = Math.max(0, evEnd.getTime() - evStart.getTime());
       const occEnd = new Date(occStart.getTime() + durationMs);
-      setHasEndTime(true);
       setEndDate(occEnd);
       setEndHour(occEnd.getHours());
       setEndMinute(occEnd.getMinutes());
     } else {
-      setHasEndTime(false);
       setEndDate(occStart);
       setEndHour(23);
       setEndMinute(59);
@@ -1492,8 +1333,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     setIsReminderModalOpen(false);
     setIsEndRepeatPickerOpen(false);
     setIsEndRepeatMonthYearOpen(false);
-    setLocationSuggestions([]);
-    setShowLocationSuggestions(false);
     setActivePickerTarget(null);
     setIsPickerMonthYearOpen(false);
 
@@ -1538,7 +1377,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       };
 
       if (editingEvent) {
-        const { recurrenceConfig: oldRecConfig, cleanDesc: oldCleanDesc } = parseEventRecurrence(editingEvent.description);
+        const { recurrenceConfig: oldRecConfig } = parseEventRecurrence(editingEvent.description);
         const isOldRecurring = Boolean(
           (oldRecConfig && oldRecConfig.frequency !== 'none') ||
           (oldRecConfig?.stages && oldRecConfig.stages.length > 0)
@@ -1727,8 +1566,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void loadEvents();
       void loadAllSearchEvents();
-      void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
-      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
+      void queryClient.invalidateQueries({
+        queryKey: [...CIRCLE_KEYS.all, circleId, 'calendar-events'],
+      });
       void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
       void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err: any) {
@@ -1931,16 +1771,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     } catch (err: any) {
       Alert.alert(t.common.error, err.message || (getUiExt(locale).couldNotRestoreEvent));
     }
-  };
-
-  const handleRestoreEventInDetail = (eventId: string) => {
-    if (!detailEvent) return;
-    setIsDetailMenuOpen(false);
-    setRestoreModalState({
-      isOpen: true,
-      event: detailEvent,
-      occDate: detailOccurrenceDate || selectedDate || new Date(detailEvent.startTime),
-    });
   };
 
   {/* SCOPE CONFIRMATION MODAL CHO LƯU / SỬA (3 OPTIONS) */}
@@ -2210,16 +2040,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     }
   };
 
-  const handlePickerPrev = () => {
-    void Haptics.selectionAsync();
-    setPickerMonthDate(new Date(pickerYear, pickerMonth - 2, 1));
-  };
-
-  const handlePickerNext = () => {
-    void Haptics.selectionAsync();
-    setPickerMonthDate(new Date(pickerYear, pickerMonth, 1));
-  };
-
   // Cuộn bánh xe giờ & phút vào vị trí trung tâm khi hiển thị bộ chọn giờ
   useEffect(() => {
     if (activePickerTarget === 'start_time' || activePickerTarget === 'end_time') {
@@ -2339,30 +2159,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
   // Picker Month calculations cho Ngày kết thúc lặp lại
   const endRepeatPickerYear = endRepeatPickerMonthDate.getFullYear();
   const endRepeatPickerMonth = endRepeatPickerMonthDate.getMonth() + 1;
-  const endRepeatPickerDaysInMonth = new Date(
-    endRepeatPickerYear,
-    endRepeatPickerMonth,
-    0,
-  ).getDate();
-  const endRepeatPickerFirstDayOfWeek = new Date(
-    endRepeatPickerYear,
-    endRepeatPickerMonth - 1,
-    1,
-  ).getDay();
-
-  const handleEndRepeatPickerPrev = () => {
-    void Haptics.selectionAsync();
-    setEndRepeatPickerMonthDate(
-      new Date(endRepeatPickerYear, endRepeatPickerMonth - 2, 1),
-    );
-  };
-
-  const handleEndRepeatPickerNext = () => {
-    void Haptics.selectionAsync();
-    setEndRepeatPickerMonthDate(
-      new Date(endRepeatPickerYear, endRepeatPickerMonth, 1),
-    );
-  };
 
   useEffect(() => {
     if (isEndRepeatMonthYearOpen) {
@@ -3239,8 +3035,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void loadEvents();
       void loadAllSearchEvents();
-      void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
-      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
+      void queryClient.invalidateQueries({
+        queryKey: [...CIRCLE_KEYS.all, circleId, 'calendar-events', targetEvent.id],
+      });
       void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
       void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err: any) {
@@ -3343,8 +3140,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       void loadEvents();
       void loadAllSearchEvents();
-      void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
-      void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
+      void queryClient.invalidateQueries({
+        queryKey: [...CIRCLE_KEYS.all, circleId, 'calendar-events', detailEvent.id],
+      });
       void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
       void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
     } catch (err: any) {
@@ -3544,13 +3342,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       return (detailEvent as any).masterTitle || detailEvent.eventTitle;
     })();
 
-    const currentLocation = (() => {
-      const ex = recurrenceConfig?.exceptions?.[currentOccKey];
-      if (ex?.location !== undefined) return ex.location;
-      if (activeStage?.location !== undefined) return activeStage.location;
-      return detailEvent.location;
-    })();
-
     const dateLocaleTag = getUiExt(locale).enUs;
     const occExForRem = recurrenceConfig?.exceptions?.[currentOccKey];
     const masterRemForDetail =
@@ -3629,10 +3420,10 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
     }
     const detailType = ((detailEvent as any).eventType || CalendarEventType.EVENT) as CalendarEventType;
     const isThisOccurrenceCancelled = isEventCancelledOnDate(detailEvent, currentOccDate);
-    const isOccStarted = now.getTime() >= occStartDateTime.getTime();
+
     const isEnded = now.getTime() > occEndDateTime.getTime();
     const isPollClosed = isThisOccurrenceCancelled || isEnded;
-    const isHappeningNow = !isThisOccurrenceCancelled && !isEnded && isOccStarted;
+
     const canManageDetailEvent = Boolean(
       detailEvent.creator?.userId === user?.id ||
         detailEvent.createdById === user?.id ||
@@ -4123,7 +3914,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                   {[
                     {
                       status: EventRsvpStatus.YES,
-                      label: getUiExt(locale).going,
+                      label: t.collab.rsvpGoing,
                       rsvps: yesRsvps,
                       percent: totalRsvps > 0 ? Math.round((yesRsvps.length / totalRsvps) * 100) : 0,
                       bgColor: isDark ? 'rgba(52, 211, 153, 0.12)' : MOBILE_PALETTE.token_ECFDF5,
@@ -4134,7 +3925,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     },
                     {
                       status: EventRsvpStatus.MAYBE,
-                      label: getUiExt(locale).maybe3,
+                      label: t.collab.rsvpMaybe,
                       rsvps: maybeRsvps,
                       percent: totalRsvps > 0 ? Math.round((maybeRsvps.length / totalRsvps) * 100) : 0,
                       bgColor: isDark ? 'rgba(251, 191, 36, 0.12)' : MOBILE_PALETTE.token_FFFBEB,
@@ -4145,7 +3936,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                     },
                     {
                       status: EventRsvpStatus.NO,
-                      label: getUiExt(locale).busy,
+                      label: t.collab.rsvpDeclined,
                       rsvps: noRsvps,
                       percent: totalRsvps > 0 ? Math.round((noRsvps.length / totalRsvps) * 100) : 0,
                       bgColor: isDark ? 'rgba(248, 113, 113, 0.12)' : MOBILE_PALETTE.dangerWash,
@@ -4259,19 +4050,19 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
           const rsvpFilterTabs: MobileSheetFilterTab[] = [
             {
               key: 'yes',
-              label: getUiExt(locale).going,
+              label: t.collab.rsvpGoing,
               count: yesRsvps.length,
               emptyMessage: getUiExt(locale).noMembersSelectedThisOption,
             },
             {
               key: 'maybe',
-              label: getUiExt(locale).maybe3,
+              label: t.collab.rsvpMaybe,
               count: maybeRsvps.length,
               emptyMessage: getUiExt(locale).noMembersSelectedThisOption,
             },
             {
               key: 'no',
-              label: getUiExt(locale).busy,
+              label: t.collab.rsvpDeclined,
               count: noRsvps.length,
               emptyMessage: getUiExt(locale).noMembersSelectedThisOption,
             },
@@ -4285,9 +4076,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
           const rsvpCustomItems: MobileSheetMemberItem[] = [
             ...[
-              { list: yesRsvps, tabKey: 'yes', badgeLabel: getUiExt(locale).going },
-              { list: maybeRsvps, tabKey: 'maybe', badgeLabel: getUiExt(locale).maybe3 },
-              { list: noRsvps, tabKey: 'no', badgeLabel: getUiExt(locale).busy },
+              { list: yesRsvps, tabKey: 'yes', badgeLabel: t.collab.rsvpGoing },
+              { list: maybeRsvps, tabKey: 'maybe', badgeLabel: t.collab.rsvpMaybe },
+              { list: noRsvps, tabKey: 'no', badgeLabel: t.collab.rsvpDeclined },
             ].flatMap(({ list, tabKey, badgeLabel }) =>
               list.map((r, idx): MobileSheetMemberItem => {
                 const isMe = r.userId === user?.id;
@@ -4476,8 +4267,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
     const now = new Date();
     const todayDateOnly = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-
-
 
     const query = debouncedSearchQuery.trim().toLowerCase();
 
@@ -4765,6 +4554,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
 
       try {
         await respondCalendarEventRsvpApi(circleId, ev.id, { status, occurrenceDate: occKey });
+        void queryClient.invalidateQueries({
+          queryKey: [...CIRCLE_KEYS.all, circleId, 'calendar-events', ev.id],
+        });
         void queryClient.invalidateQueries({ queryKey: ['circle-hub', circleId, 'events'] });
         void queryClient.invalidateQueries({ queryKey: ['mobile-home-summary'] });
       } catch (err: any) {
@@ -4772,7 +4564,7 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
         void loadAllSearchEvents();
       }
     },
-    [circleId, user, loadAllSearchEvents],
+    [user, locale, circleId, queryClient, t.common.error, loadAllSearchEvents],
   );
 
   const renderTopFloatingBar = () => {
@@ -5126,9 +4918,9 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
                               disabled={isCancelled || group.isPast}
                               onSelect={(status) => handleScheduleCardRsvp(ev, status, group.dateObj)}
                               labels={{
-                                yes: getUiExt(locale).going,
-                                maybe: getUiExt(locale).maybe3,
-                                no: getUiExt(locale).busy,
+                                yes: t.collab.rsvpGoing,
+                                maybe: t.collab.rsvpMaybe,
+                                no: t.collab.rsvpDeclined,
                               }}
                               showTopDivider
                             />
@@ -5181,15 +4973,6 @@ const handleOpenEditModal = (ev: CalendarEventEntity, occDate?: Date) => {
       return () => clearTimeout(timer);
     }
   }, [isMonthYearPickerOpen, month, year]);
-
-  const todayParts = useMemo(() => {
-    const now = new Date();
-    return {
-      year: now.getFullYear(),
-      month: now.getMonth() + 1,
-      day: now.getDate(),
-    };
-  }, []);
 
   return (
     <View style={[styles.container, isDark && { backgroundColor: colors.canvas }]}>

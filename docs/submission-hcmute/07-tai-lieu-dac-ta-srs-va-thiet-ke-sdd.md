@@ -1,297 +1,159 @@
-# HỒ SƠ NỘP TIỂU LUẬN CHUYÊN NGÀNH — HẠNG MỤC 07
-# TÀI LIỆU ĐẶC TẢ YÊU CẦU (SRS) VÀ THIẾT KẾ HỆ THỐNG (SDD) KÈM CÁC SƠ ĐỒ THIẾT KẾ
+# 07. Đặc tả yêu cầu và thiết kế CIRCLE
 
-> **Hệ thống Quản lý Đề tài — Trường Đại học Sư phạm Kỹ thuật TP.HCM (HCMUTE)**  
-> **Đề tài:** Xây dựng nền tảng mạng xã hội kết nối và tương tác nhóm – CIRCLE  
-> **Chuyên ngành:** Công nghệ Phần mềm — Ngành Công nghệ Thông tin  
-> **Sinh viên thực hiện:**  
-> - **Trương Công Bình** — MSSV: `23110184` (Trưởng nhóm)  
-> - **Ninh Thị Mỹ Hạnh** — MSSV: `23110210`  
-> **Giảng viên hướng dẫn (GVHD):** ThS. Nguyễn Trần Thi Văn  
-> **Giảng viên phản biện (GVPB):** TS. Huỳnh Xuân Phụng  
-> **Hạn nộp trên hệ thống:** **22:33 ngày 31/12/2026**  
-> **Tiêu chí đánh giá:** Phân tích nghiệp vụ, đặc tả yêu cầu và thiết kế – giải pháp. Đạt chuẩn Level 5 Rubric: 100% Use Cases có Acceptance Criteria, tối thiểu 4 loại sơ đồ kiến trúc, sơ đồ khớp 100% với mã nguồn thực tế.
+Phiên bản đối chiếu [e3602e52](https://github.com/1440isme/Circle/tree/e3602e521f95442ca81a2e0b16c3dc80320ca95a). Mã UC theo [danh mục tình huống sử dụng](../requirements/use-cases.md). Mã YC và KT lần lượt thuộc Bảng 3.2 và 6.2 của báo cáo. Một YC có thể liên quan đến nhiều UC. Dấu – chỉ nghiệp vụ chưa tách thành dòng riêng trong 15 yêu cầu tiêu biểu. Mỗi UC có hai tình huống nghiệm thu, A cho luồng chính và B cho ngoại lệ hoặc điều kiện biên.
 
----
+## 1. Từ yêu cầu đến mã nguồn
 
-## 1. TỔNG QUAN TÀI LIỆU ĐẶC TẢ YÊU CẦU PHẦN MỀM (SRS)
+[Đặc tả, quy tắc nghiệp vụ và từ điển dữ liệu](../requirements/SRS.md). Mỗi dòng dẫn đến một thao tác đại diện trong bộ điều khiển và một mô hình Prisma liên quan. Thêm tiền tố `/api/v1` vào các đường dẫn bên dưới.
 
-Tài liệu đặc tả yêu cầu phần mềm (*Software Requirements Specification - SRS*) của CIRCLE được xây dựng chi tiết tại đường dẫn [`docs/requirements/SRS.md`](../requirements/SRS.md) và [`docs/requirements/use-cases.md`](../requirements/use-cases.md), bao gồm:
+| Mã | Chức năng | YC | Bộ điều khiển | Mô hình |
+| --- | --- | --- | --- | --- |
+| UC01 | Đăng ký | YC01 | [POST /auth/verify-otp](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/auth/auth.controller.ts#L202) | [User](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L88) |
+| UC02 | Đăng nhập | – | [POST /auth/login](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/auth/auth.controller.ts#L118) | [RefreshToken](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L143) |
+| UC03 | Khôi phục mật khẩu | – | [POST /auth/reset-password](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/auth/auth.controller.ts#L271) | [User](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L88) |
+| UC04 | Quản lý hồ sơ cá nhân | – | [PATCH /auth/profile](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/auth/auth.controller.ts#L369) | [UserProfile](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L128) |
+| UC05 | Đổi mật khẩu & quản lý phiên | – | [DELETE /auth/sessions/:sessionId](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/auth/auth.controller.ts#L502) | [RefreshToken](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L143) |
+| UC06 | Tìm người dùng & gợi ý từ Circle chung | – | [GET /auth/users/search](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/auth/auth.controller.ts#L450) | [User](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L88) |
+| UC07 | Tạo Circle mới | YC02 | [POST /circles](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circles/circles.controller.ts#L49) | [Circle](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L231) |
+| UC08 | Mời thành viên vào Circle | YC02 | [POST /circles/:id/invites](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circles/circles.controller.ts#L206) | [CircleInvite](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L330) |
+| UC09 | Tham gia Circle | YC03 | [POST /circles/join](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circles/circles.controller.ts#L80) | [CircleJoinRequest](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L347) |
+| UC10 | Duyệt yêu cầu & quản lý thành viên | YC03 | [PATCH /circles/:id/join-requests/:requestId](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circles/circles.controller.ts#L369) | [CircleMember](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L270) |
+| UC11 | Cập nhật thông tin & thiết lập Circle | – | [PATCH /circles/:id](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circles/circles.controller.ts#L189) | [Circle](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L231) |
+| UC12 | Chuyển quyền sở hữu Circle | – | [POST /circles/:id/transfer-ownership](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circles/circles.controller.ts#L320) | [CircleMember](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L270) |
+| UC13 | Rời khỏi Circle | – | [POST /circles/:id/leave](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circles/circles.controller.ts#L305) | [CircleMembershipHistory](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L314) |
+| UC14 | Giải tán Circle | – | [DELETE /circles/:id](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circles/circles.controller.ts#L387) | [Circle](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L231) |
+| UC15 | Đăng và xem khoảnh khắc | YC06 | [POST /moments](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/moments/moments.controller.ts#L35) | [MomentVisibility](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L495) |
+| UC16 | Xem & tương tác khoảnh khắc | YC06 | [POST /moments/:id/react](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/moments/moments.controller.ts#L111) | [MomentReaction](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L509) |
+| UC17 | Nhắn tin nhóm đa phương tiện | YC04 | [POST /channels/:channelId/messages](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/chat/chat.controller.ts#L57) | [Message](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L383) |
+| UC18 | Quản lý & tra cứu tin nhắn | YC05 | [POST /messages/:messageId/read](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/chat/chat.controller.ts#L136) | [MessageReceipt](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L899) |
+| UC19 | Gọi thoại / video nhóm | YC07 | [POST /circles/:circleId/calls](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/calls/calls.controller.ts#L41) | [CallSession](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L867) |
+| UC20 | Quản lý kho lưu trữ | YC10 | [POST /circles/:circleId/albums](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circle-tools/circle-tools.controller.ts#L152) | [SharedAlbum](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L541) |
+| UC21 | Tạo và tham gia bình chọn | YC08 | [POST /circles/:circleId/polls/:pollId/vote](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circle-tools/circle-tools.controller.ts#L1244) | [PollVote](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L672) |
+| UC22 | Tạo và tham gia vòng quay | YC11 | [POST /circles/:circleId/wheels/:wheelId/spin](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circle-tools/circle-tools.controller.ts#L359) | [DecisionWheel](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L709) |
+| UC23 | Quản lý Lịch sự kiện & RSVP | YC09 | [PUT /circles/:circleId/calendar-events/:eventId/rsvp](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circle-tools/circle-tools.controller.ts#L813) | [CalendarEventRsvp](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L815) |
+| UC24 | Quản lý bảng kế hoạch | YC11 | [PUT /circles/:circleId/planning-sheets/:sheetId/cells/:cellId](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circle-tools/circle-tools.controller.ts#L1004) | [SheetCell](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L607) |
+| UC25 | Chia sẻ vị trí trực tiếp | YC10 | [POST /circles/:circleId/live-locations/stop](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circle-tools/circle-tools.controller.ts#L1100) | [LiveLocationShare](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L833) |
+| UC26 | Gửi bài viết ẩn danh | YC12 | [POST /circles/:circleId/anonymous-posts](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/circle-tools/circle-tools.controller.ts#L625) | [AnonymousPost](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L756) |
+| UC27 | Quản lý thông báo | YC13 | [PATCH /notifications/:id/read](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/notifications/notifications.controller.ts#L62) | [Notification](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L175) |
+| UC28 | Báo cáo vi phạm | – | [POST /reports](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/moderation/moderation.controller.ts#L27) | [ModerationReport](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L1030) |
+| UC29 | Gửi & theo dõi yêu cầu hỗ trợ | YC14 | [POST /support](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/support/support.controller.ts#L27) | [SupportCase](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L969) |
+| UC30 | Xem Dashboard & thống kê tăng trưởng | – | [GET /admin/metrics](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/admin/admin.controller.ts#L41) | [User](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L88) |
+| UC31 | Quản lý người dùng & danh bạ Circle | YC15 | [POST /admin/users/:id/revoke-sessions](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/admin/admin.controller.ts#L118) | [RefreshToken](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L143) |
+| UC32 | Kiểm duyệt báo cáo & Audit Log | YC15 | [POST /admin/moderation/:id/decisions](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/moderation/moderation.controller.ts#L63) | [ModerationAudit](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L1043) |
+| UC33 | Phản hồi yêu cầu hỗ trợ | YC14 | [POST /admin/support/:id/replies](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/src/modules/support/support.controller.ts#L68) | [SupportMessage](https://github.com/1440isme/Circle/blob/e3602e521f95442ca81a2e0b16c3dc80320ca95a/apps/backend/prisma/schema.prisma#L984) |
 
-### 1.1. Danh mục 26 Use Cases chuẩn hóa (`UC01` đến `UC26`)
-Tất cả 26 Use Cases đều được mô tả đầy đủ: Tên Use Case, Tác nhân (Actors), Điều kiện tiên quyết (Pre-conditions), Điều kiện kết thúc (Post-conditions), Luồng sự kiện chính (Main Flow), Luồng phụ (Alternative Flows), Xử lý ngoại lệ (Exceptions) và **Tiêu chí nghiệm thu (Acceptance Criteria - AC) viết theo chuẩn Gherkin (`Given - When - Then`)**.
+## 2. Thiết kế theo phân hệ
 
-*Danh mục 26 Use Cases được phân bổ theo các phân hệ:*
-- **Xác thực & Tài khoản:** `UC01` (Đăng ký tài khoản), `UC02` (Đăng nhập hệ thống), `UC03` (Quên mật khẩu & OTP), `UC04` (Cập nhật hồ sơ cá nhân), `UC05` (Quản lý kết nối bạn bè).
-- **Quản trị Không gian Circle:** `UC06` (Khởi tạo Circle), `UC07` (Tham gia Circle qua mã/link mời), `UC08` (Quản lý và phê duyệt thành viên), `UC20` (Đổi biệt danh nội bộ trong Circle), `UC22` (Rời khỏi Circle), `UC25` (Chuyển nhượng quyền Circle Owner), `UC26` (Giải tán Circle).
-- **Truyền thông Thời gian thực:** `UC09` (Nhắn tin văn bản và tệp đa phương tiện), `UC10` (Phản hồi trích dẫn và tương tác biểu cảm tin nhắn), `UC11` (Thu hồi/xóa tin nhắn), `UC12` (Đàm thoại âm thanh và hình ảnh WebRTC), `UC13` (Ghim tin nhắn quan trọng).
-- **Khoảnh khắc theo Nhóm:** `UC23` (Đăng tải khoảnh khắc Moment với tùy chọn Circle Privacy), `UC24` (Xem bảng tin Moments và phản hồi chuyển tiếp vào chat Circle).
-- **Công cụ Nhóm Tương tác (Group Tools):** `UC14` (Quản lý Album ảnh/video kỷ niệm), `UC15` (Bình chọn ý kiến nhóm - Group Poll), `UC16` (Vòng xoay may mắn - Decision Wheel), `UC17` (Lịch nhóm & Phản hồi tham gia sự kiện RSVP), `UC18` (Bảng kế hoạch cộng tác realtime), `UC19` (Chia sẻ vị trí trực tiếp đếm ngược GPS), `UC21` (Hòm thư tâm sự ẩn danh - "Điều muốn nói").
+[circle-auth-usecase](../requirements/diagrams/circle-auth-usecase.puml)
 
-### 1.2. Quy tắc nghiệp vụ (Business Rules) & Từ điển dữ liệu (Data Dictionary)
-- Hệ thống thiết lập **20 Quy tắc nghiệp vụ cốt lõi (`BR01` đến `BR20`)**, tiêu biểu:
-  - `BR01`: Không có chat 1-1 độc lập; mọi tin nhắn phải thuộc về một Channel bên trong một Circle cụ thể.
-  - `BR02`: Một Circle chỉ có duy nhất một Circle Owner tại một thời điểm. Circle Owner không được phép rời nhóm nếu chưa chuyển nhượng quyền.
-  - `BR03`: Quyền xem Moment được xác định tại thời điểm đăng bài dựa trên danh sách `circle_ids` được cấp phép.
-  - `BR04`: Tọa độ vị trí GPS tự động bị hủy phát sóng khi đồng hồ đếm ngược phiên kết thúc.
-  - `BR05`: Bài viết ẩn danh ("Điều muốn nói") tuyệt đối bị xóa sạch siêu dữ liệu nhận dạng người đăng (`author_id = null` trên cơ sở dữ liệu).
+[circle-management-admin-usecase](../requirements/diagrams/circle-management-admin-usecase.puml)
 
----
+[circle-workspace-usecase](../requirements/diagrams/circle-workspace-usecase.puml)
 
-## 2. BỘ SƠ ĐỒ THIẾT KẾ KIẾN TRÚC HỆ THỐNG (SDD DIAGRAMS)
-
-Tài liệu thiết kế phần mềm (*Software Design Description - SDD*) áp dụng mô hình kiến trúc **C4 Model** kết hợp các sơ đồ kỹ thuật chuẩn UML. Dưới đây là 5 sơ đồ thiết kế cốt lõi phản ánh chính xác 100% kiến trúc mã nguồn đang chạy.
-
-### 2.1. Sơ đồ Ngữ cảnh Hệ thống (C4 Level 1 - System Context Diagram)
-
-```mermaid
-flowchart TD
-    subgraph Users ["Đối tượng Người dùng"]
-        U1["Thành viên Circle<br>(Sinh viên, Nhóm bạn)"]
-        U2["Trưởng nhóm Circle<br>(Circle Owner)"]
-        ADM["Quản trị viên Hệ thống<br>(Platform Admin)"]
-    end
-
-    subgraph CIRCLE_SYSTEM ["HỆ THỐNG MẠNG XÃ HỘI CIRCLE"]
-        CS["Nền tảng CIRCLE<br>(Web App, Mobile App, Backend API)"]
-    end
-
-    subgraph ExternalServices ["Dịch vụ Bên ngoài"]
-        CF["Cloudflare R2<br>(Lưu trữ tệp đa phương tiện S3)"]
-        MAP["Mapbox API<br>(Bản đồ số & Tọa độ địa lý)"]
-        EXPO["Expo / FCM Service<br>(Dịch vụ Thông báo đẩy Push)"]
-        MAIL["Resend / SMTP Mailer<br>(Gửi mã OTP xác thực)"]
-    end
-
-    U1 -->|"Trò chuyện, gọi video, đăng moment, chia sẻ công cụ"| CS
-    U2 -->|"Quản trị thành viên, cấu hình nhóm, phân quyền"| CS
-    ADM -->|"Theo dõi số liệu thống kê, kiểm duyệt báo cáo vi phạm"| CS
-
-    CS -->|"Tải lên / tải xuống tệp tin qua Presigned URL"| CF
-    CS -->|"Tra cứu địa điểm & hiển thị bản đồ số"| MAP
-    CS -->|"Gửi thông báo đẩy đến thiết bị di động"| EXPO
-    CS -->|"Gửi email chứa mã OTP kích hoạt và đổi mật khẩu"| MAIL
-```
-
----
-
-### 2.2. Sơ đồ Vùng chứa Dịch vụ (C4 Level 2 - Container Diagram)
-
-```mermaid
-flowchart TB
-    subgraph ClientLayer ["Tầng Ứng dụng Khách (Clients)"]
-        WEB["Next.js Web Client<br>(TypeScript, Tailwind CSS, /admin)"]
-        MOB["Expo Mobile App<br>(React Native, iOS & Android)"]
-    end
-
-    subgraph GatewayLayer ["Tầng Cổng & Định tuyến Ngược"]
-        TRAEFIK["Traefik Reverse Proxy<br>(SSL Termination, Rate Limit, HTTPS)"]
-    end
-
-    subgraph BackendLayer ["Tầng Máy chủ Ứng dụng (NestJS Modular Monolith)"]
-        API["RESTful API Endpoints<br>(Auth, Circles, Users, Moments, Tools)"]
-        GATEWAY["Socket.IO Realtime Gateway<br>(Chat Events, Signaling, Presence)"]
-        COTURN["Coturn STUN/TURN Server<br>(NAT Traversal cho WebRTC Audio/Video)"]
-    end
-
-    subgraph DataLayer ["Tầng Dữ liệu & Lưu trữ (Data Stores)"]
-        PG[("PostgreSQL 16 DB<br>(Prisma ORM, Quan hệ thực thể)")]
-        REDIS[("Redis 7 In-Memory Cache<br>(Sessions, Refresh Tokens, Pub/Sub)")]
-        R2[("Cloudflare R2 Storage<br>(Media Images, Videos, Voice Notes)")]
-    end
-
-    WEB -->|"HTTPS / WSS"| TRAEFIK
-    MOB -->|"HTTPS / WSS"| TRAEFIK
-
-    TRAEFIK -->|"Định tuyến HTTP /api"| API
-    TRAEFIK -->|"Định tuyến WebSocket /socket.io"| GATEWAY
-
-    WEB <-->|"P2P MediaStream (STUN/TURN)"| COTURN
-    MOB <-->|"P2P MediaStream (STUN/TURN)"| COTURN
-
-    API -->|"Truy vấn dữ liệu cấu trúc"| PG
-    API -->|"Lưu phiên & Cache dữ liệu"| REDIS
-    API -->|"Tạo Presigned URL"| R2
-    GATEWAY -->|"Đồng bộ sự kiện & Presence"| REDIS
-```
-
----
-
-### 2.3. Sơ đồ Thực thể Cơ sở Dữ liệu (Entity Relationship Diagram - ERD)
-
-Toàn bộ lược đồ cơ sở dữ liệu được định nghĩa bằng **Prisma ORM** (`apps/backend/prisma/schema.prisma`). Dưới đây là lược đồ các thực thể hạt nhân:
-
-```mermaid
-erDiagram
-    User ||--o{ CircleMember : "tham gia"
-    User ||--o{ Message : "gửi"
-    User ||--o{ Moment : "đăng tải"
-    User ||--o{ Friendship : "kết nối bạn bè"
-
-    Circle ||--|{ CircleMember : "có thành viên"
-    Circle ||--|{ Channel : "chứa các kênh"
-    Circle ||--o{ CircleToolItem : "sở hữu công cụ"
-    Circle ||--o{ CallSession : "khởi tạo cuộc gọi"
-
-    Channel ||--o{ Message : "chứa tin nhắn"
-    Message ||--o{ MessageAttachment : "đính kèm tệp"
-    Message ||--o{ MessageReaction : "nhận cảm xúc"
-
-    Moment ||--|{ MomentVisibility : "phân quyền xem"
-    Circle ||--o{ MomentVisibility : "được cấp quyền"
-
-    User {
-        string id PK
-        string email UK
-        string password_hash
-        string display_name
-        string avatar_url
-        string role "USER | ADMIN"
-        datetime created_at
-    }
-
-    Circle {
-        string id PK
-        string name
-        string description
-        string avatar_url
-        string invite_code UK
-        string join_mode "OPEN | REQUIRE_APPROVAL"
-        string owner_id FK
-        datetime created_at
-    }
-
-    CircleMember {
-        string id PK
-        string circle_id FK
-        string user_id FK
-        string role "OWNER | MEMBER"
-        string nickname
-        datetime joined_at
-    }
-
-    Channel {
-        string id PK
-        string circle_id FK
-        string name
-        string type "TEXT | VOICE"
-        datetime created_at
-    }
-
-    Message {
-        string id PK
-        string channel_id FK
-        string sender_id FK
-        string content
-        string reply_to_id FK
-        boolean is_pinned
-        datetime created_at
-    }
-
-    Moment {
-        string id PK
-        string author_id FK
-        string media_url
-        string caption
-        datetime created_at
-    }
-
-    MomentVisibility {
-        string id PK
-        string moment_id FK
-        string circle_id FK
-    }
-```
-
----
-
-### 2.4. Sơ đồ Tuần tự: Thiết lập Cuộc gọi WebRTC qua Signaling Gateway
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Caller as Thành viên Gọi (Caller)
-    participant GW as Socket.IO Signaling Gateway
-    participant Coturn as Coturn STUN/TURN Server
-    actor Receiver as Thành viên Nhận (Receiver)
-
-    Caller->>GW: emit("call:initiate", { circleId, type: "VIDEO" })
-    GW->>Receiver: emit("call:incoming", { callId, callerInfo })
-    Receiver-->>GW: emit("call:accept", { callId })
-    GW-->>Caller: emit("call:accepted", { callId })
-
-    Note over Caller,Receiver: Quá trình Trao đổi Băng thông & Tín hiệu (Signaling)
-    Caller->>Coturn: Xin cấp phát ICE Candidates & Relay Port
-    Caller->>GW: emit("call:signal", { callId, type: "OFFER", sdp })
-    GW->>Receiver: emit("call:signal", { type: "OFFER", sdp })
-
-    Receiver->>Coturn: Xin cấp phát ICE Candidates
-    Receiver->>GW: emit("call:signal", { callId, type: "ANSWER", sdp })
-    GW->>Caller: emit("call:signal", { type: "ANSWER", sdp })
-
-    Caller->>GW: emit("call:signal", { type: "ICE_CANDIDATE", candidate })
-    GW->>Receiver: emit("call:signal", { type: "ICE_CANDIDATE", candidate })
-
-    Note over Caller,Receiver: Thiết lập thành công P2P MediaStream trực tiếp (STUN/TURN)
-    Caller<<-->>Receiver: Truyền tải luồng Video & Âm thanh chất lượng cao
-```
-
----
-
-### 2.5. Sơ đồ Triển khai Vật lý Hệ thống (Physical Deployment Diagram)
+### 2.1. Ngữ cảnh
 
 ```mermaid
 flowchart LR
-    subgraph ClientDevices ["Thiết bị Người dùng"]
-        B1["Trình duyệt Web Khách<br>(Chrome / Firefox / Safari)"]
-        M1["Điện thoại Di động<br>(iOS / Android)"]
-    end
-
-    subgraph Internet ["Môi trường Mạng Internet Công khai"]
-        DNS["Hệ thống Phân giải Tên miền (DNS)"]
-    end
-
-    subgraph CloudVPS ["Máy chủ Linux VPS (Ubuntu Server 22.04 LTS)"]
-        subgraph TraefikBoundary ["Traefik Ingress Controller"]
-            TR["Traefik Proxy (Cổng 80 / 443)<br>• Tự cấp phát SSL Let's Encrypt<br>• Cân bằng tải & Giới hạn tần suất"]
-        end
-
-        subgraph DockerNetwork ["Mạng Nội bộ Docker (Bridge Network)"]
-            APP_WEB["Container apps-web<br>(Next.js Node.js Server: 3000)"]
-            APP_API["Container apps-api<br>(NestJS Backend Engine: 4000)"]
-            DB_PG["Container db-postgres<br>(PostgreSQL 16 Engine: 5432)"]
-            DB_REDIS["Container db-redis<br>(Redis 7 Cache Server: 6379)"]
-            SRV_TURN["Coturn TURN Daemon<br>(Cổng UDP/TCP: 3478)"]
-        end
-    end
-
-    subgraph CloudServices ["Dịch vụ Đám mây Bên ngoài"]
-        CF_R2["Cloudflare R2 Bucket<br>(Lưu trữ tệp phương tiện)"]
-    end
-
-    B1 --> DNS
-    M1 --> DNS
-    DNS --> TR
-
-    TR -->|"Proxy Pass /"| APP_WEB
-    TR -->|"Proxy Pass /api & /socket.io"| APP_API
-
-    APP_WEB -->|"Internal API Calls"| APP_API
-    APP_API -->|"Prisma TCP"| DB_PG
-    APP_API -->|"Redis TCP"| DB_REDIS
-    APP_API -->|"Presigned Upload S3"| CF_R2
-
-    B1 <-->|"STUN/TURN Relay"| SRV_TURN
-    M1 <-->|"STUN/TURN Relay"| SRV_TURN
+  G[Khách] -->|Đăng ký và đăng nhập| C[CIRCLE]
+  U[Thành viên] -->|Trao đổi và phối hợp| C
+  O[Chủ nhóm] -->|Quản lý nhóm| C
+  A[Quản trị viên] -->|Kiểm duyệt và hỗ trợ| C
+  C -->|Mã xác thực| S[Dịch vụ thư điện tử]
+  C -->|Thông báo| P[Dịch vụ thông báo đẩy]
 ```
 
----
+### 2.2. Thành phần
 
-## 3. TÍNH NHẤT QUÁN 100% GIỮA THIẾT KẾ VÀ MÃ NGUỒN (CODE ALIGNMENT)
+```mermaid
+flowchart LR
+  W[Next.js và giao diện quản trị] --> API[NestJS]
+  M[React Native và Expo] --> API
+  W <--> GW[Socket.IO]
+  M <--> GW
+  API --> D[Dịch vụ nghiệp vụ]
+  D --> GW
+  D --> ORM[Prisma] --> DB[(PostgreSQL)]
+  D --> R[(Redis)]
+```
 
-Nhóm cam kết tính nhất quán tuyệt đối giữa tài liệu thiết kế và mã nguồn thực tế:
-- **Kiểm chứng ngẫu nhiên 5 điểm bất kỳ:** Hội đồng có thể chọn ngẫu nhiên bất kỳ bảng nào trong ERD (ví dụ: `MomentVisibility`, `CircleMember`), bất kỳ Endpoint nào trong Controller hoặc bất kỳ sự kiện nào trong WebSocket Gateway, mã nguồn đều ánh xạ 1-1 chính xác không có sai lệch.
-- **Tài liệu tham khảo chi tiết:**
-  - Bản mô tả kiến trúc phần mềm đầy đủ: [`docs/architecture/SDD.md`](../architecture/SDD.md).
-  - Lược đồ Prisma Database: [`apps/backend/prisma/schema.prisma`](../../apps/backend/prisma/schema.prisma).
-  - Tài liệu đặc tả yêu cầu: [`docs/requirements/SRS.md`](../requirements/SRS.md).
+### 2.3. Dữ liệu nhóm
+
+```mermaid
+erDiagram
+    User ||--o{ CircleMember : joins
+    Circle ||--o{ CircleMember : includes
+    Circle ||--o{ Channel : contains
+    Channel ||--o{ Message : stores
+    User ||--o{ Message : sends
+    Message ||--o{ MessageReceipt : tracks
+    User ||--o{ Moment : publishes
+    Moment ||--o{ MomentVisibility : targets
+    Circle ||--o{ MomentVisibility : permits
+```
+
+UC06 dùng `auth.service.ts` dòng 1086 để tìm tài khoản đã kích hoạt theo tên hoặc định danh. Từ khóa rỗng trả danh sách rỗng. Đường dẫn `circles/friends/selectable` tại `circles.controller.ts` dòng 142 gọi dịch vụ có đọc quan hệ Friendship ở dòng 309 của `circles.service.ts`. Đây là nguồn gợi ý mời vào nhóm. Chưa đủ căn cứ để kết luận mọi gợi ý đều xuất phát từ một Circle chung.
+
+### 2.4. Tuần tự gửi tin và thiết lập cuộc gọi
+
+```mermaid
+sequenceDiagram
+    actor A as Người gửi
+    participant C as ChatController
+    participant S as ChatService
+    participant D as PostgreSQL
+    participant G as ChatGateway
+    actor B as Thành viên cùng kênh
+    A->>C: POST channels/:channelId/messages
+    C->>S: sendMessage
+    S->>D: Đối chiếu tư cách thành viên và tin gốc
+    alt Có quyền và tin gốc hợp lệ
+        S->>D: Lưu tin nhắn
+        S->>G: broadcastNewMessage
+        G-->>B: Tin mới trong kênh
+    else Ngoài quyền hoặc sai kênh
+        S-->>C: Từ chối yêu cầu
+        C-->>A: Thông báo lỗi
+    end
+```
+
+```mermaid
+sequenceDiagram
+    participant A as Người gọi
+    participant G as CallsGateway
+    participant B as Người nhận
+    A->>G: call:initiate
+    G-->>B: call:incoming
+    B->>G: call:join
+    G-->>A: call:participant-joined
+    A->>G: webrtc:signal
+    G-->>B: webrtc:signal
+    B->>G: webrtc:signal
+    G-->>A: webrtc:signal
+    A<<->>B: Luồng WebRTC trực tiếp hoặc qua TURN
+```
+
+Các điểm đối chiếu gồm `chat.service.ts` dòng 434, `chat.gateway.ts` dòng 361 và `calls.gateway.ts` dòng 68, 168, 208. Việc nhận tín hiệu chưa chứng minh hai thiết bị nghe hoặc nhìn thấy nhau.
+
+### 2.5. Triển khai
+
+```mermaid
+flowchart LR
+  C[Thiết bị] -->|Tên miền chính| W[Web trên Vercel]
+  C -->|Tên miền API| T[Traefik trên VPS]
+  T --> B[Backend]
+  B --> P[(PostgreSQL)]
+  B --> R[(Redis)]
+  C <--> TURN[Coturn]
+```
+
+Web được triển khai tự động trên Vercel. Cấu hình trong `docker-compose.prod.yml` mô tả dịch vụ và định tuyến trên VPS. Để xác nhận một lần triển khai phải đối chiếu nhật ký thực thi với phiên bản phục vụ sau triển khai.
+
+## 3. Đối chiếu các hình trong Chương 4
+
+| Sơ đồ | Vị trí kiểm tra | Nội dung đối chiếu |
+| --- | --- | --- |
+| Ngữ cảnh, Hình 4.1 | apps/web, apps/mobile và modules/auth | Điểm truy cập của người dùng và xác thực tài khoản. |
+| Thành phần, Hình 4.2 | apps/backend/src/app.module.ts và thư mục modules | Đăng ký các phân hệ và dịch vụ dùng chung. |
+| Dữ liệu, Hình 4.3 | apps/backend/prisma/schema.prisma | Các khóa và quan hệ của CircleMember, Channel, Message, MomentVisibility. |
+| Tuần tự, Hình 4.4 | chat.controller.ts, chat.service.ts và chat.gateway.ts trong modules/chat | Điểm nhận yêu cầu, hàm sendMessage và hàm broadcastNewMessage. |
+| Triển khai, Hình 4.5 | docker-compose.prod.yml và trạng thái Vercel trên GitHub | Định tuyến theo tên miền, mạng nội bộ và vùng lưu trữ. |

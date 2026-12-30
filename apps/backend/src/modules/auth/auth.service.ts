@@ -1,3 +1,4 @@
+import type { JwtSignOptions } from '@nestjs/jwt';
 import {
   BadRequestException,
   ConflictException,
@@ -28,13 +29,13 @@ import { ChangePasswordDto } from './dto/change-password.dto';
 import { SetPasswordDto } from './dto/set-password.dto';
 import { UpdateProfileDto } from './dto/update-profile.dto';
 import { AuthResponseData, AuthTokens, AuthUserData, GlobalRole, PublicUserEntity, SessionEntity } from '@circle/types';
-import { Locale, locales } from '@circle/shared';
+import { Locale, locales, stripEdgeChars } from '@circle/shared';
 import { TurnstileService } from './turnstile.service';
 import {
   AttestationService,
   type MobileAttestationInput,
 } from './attestation/attestation.service';
-import { markSessionRevoked, markUserRevoked } from './strategies/jwt.strategy';
+import { markCredentialsChanged, markSessionRevoked } from './strategies/jwt.strategy';
 
 @Injectable()
 export class AuthService {
@@ -112,7 +113,7 @@ export class AuthService {
    * Generates a unique default user handle identifier (e.g. user_e7b1a2).
    */
   async generateDefaultHandle(displayName: string): Promise<string> {
-    const baseSlug = __stripEdgeChars(displayName
+    const baseSlug = stripEdgeChars(displayName
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
@@ -140,12 +141,12 @@ export class AuthService {
   async generateTokens(payload: { sub: string; email: string; globalRole: string; sessionRevision?: number }): Promise<AuthTokens> {
     const accessSecret = requireJwtSecret(this.configService, 'JWT_ACCESS_SECRET');
     const refreshSecret = requireJwtSecret(this.configService, 'JWT_REFRESH_SECRET');
-    const accessExpiresIn = this.configService.get<string>('JWT_ACCESS_EXPIRES_IN') || '15m';
-    const refreshExpiresIn = this.configService.get<string>('JWT_REFRESH_EXPIRES_IN') || '7d';
+    const accessExpiresIn = this.configService.get<JwtSignOptions['expiresIn']>('JWT_ACCESS_EXPIRES_IN') || '15m';
+    const refreshExpiresIn = this.configService.get<JwtSignOptions['expiresIn']>('JWT_REFRESH_EXPIRES_IN') || '7d';
 
     const sessionId = crypto.randomUUID();
     const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(payload, {
+      this.jwtService.signAsync({ ...payload, issuedAtMs: Date.now() }, {
         secret: accessSecret,
         expiresIn: accessExpiresIn,
         jwtid: sessionId,
@@ -465,7 +466,7 @@ export class AuthService {
     // Clean up Redis keys and invalidate prior access tokens
     await this.redis.del(otpKey);
     await this.redis.del(attemptKey);
-    await markUserRevoked(this.redis, user.id, Date.now());
+    await markCredentialsChanged(this.redis, user.id);
 
     // Activate user in DB
     const updatedUser = await this.prisma.user.update({
@@ -654,7 +655,7 @@ export class AuthService {
     // Clean up Redis keys and invalidate prior access tokens
     await this.redis.del(otpKey);
     await this.redis.del(attemptKey);
-    await markUserRevoked(this.redis, user.id, Date.now());
+    await markCredentialsChanged(this.redis, user.id);
 
     return {
       message: t.auth.passwordResetSuccess,
@@ -824,7 +825,7 @@ return 'ok'`;
       });
     });
 
-    await markUserRevoked(this.redis, userId, Date.now());
+    await markCredentialsChanged(this.redis, userId);
 
     return {
       message: t.auth.setPasswordSuccess,
@@ -895,7 +896,7 @@ return 'ok'`;
       });
     });
 
-    await markUserRevoked(this.redis, userId, Date.now());
+    await markCredentialsChanged(this.redis, userId);
 
     return {
       message: t.auth.changePasswordSuccess,
@@ -1284,11 +1285,4 @@ return 'ok'`;
 
     return { message: t.auth.revokeAllOtherSuccess };
   }
-}
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
 }

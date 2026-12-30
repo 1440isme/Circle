@@ -9,7 +9,8 @@ import {
   Optional,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { MemberStatus } from '@prisma/client';
+import { MemberStatus, Prisma } from '@prisma/client';
+import { DEFAULT_MAX_CALL_PARTICIPANTS } from '@circle/shared';
 import { PrismaService } from '../../database/prisma.service';
 import { NotificationEventsService } from '../notifications/notification-events.service';
 import {
@@ -21,9 +22,41 @@ import {
   InitiateCallResponse,
   CallSessionDetailEntity,
   CallParticipantEntity,
+  MemberRole,
+  MessageEntity,
+  MessageType,
+  GlobalRole,
 } from '@circle/types';
 
-export const DEFAULT_MAX_MESH_PARTICIPANTS = 6;
+const PARTICIPANT_INCLUDE = {
+  member: {
+    include: {
+      user: {
+        select: {
+          id: true,
+          email: true,
+          profile: { select: { displayName: true, avatarUrl: true } },
+        },
+      },
+    },
+  },
+} satisfies Prisma.CallParticipantInclude;
+
+const CIRCLE_SELECT = { id: true, name: true, avatarUrl: true } satisfies Prisma.CircleSelect;
+
+const ACTIVE_SESSION_INCLUDE = {
+  circle: { select: CIRCLE_SELECT },
+  participants: { where: { leftAt: null }, include: PARTICIPANT_INCLUDE },
+} satisfies Prisma.CallSessionInclude;
+
+type ParticipantRow = Prisma.CallParticipantGetPayload<{ include: typeof PARTICIPANT_INCLUDE }>;
+type SessionRow = Prisma.CallSessionGetPayload<{ include: typeof ACTIVE_SESSION_INCLUDE }>;
+
+export interface JoinedCall {
+  circleId: string;
+  participant: CallParticipantEntity;
+  participantUserIds: string[];
+}
 
 @Injectable()
 export class CallsService implements OnModuleInit {
@@ -64,23 +97,41 @@ export class CallsService implements OnModuleInit {
     if (Number.isInteger(parsed) && parsed > 0) {
       return parsed;
     }
-    return DEFAULT_MAX_MESH_PARTICIPANTS;
+    return DEFAULT_MAX_CALL_PARTICIPANTS;
   }
 
-  private async assertMeshParticipantCapacity(callSessionId: string): Promise<void> {
-    const maxParticipants = this.getMaxMeshParticipants();
-    const activeCount = await this.prisma.callParticipant.count({
-      where: {
-        callSessionId,
-        leftAt: null,
-      },
-    });
+  /**
+   * Serializes joins and leaves of one call. Without the row lock two requests could both take the
+   * last place, or a member could join a call that is just being closed.
+   */
+  private async lockCallSession(tx: Prisma.TransactionClient, callSessionId: string) {
+    await tx.$queryRaw`SELECT id FROM "CallSession" WHERE id = ${callSessionId} FOR UPDATE`;
+    return tx.callSession.findUnique({ where: { id: callSessionId } });
+  }
 
+  private async addParticipant(
+    tx: Prisma.TransactionClient,
+    callSessionId: string,
+    memberId: string,
+  ): Promise<ParticipantRow> {
+    const active = await tx.callParticipant.findFirst({
+      where: { callSessionId, memberId, leftAt: null },
+      include: PARTICIPANT_INCLUDE,
+    });
+    if (active) return active;
+
+    const maxParticipants = this.getMaxMeshParticipants();
+    const activeCount = await tx.callParticipant.count({ where: { callSessionId, leftAt: null } });
     if (activeCount >= maxParticipants) {
-      throw new BadRequestException(
-        `Call is full. Maximum ${maxParticipants} participants allowed in a mesh call.`,
-      );
+      throw new BadRequestException({
+        message: `Call is full. Maximum ${maxParticipants} participants allowed in a mesh call.`,
+        code: 'CALL_FULL',
+      });
     }
+    return tx.callParticipant.create({
+      data: { callSessionId, memberId, joinedAt: new Date() },
+      include: PARTICIPANT_INCLUDE,
+    });
   }
 
   /**
@@ -95,19 +146,20 @@ export class CallsService implements OnModuleInit {
     const turnUsername = this.configService.get<string>('TURN_USERNAME')?.trim();
     const turnCredential = this.configService.get<string>('TURN_CREDENTIAL')?.trim();
 
+    const turnUrls = turnUrl?.split(',').map((url) => url.trim()) ?? [];
     const iceServers: IceServerConfig[] = [{ urls: stunUrl }];
 
     if (turnUrl && turnSecret) {
       const expiresAt = Math.floor(Date.now() / 1000) + 3600;
       const username = `${expiresAt}:${randomUUID()}`;
       iceServers.push({
-        urls: turnUrl,
+        urls: turnUrls,
         username,
         credential: createHmac('sha1', turnSecret).update(username).digest('base64'),
       });
     } else if (turnUrl && turnUsername && turnCredential) {
       iceServers.push({
-        urls: turnUrl,
+        urls: turnUrls,
         username: turnUsername,
         credential: turnCredential,
       });
@@ -128,210 +180,80 @@ export class CallsService implements OnModuleInit {
   ): Promise<InitiateCallResponse> {
     const member = await this.prisma.circleMember.findFirst({
       where: { circleId, userId, status: MemberStatus.ACTIVE },
-      include: {
-        circle: true,
-        user: { include: { profile: true } },
-      },
     });
-
     if (!member) {
       throw new ForbiddenException('Bạn không phải là thành viên của Vòng tròn này');
     }
 
-    // Check if there is already an active call in this circle
-    let callSession = await this.prisma.callSession.findFirst({
-      where: {
-        circleId,
-        status: CallStatus.ACTIVE,
-      },
-      include: {
-        circle: {
-          select: {
-            id: true,
-            name: true,
-            avatarUrl: true,
-          },
-        },
-        participants: {
-          where: { leftAt: null },
-          include: {
-            member: {
-              include: {
-                user: {
-                  select: {
-                    id: true,
-                    email: true,
-                    profile: {
-                      select: {
-                        displayName: true,
-                        avatarUrl: true,
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
-
-    // If no active call, create a new one
-    const isJoiningExistingCall = Boolean(callSession);
-    if (!callSession) {
-      callSession = await this.prisma.callSession.create({
-        data: {
-          circleId,
-          callType,
-          status: CallStatus.ACTIVE,
-          startedAt: new Date(),
-        },
-        include: {
-          circle: {
-            select: {
-              id: true,
-              name: true,
-              avatarUrl: true,
-            },
-          },
-          participants: {
-            include: {
-              member: {
-                include: {
-                  user: {
-                    select: {
-                      id: true,
-                      email: true,
-                      profile: {
-                        select: {
-                          displayName: true,
-                          avatarUrl: true,
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
+    const { callSessionId, isNewCall } = await this.prisma.$transaction(async (tx) => {
+      // Two members who press "call" together must end up in the same session.
+      await tx.$queryRaw`SELECT id FROM "Circle" WHERE id = ${circleId} FOR NO KEY UPDATE`;
+      const running = await tx.callSession.findFirst({
+        where: { circleId, status: CallStatus.ACTIVE },
+        select: { id: true },
       });
-      this.logger.log(`Created new call session ${callSession.id} in circle ${circleId}`);
-    }
-
-    // Add caller as participant if not already in session
-    const existingParticipant = await this.prisma.callParticipant.findFirst({
-      where: {
-        callSessionId: callSession.id,
-        memberId: member.id,
-        leftAt: null,
-      },
+      const locked = running ? await this.lockCallSession(tx, running.id) : null;
+      const isRunning = locked?.status === CallStatus.ACTIVE;
+      const session = isRunning
+        ? locked
+        : await tx.callSession.create({
+            data: { circleId, callType, status: CallStatus.ACTIVE, startedAt: new Date() },
+          });
+      await this.addParticipant(tx, session.id, member.id);
+      return { callSessionId: session.id, isNewCall: !isRunning };
     });
-
-    if (!existingParticipant) {
-      if (isJoiningExistingCall) {
-        await this.assertMeshParticipantCapacity(callSession.id);
-      }
-      await this.prisma.callParticipant.create({
-        data: {
-          callSessionId: callSession.id,
-          memberId: member.id,
-          joinedAt: new Date(),
-        },
-      });
-    }
-
-    // Re-fetch complete session details
-    const fullSession = await this.getCallSessionDetail(callSession.id);
-    const iceServers = this.getIceServers().iceServers;
+    if (isNewCall) this.logger.log(`Created new call session ${callSessionId} in circle ${circleId}`);
 
     return {
-      callSession: fullSession,
-      iceServers,
+      callSession: await this.getCallSessionDetail(callSessionId),
+      iceServers: this.getIceServers().iceServers,
+      isNewCall,
     };
   }
 
   /**
    * Joins an existing active call session.
    */
-  async joinCall(userId: string, callSessionId: string): Promise<CallParticipantEntity> {
-    const session = await this.prisma.callSession.findUnique({
-      where: { id: callSessionId },
+  async joinCall(userId: string, callSessionId: string): Promise<JoinedCall> {
+    return this.prisma.$transaction(async (tx) => {
+      const session = await this.lockCallSession(tx, callSessionId);
+      if (!session || session.status !== CallStatus.ACTIVE) {
+        throw new NotFoundException({
+          message: 'Cuộc gọi không tồn tại hoặc đã kết thúc',
+          code: 'CALL_ENDED',
+        });
+      }
+
+      const member = await tx.circleMember.findFirst({
+        where: { circleId: session.circleId, userId, status: MemberStatus.ACTIVE },
+      });
+      if (!member) {
+        throw new ForbiddenException({
+          message: 'Bạn không phải là thành viên của Vòng tròn này',
+          code: 'FORBIDDEN',
+        });
+      }
+
+      const participant = await this.addParticipant(tx, callSessionId, member.id);
+      const present = await tx.callParticipant.findMany({
+        where: { callSessionId, leftAt: null },
+        select: { member: { select: { userId: true } } },
+      });
+      return {
+        circleId: session.circleId,
+        participant: this.mapParticipantToEntity(participant),
+        participantUserIds: [...new Set(present.map((row) => row.member.userId))],
+      };
     });
+  }
 
-    if (!session || session.status !== CallStatus.ACTIVE) {
-      throw new NotFoundException('Cuộc gọi không tồn tại hoặc đã kết thúc');
-    }
-
-    const member = await this.prisma.circleMember.findFirst({
-      where: { circleId: session.circleId, userId, status: MemberStatus.ACTIVE },
+  /** Calls that still list participants, used to find members whose client is gone. */
+  async listActiveParticipants(joinedBefore: Date): Promise<Array<{ callSessionId: string; userId: string }>> {
+    const rows = await this.prisma.callParticipant.findMany({
+      where: { leftAt: null, joinedAt: { lt: joinedBefore }, callSession: { status: CallStatus.ACTIVE } },
+      select: { callSessionId: true, member: { select: { userId: true } } },
     });
-
-    if (!member) {
-      throw new ForbiddenException('Bạn không phải là thành viên của Vòng tròn này');
-    }
-
-    // Check if participant already active
-    const activeParticipant = await this.prisma.callParticipant.findFirst({
-      where: {
-        callSessionId,
-        memberId: member.id,
-        leftAt: null,
-      },
-      include: {
-        member: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                email: true,
-                profile: {
-                  select: {
-                    displayName: true,
-                    avatarUrl: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
-
-    if (activeParticipant) {
-      return this.mapParticipantToEntity(activeParticipant);
-    }
-
-    await this.assertMeshParticipantCapacity(callSessionId);
-
-    // Create participant record
-    const participant = await this.prisma.callParticipant.create({
-      data: {
-        callSessionId,
-        memberId: member.id,
-        joinedAt: new Date(),
-      },
-      include: {
-        member: {
-          include: {
-            user: {
-              select: {
-                id: true,
-                email: true,
-                profile: {
-                  select: {
-                    displayName: true,
-                    avatarUrl: true,
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
-
-    return this.mapParticipantToEntity(participant);
+    return rows.map(({ callSessionId, member }) => ({ callSessionId, userId: member.userId }));
   }
 
   /**
@@ -346,101 +268,60 @@ export class CallsService implements OnModuleInit {
     circleId: string;
     isCallEnded: boolean;
     endedAt?: string;
-    summaryMessage?: any;
+    summaryMessage?: MessageEntity | null;
   }> {
-    const session = await this.prisma.callSession.findUnique({
-      where: { id: callSessionId },
-      include: {
-        participants: {
-          where: { leftAt: null },
-        },
-      },
-    });
-
-    if (!session) {
-      throw new NotFoundException('Cuộc gọi không tồn tại');
-    }
-
-    if (session.status === CallStatus.ENDED) {
-      return {
-        success: true,
-        callSessionId,
-        circleId: session.circleId,
-        isCallEnded: true,
-        endedAt: session.endedAt?.toISOString(),
-      };
-    }
-
-    const member = await this.prisma.circleMember.findFirst({
-      where: { circleId: session.circleId, userId, status: MemberStatus.ACTIVE },
-    });
-
-    if (!member) {
-      throw new ForbiddenException('Bạn không thuộc Vòng tròn này');
-    }
-
-    // Mark current member leftAt
-    await this.prisma.callParticipant.updateMany({
-      where: {
-        callSessionId,
-        memberId: member.id,
-        leftAt: null,
-      },
-      data: {
-        leftAt: new Date(),
-      },
-    });
-
-    // Check remaining active participants
-    const remainingActive = await this.prisma.callParticipant.count({
-      where: {
-        callSessionId,
-        leftAt: null,
-      },
-    });
-
-    let isCallEnded = false;
-    let endedAt: string | undefined = undefined;
-    let summaryMessage: any = null;
-
-    if (remainingActive === 0) {
-      const endedDate = new Date();
-      endedAt = endedDate.toISOString();
-      const updateResult = await this.prisma.callSession.updateMany({
-        where: {
-          id: callSessionId,
-          status: CallStatus.ACTIVE,
-        },
-        data: {
-          status: CallStatus.ENDED,
-          endedAt: endedDate,
-        },
-      });
-
-      isCallEnded = true;
-
-      // Only the atomic winner creates the summary message (guaranteed exactly once)
-      if (updateResult.count > 0) {
-        summaryMessage = await this.createCallSummaryMessage(
-          session.circleId,
-          callSessionId,
-          session.callType,
-          session.startedAt,
-          endedDate,
-          userId,
-        );
-        await this.notifyMissedCall(session);
+    const { session, endedAt, wasRunning } = await this.prisma.$transaction(async (tx) => {
+      const locked = await this.lockCallSession(tx, callSessionId);
+      if (!locked) throw new NotFoundException('Cuộc gọi không tồn tại');
+      if (locked.status === CallStatus.ENDED) {
+        return { session: locked, endedAt: locked.endedAt ?? new Date(), wasRunning: false };
       }
-    }
+
+      // A member removed from the Circle must still be able to free their place.
+      const member = await tx.circleMember.findFirst({ where: { circleId: locked.circleId, userId } });
+      if (!member) throw new ForbiddenException('Bạn không thuộc Vòng tròn này');
+
+      const now = new Date();
+      await tx.callParticipant.updateMany({
+        where: { callSessionId, memberId: member.id, leftAt: null },
+        data: { leftAt: now },
+      });
+      const remaining = await tx.callParticipant.count({ where: { callSessionId, leftAt: null } });
+      if (remaining > 0) return { session: locked, endedAt: null, wasRunning: true };
+
+      await tx.callSession.updateMany({
+        where: { id: callSessionId, status: CallStatus.ACTIVE },
+        data: { status: CallStatus.ENDED, endedAt: now },
+      });
+      return { session: locked, endedAt: now, wasRunning: true };
+    });
 
     return {
       success: true,
       callSessionId,
       circleId: session.circleId,
-      isCallEnded,
-      endedAt,
-      summaryMessage,
+      isCallEnded: endedAt !== null,
+      endedAt: endedAt?.toISOString(),
+      summaryMessage: endedAt && wasRunning ? await this.publishCallEnd(session, endedAt, userId) : null,
     };
+  }
+
+  /** Runs once per call, for the request that closed it. */
+  private async publishCallEnd(
+    session: { id: string; circleId: string; callType: string; startedAt: Date },
+    endedAt: Date,
+    userId: string,
+  ) {
+    const summaryMessage = await this.createCallSummaryMessage(
+      session.circleId,
+      session.id,
+      session.callType,
+      session.startedAt,
+      endedAt,
+      userId,
+    );
+    await this.notifyMissedCall(session);
+    return summaryMessage;
   }
 
   private async notifyMissedCall(session: { id: string; circleId: string; startedAt: Date }) {
@@ -476,12 +357,8 @@ export class CallsService implements OnModuleInit {
     startedAt: Date,
     endedAt: Date,
     fallbackUserId?: string,
-  ) {
+  ): Promise<MessageEntity | null> {
     try {
-      if (!this.prisma.channel?.findFirst || !this.prisma.circleMember?.findFirst || !this.prisma.message?.create) {
-        return null;
-      }
-
       const channel = await this.prisma.channel.findFirst({
         where: { circleId, type: 'TEXT' },
         orderBy: { createdAt: 'asc' },
@@ -537,7 +414,7 @@ export class CallsService implements OnModuleInit {
         id: rawMessage.id,
         channelId: rawMessage.channelId,
         memberId: rawMessage.memberId,
-        type: rawMessage.type,
+        type: rawMessage.type as MessageType,
         content: rawMessage.content,
         fileUrl: rawMessage.fileUrl,
         fileName: rawMessage.fileName,
@@ -551,7 +428,7 @@ export class CallsService implements OnModuleInit {
               id: rawMessage.sender.id,
               circleId: rawMessage.sender.circleId,
               userId: rawMessage.sender.userId,
-              role: rawMessage.sender.role,
+              role: rawMessage.sender.role as MemberRole,
               nickname: rawMessage.sender.nickname,
               joinedAt: rawMessage.sender.joinedAt.toISOString(),
               updatedAt: rawMessage.sender.updatedAt.toISOString(),
@@ -560,7 +437,7 @@ export class CallsService implements OnModuleInit {
                     id: rawMessage.sender.user.id,
                     email: rawMessage.sender.user.email,
                     isActivated: rawMessage.sender.user.isActivated,
-                    globalRole: rawMessage.sender.user.globalRole,
+                    globalRole: rawMessage.sender.user.globalRole as GlobalRole,
                     createdAt: rawMessage.sender.user.createdAt.toISOString(),
                     updatedAt: rawMessage.sender.user.updatedAt.toISOString(),
                     profile: rawMessage.sender.user.profile
@@ -584,8 +461,8 @@ export class CallsService implements OnModuleInit {
         userReactions: [],
         isPinned: false,
       };
-    } catch (err: any) {
-      this.logger.error(`Error creating call summary message: ${err.message}`);
+    } catch (error) {
+      this.logger.error(`Error creating call summary message: ${String(error)}`);
       return null;
     }
   }
@@ -601,7 +478,7 @@ export class CallsService implements OnModuleInit {
     callSessionId: string;
     circleId: string;
     endedAt: string;
-    summaryMessage?: any;
+    summaryMessage?: MessageEntity | null;
   }> {
     const session = await this.prisma.callSession.findUnique({
       where: { id: callSessionId },
@@ -652,19 +529,8 @@ export class CallsService implements OnModuleInit {
       },
     });
 
-    let summaryMessage: any = null;
-    if (updateResult.count > 0) {
-      // Create call summary message exactly once
-      summaryMessage = await this.createCallSummaryMessage(
-        session.circleId,
-        callSessionId,
-        session.callType,
-        session.startedAt,
-        endedAt,
-        userId,
-      );
-      await this.notifyMissedCall(session);
-    }
+    const summaryMessage =
+      updateResult.count > 0 ? await this.publishCallEnd(session, endedAt, userId) : null;
 
     return {
       success: true,
@@ -695,36 +561,7 @@ export class CallsService implements OnModuleInit {
         circleId,
         status: CallStatus.ACTIVE,
       },
-      include: {
-        circle: {
-          select: {
-            id: true,
-            name: true,
-            avatarUrl: true,
-          },
-        },
-        participants: {
-          where: { leftAt: null },
-          include: {
-            member: {
-              include: {
-                user: {
-                  select: {
-                    id: true,
-                    email: true,
-                    profile: {
-                      select: {
-                        displayName: true,
-                        avatarUrl: true,
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
+      include: ACTIVE_SESSION_INCLUDE,
     });
 
     if (!activeSession) return null;
@@ -752,35 +589,7 @@ export class CallsService implements OnModuleInit {
       where: { circleId },
       orderBy: { startedAt: 'desc' },
       take: Math.min(limit, 50),
-      include: {
-        circle: {
-          select: {
-            id: true,
-            name: true,
-            avatarUrl: true,
-          },
-        },
-        participants: {
-          include: {
-            member: {
-              include: {
-                user: {
-                  select: {
-                    id: true,
-                    email: true,
-                    profile: {
-                      select: {
-                        displayName: true,
-                        avatarUrl: true,
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
+      include: { ...ACTIVE_SESSION_INCLUDE, participants: { include: PARTICIPANT_INCLUDE } },
     });
 
     return sessions.map((s) => this.mapSessionToDetailEntity(s));
@@ -792,36 +601,7 @@ export class CallsService implements OnModuleInit {
   async getCallSessionDetail(callSessionId: string): Promise<CallSessionDetailEntity> {
     const session = await this.prisma.callSession.findUnique({
       where: { id: callSessionId },
-      include: {
-        circle: {
-          select: {
-            id: true,
-            name: true,
-            avatarUrl: true,
-          },
-        },
-        participants: {
-          where: { leftAt: null },
-          include: {
-            member: {
-              include: {
-                user: {
-                  select: {
-                    id: true,
-                    email: true,
-                    profile: {
-                      select: {
-                        displayName: true,
-                        avatarUrl: true,
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-        },
-      },
+      include: ACTIVE_SESSION_INCLUDE,
     });
 
     if (!session) {
@@ -832,7 +612,6 @@ export class CallsService implements OnModuleInit {
   }
 
   async getCallMutedUserIds(circleId: string): Promise<string[]> {
-    if (!this.prisma.circleMember?.findMany) return [];
     const muted = await this.prisma.circleMember.findMany({
       where: {
         circleId,
@@ -844,12 +623,12 @@ export class CallsService implements OnModuleInit {
     return muted.map((m) => m.userId);
   }
 
-  private mapSessionToDetailEntity(raw: any): CallSessionDetailEntity {
+  private mapSessionToDetailEntity(raw: SessionRow): CallSessionDetailEntity {
     return {
       id: raw.id,
       circleId: raw.circleId,
-      callType: raw.callType,
-      status: raw.status,
+      callType: raw.callType as CallType,
+      status: raw.status as CallStatus,
       startedAt: raw.startedAt.toISOString(),
       endedAt: raw.endedAt ? raw.endedAt.toISOString() : null,
       circle: raw.circle
@@ -859,13 +638,11 @@ export class CallsService implements OnModuleInit {
             avatarUrl: raw.circle.avatarUrl,
           }
         : undefined,
-      participants: (raw.participants || []).map((p: any) =>
-        this.mapParticipantToEntity(p),
-      ),
+      participants: raw.participants.map((participant) => this.mapParticipantToEntity(participant)),
     };
   }
 
-  private mapParticipantToEntity(raw: any): CallParticipantEntity {
+  private mapParticipantToEntity(raw: ParticipantRow): CallParticipantEntity {
     return {
       id: raw.id,
       callSessionId: raw.callSessionId,
@@ -876,7 +653,7 @@ export class CallsService implements OnModuleInit {
         ? {
             id: raw.member.id,
             userId: raw.member.userId,
-            role: raw.member.role,
+            role: raw.member.role as MemberRole,
             nickname: raw.member.nickname,
             user: raw.member.user
               ? {

@@ -35,6 +35,7 @@ export * from "./constants/emojis";
 export * from "./planning";
 
 // Geo & Distance Utilities (UC19)
+export * from "./utils/text";
 export * from "./utils/distance";
 export * from "./utils/location-search";
 export * from "./utils/chat-preview";
@@ -45,8 +46,15 @@ export * from './utils/chat-message-actions';
 export * from './utils/media-hub';
 export * from './utils/words-unsaid';
 export * from './utils/calendar-recurrence';
+export * from './utils/calendar-rsvp';
 export * from './utils/circle-capacity';
 export * from './utils/circle-invite';
 
 export * from './utils/moment-api';
 export * from './utils/avatar';
+
+// Group call engine shared by Web and Mobile
+export * from './calls/quality';
+export * from './calls/grid';
+export * from './calls/rtc';
+export * from './calls/call-mesh';

@@ -57,10 +57,6 @@ export function subscribeSocketReconnect(listener: () => void): () => void {
   };
 }
 
-export function isSocketConnected(): boolean {
-  return !!socket?.connected;
-}
-
 /**
  * Initializes or returns the existing Socket.IO singleton instance.
  */
@@ -107,7 +103,7 @@ export function getSocket(): Socket | null {
   socket.on('connect', () => {
     notifyConnectionChange(true);
     if (currentActiveChannelId) {
-      socket?.emit('chat:join-channel', { channelId: currentActiveChannelId });
+      joinChannelRoom(currentActiveChannelId);
     }
     if (hasBeenDisconnected) {
       hasBeenDisconnected = false;
@@ -143,15 +139,27 @@ export function disconnectSocket(): void {
   }
 }
 
+// The gateway finishes its async user lookup after the transport connects.
+// Retry only this initialization race, never a membership rejection.
+function requestChannelJoin(client: Socket, channelId: string, attempt: number) {
+  const connectionId = client.id;
+  client.emit('chat:join-channel', { channelId }, (reply?: { success: boolean; error?: string }) => {
+    if (reply?.error !== 'Unauthorized' || attempt >= 4) return;
+    setTimeout(() => {
+      if (client === socket && client.connected && client.id === connectionId && channelId === currentActiveChannelId) {
+        requestChannelJoin(client, channelId, attempt + 1);
+      }
+    }, 100 * 2 ** attempt);
+  });
+}
+
 /**
  * Join a specific channel room for realtime group chat events.
  */
 export function joinChannelRoom(channelId: string): void {
   currentActiveChannelId = channelId;
   const s = getSocket();
-  if (s && channelId) {
-    s.emit('chat:join-channel', { channelId });
-  }
+  if (s?.connected && channelId) requestChannelJoin(s, channelId, 0);
 }
 
 /**

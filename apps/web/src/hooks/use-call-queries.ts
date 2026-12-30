@@ -1,109 +1,83 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { apiRequest } from '../lib/api';
-import { getSocket } from '../lib/socket';
-import {
-  CallType,
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type {
+  CallEndedPayload,
+  CallIncomingEventPayload,
   CallSessionDetailEntity,
-  InitiateCallResponse,
+  CallType,
   IceServersResponse,
-  CallParticipantEntity,
+  InitiateCallResponse,
 } from '@circle/types';
+import type { TranslationDictionary } from '@circle/shared';
+import { ApiError, apiRequest } from '../lib/api';
+import { getSocket } from '../lib/socket';
+
+/** Below the one-hour lifetime of the relay credentials, so a long call never adds a member with expired ones. */
+const ICE_SERVERS_REFRESH_MS = 30 * 60 * 1000;
 
 export const CALL_KEYS = {
-  all: ['calls'] as const,
-  active: (circleId: string | null) => [...CALL_KEYS.all, 'active', circleId] as const,
-  history: (circleId: string | null) => [...CALL_KEYS.all, 'history', circleId] as const,
-  iceServers: () => [...CALL_KEYS.all, 'iceServers'] as const,
+  active: (circleId: string | null) => ['calls', 'active', circleId] as const,
+  iceServers: ['calls', 'iceServers'] as const,
 };
+
+/** The call endpoints answer with the bare entity instead of the usual `{ data }` envelope. */
+async function callRequest<T>(endpoint: string, options?: RequestInit): Promise<T> {
+  return (await apiRequest<T>(endpoint, options)) as unknown as T;
+}
 
 /**
  * Fetch ICE server configurations (STUN & TURN).
  */
 export function useIceServersQuery() {
   return useQuery({
-    queryKey: CALL_KEYS.iceServers(),
-    queryFn: async () => {
-      const res = await apiRequest<IceServersResponse>('/calls/ice-servers');
-      const data: any = (res as any)?.data || res;
-      return data?.iceServers || [];
-    },
-    staleTime: 1000 * 60 * 30, // 30 minutes cache
+    queryKey: CALL_KEYS.iceServers,
+    queryFn: async () => (await callRequest<IceServersResponse>('/calls/ice-servers')).iceServers,
+    staleTime: ICE_SERVERS_REFRESH_MS,
+    refetchInterval: ICE_SERVERS_REFRESH_MS,
   });
 }
 
 /**
  * Queries the active call session in the circle and syncs with realtime socket events.
  */
-export function useActiveCallQuery(
-  circleId: string | null,
-  options?: { enabled?: boolean },
-) {
+export function useActiveCallQuery(circleId: string | null, options?: { enabled?: boolean }) {
   const queryClient = useQueryClient();
   const isEnabled = Boolean(circleId) && (options?.enabled ?? true);
 
   const query = useQuery({
     queryKey: CALL_KEYS.active(circleId),
-    queryFn: async () => {
-      if (!circleId) return null;
-      try {
-        const res = await apiRequest<CallSessionDetailEntity>(
-          `/circles/${circleId}/calls/active`,
-        );
-        const data: any = (res as any)?.data || res;
-        return data || null;
-      } catch {
-        return null;
-      }
-    },
+    queryFn: () => callRequest<CallSessionDetailEntity | null>(`/circles/${circleId}/calls/active`),
     enabled: isEnabled,
     staleTime: 1000 * 5,
   });
 
-  // Realtime synchronization via Socket.IO
   useEffect(() => {
-    if (!circleId || !isEnabled) return;
-    const socket = getSocket();
+    const socket = isEnabled ? getSocket() : null;
     if (!socket) return;
-
-    const handleIncoming = (payload: any) => {
-      if (payload.circleId === circleId) {
-        void queryClient.invalidateQueries({ queryKey: CALL_KEYS.active(circleId) });
-      }
+    const queryKey = CALL_KEYS.active(circleId);
+    const refresh = () => void queryClient.invalidateQueries({ queryKey });
+    const onIncoming = (payload: CallIncomingEventPayload) => {
+      if (payload.circleId === circleId) refresh();
+    };
+    const onEnded = (payload: CallEndedPayload) => {
+      if (payload.circleId !== circleId) return;
+      queryClient.setQueryData<CallSessionDetailEntity | null>(queryKey, (current) =>
+        current?.id === payload.callSessionId ? null : current,
+      );
+      refresh();
     };
 
-    const handleEnded = (payload: any) => {
-      if (!payload || !payload.circleId || payload.circleId === circleId || (query.data && query.data.id === payload.callSessionId)) {
-        queryClient.setQueryData(CALL_KEYS.active(circleId), null);
-        void queryClient.invalidateQueries({ queryKey: CALL_KEYS.active(circleId) });
-      }
-    };
-
-    const handleParticipantChange = () => {
-      void queryClient.invalidateQueries({ queryKey: CALL_KEYS.active(circleId) });
-    };
-
-    const handleChatMessage = (msg: any) => {
-      if (msg?.content?.startsWith('[CALL_SUMMARY]:')) {
-        queryClient.setQueryData(CALL_KEYS.active(circleId), null);
-        void queryClient.invalidateQueries({ queryKey: CALL_KEYS.active(circleId) });
-      }
-    };
-
-    socket.on('call:incoming', handleIncoming);
-    socket.on('call:ended', handleEnded);
-    socket.on('call:participant-joined', handleParticipantChange);
-    socket.on('call:participant-left', handleParticipantChange);
-    socket.on('chat:message', handleChatMessage);
-
+    socket.on('call:incoming', onIncoming);
+    socket.on('call:ended', onEnded);
+    socket.on('call:participant-joined', refresh);
+    socket.on('call:participant-left', refresh);
     return () => {
-      socket.off('call:incoming', handleIncoming);
-      socket.off('call:ended', handleEnded);
-      socket.off('call:participant-joined', handleParticipantChange);
-      socket.off('call:participant-left', handleParticipantChange);
-      socket.off('chat:message', handleChatMessage);
+      socket.off('call:incoming', onIncoming);
+      socket.off('call:ended', onEnded);
+      socket.off('call:participant-joined', refresh);
+      socket.off('call:participant-left', refresh);
     };
-  }, [circleId, isEnabled, queryClient, query.data]);
+  }, [circleId, isEnabled, queryClient]);
 
   return query;
 }
@@ -113,112 +87,19 @@ export function useActiveCallQuery(
  */
 export function useInitiateCallMutation() {
   const queryClient = useQueryClient();
-
   return useMutation({
-    mutationFn: async ({
-      circleId,
-      callType,
-    }: {
-      circleId: string;
-      callType: CallType;
-    }) => {
-      const res = await apiRequest<InitiateCallResponse>(
-        `/circles/${circleId}/calls`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ callType }),
-        },
-      );
-      return (res as any)?.data || res;
-    },
-    onSuccess: (data: any, variables) => {
-      const session = data?.callSession || data;
-      if (session) {
-        queryClient.setQueryData(
-          CALL_KEYS.active(variables.circleId),
-          session,
-        );
-      }
+    mutationFn: ({ circleId, callType }: { circleId: string; callType: CallType }) =>
+      callRequest<InitiateCallResponse>(`/circles/${circleId}/calls`, {
+        method: 'POST',
+        body: JSON.stringify({ callType }),
+      }),
+    onSuccess: ({ callSession }, { circleId }) => {
+      queryClient.setQueryData(CALL_KEYS.active(circleId), callSession);
     },
   });
 }
 
-/**
- * Joins an ongoing active call.
- */
-export function useJoinCallMutation() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ callSessionId }: { callSessionId: string; circleId?: string }) => {
-      const res = await apiRequest<CallParticipantEntity>(
-        `/calls/${callSessionId}/join`,
-        {
-          method: 'POST',
-        },
-      );
-      return (res as any)?.data || res;
-    },
-    onSuccess: (_data, variables) => {
-      void queryClient.invalidateQueries({
-        queryKey: variables.circleId
-          ? CALL_KEYS.active(variables.circleId)
-          : [...CALL_KEYS.all, 'active'],
-      });
-    },
-  });
-}
-
-/**
- * Leaves an ongoing call session.
- */
-export function useLeaveCallMutation() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ callSessionId }: { callSessionId: string; circleId?: string }) => {
-      const res = await apiRequest<{ success: boolean; isCallEnded: boolean }>(
-        `/calls/${callSessionId}/leave`,
-        {
-          method: 'POST',
-        },
-      );
-      return (res as any)?.data || res;
-    },
-    onSuccess: (data: any, variables) => {
-      const targetKey = variables.circleId
-        ? CALL_KEYS.active(variables.circleId)
-        : [...CALL_KEYS.all, 'active'];
-      if (data?.isCallEnded) {
-        queryClient.setQueriesData({ queryKey: targetKey }, null);
-      }
-      void queryClient.invalidateQueries({ queryKey: targetKey });
-    },
-  });
-}
-
-/**
- * Ends an ongoing call session completely.
- */
-export function useEndCallMutation() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: async ({ callSessionId }: { callSessionId: string; circleId?: string }) => {
-      const res = await apiRequest<{ success: boolean; endedAt: string }>(
-        `/calls/${callSessionId}/end`,
-        {
-          method: 'POST',
-        },
-      );
-      return (res as any)?.data || res;
-    },
-    onSuccess: (_data, variables) => {
-      const targetKey = variables.circleId
-        ? CALL_KEYS.active(variables.circleId)
-        : [...CALL_KEYS.all, 'active'];
-      queryClient.setQueriesData({ queryKey: targetKey }, null);
-      void queryClient.invalidateQueries({ queryKey: targetKey });
-    },
-  });
+/** The only rejected start is a call that already has the maximum number of members. */
+export function getCallStartError(error: unknown, t: TranslationDictionary): string {
+  return error instanceof ApiError && error.statusCode === 400 ? t.calls.callFull : t.calls.startCallError;
 }

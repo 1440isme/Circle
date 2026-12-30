@@ -1,7 +1,8 @@
+import { useEventCallback } from '@/hooks/use-event-callback';
 import * as ImagePicker from 'expo-image-picker';
 import { mobileIconButtonStyle, webUserRadius } from '../ui/control-styles';
 import { uploadMobileMedia } from '../../services/storage-upload.service';
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import * as ReactNative from 'react-native';
 import {
   Modal,
@@ -27,7 +28,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter, useSegments } from 'expo-router';
 import {
   X,
-  MessageSquare,
   Users,
   ShieldCheck,
   UserX,
@@ -36,31 +36,23 @@ import {
   Crown,
   Check,
   Search,
-  UserPlus,
   ChevronRight,
   AlertTriangle,
   ArrowLeft,
   Copy,
   Sliders,
-  Eye,
-  EyeOff,
   Bell,
   BellOff,
   Flag,
   HelpCircle,
-  Image as ImageIcon,
-  Link as LinkIcon,
   Pencil,
-  Save,
   Share2,
   Camera,
-  Bot,
-  UserMinus,
 } from 'lucide-react-native';
 import { useThemeStore } from '../../stores/theme.store';
 import { useLanguageStore } from '../../stores/language.store';
 import { useAuthStore } from '../../stores/auth.store';
-import { useCircleStore, CircleManageTab } from '../../stores/circle.store';
+import { useCircleStore } from '../../stores/circle.store';
 import { getApiBaseUrl } from '../../services/api';
 import { useSoundStore } from '../../stores/sound.store';
 import { triggerSelectionHaptic } from '../../services/sound.service';
@@ -83,7 +75,6 @@ import {
   useAddMembersMutation,
   useReviewJoinRequestMutation,
   useUpdateCircleMutation,
-  useCreateReportMutation,
 } from '../../hooks/use-circle-queries';
 import { getStorageItem, setStorageItem } from '../../services/storage';
 import { useEdgeSwipeDismiss } from '../../hooks/use-edge-swipe';
@@ -96,7 +87,7 @@ import {
   getEffectiveCircleCapacity,
   getActiveCircleMute,
   MessageBubbleThemes,
-  MessageTheme,
+  MessageTheme, stripEdgeChars,
 } from '@circle/shared';
 import { CircleNotificationSettings, CircleMuteDuration, UpdateCircleNotificationSettingsInput, MemberRole, PublicUserEntity, ModerationReason } from '@circle/types';
 import { sendMobileCircleThemeUpdate } from '../../services/socket';
@@ -294,10 +285,6 @@ export function CircleManagementModal() {
   const {
     colors,
     resolvedTheme,
-    theme,
-    setTheme,
-    messageTheme,
-    setMessageTheme,
   } = useThemeStore();
   const t = useLanguageStore((s) => s.t);
   const user = useAuthStore((s) => s.user);
@@ -373,7 +360,7 @@ export function CircleManagementModal() {
   const addMembersMutation = useAddMembersMutation(circleId || '');
   const reviewJoinRequestMutation = useReviewJoinRequestMutation(circleId || '');
   const updateCircleMutation = useUpdateCircleMutation(circleId || '');
-  const createReportMutation = useCreateReportMutation(circleId || '');
+
 
   // Tab 1: Chat Info States (Pencil Edit Mode & Avatar Upload)
   const [isEditingChatInfo, setIsEditingChatInfo] = useState(false);
@@ -547,7 +534,7 @@ export function CircleManagementModal() {
   const inviteCode = circle?.inviteCode || '';
   const webOrigin = (() => {
     const envWeb = process.env.EXPO_PUBLIC_WEB_URL?.trim();
-    if (envWeb) return __stripEdgeChars(envWeb, '/');
+    if (envWeb) return stripEdgeChars(envWeb, '/');
     const apiUrl = getApiBaseUrl();
     if (/localhost|127\.0\.0\.1|^https?:\/\/(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(apiUrl)) {
       return apiUrl.replace(/\/api\/v1\/?$/, '').replace(/:4000$/, ':3000');
@@ -838,7 +825,7 @@ export function CircleManagementModal() {
     }
   };
 
-  const handleKickMember = (memberId: string, name: string) => {
+  const handleKickMember = useEventCallback((memberId: string, name: string) => {
     setErrorMessage(null);
     setPendingConfirm({
       type: 'kick',
@@ -848,9 +835,9 @@ export function CircleManagementModal() {
       confirmLabel: t.circle.kickMember,
       danger: true,
     });
-  };
+  });
 
-  const handleTransferOwnership = (newOwnerId: string, name: string) => {
+  const handleTransferOwnership = useEventCallback((newOwnerId: string, name: string) => {
     setErrorMessage(null);
     setPendingConfirm({
       type: 'transfer',
@@ -860,7 +847,7 @@ export function CircleManagementModal() {
       confirmLabel: t.circle.transferOwnership,
       danger: true,
     });
-  };
+  });
 
   const handleLeaveCircle = () => {
     setErrorMessage(null);
@@ -917,7 +904,7 @@ export function CircleManagementModal() {
     }
   };
 
-  const handleReviewRequest = async (requestId: string, status: 'APPROVED' | 'REJECTED') => {
+  const handleReviewRequest = useEventCallback(async (requestId: string, status: 'APPROVED' | 'REJECTED') => {
     setErrorMessage(null);
     try {
       await reviewJoinRequestMutation.mutateAsync({
@@ -929,7 +916,7 @@ export function CircleManagementModal() {
     } catch (err: any) {
       setErrorMessage(err?.message || t.circle.actionFailed || t.common.unknownError);
     }
-  };
+  });
 
   const handleToggleMuteMember = (memberUserId: string) => {
     setMutedMemberIds((prev) => {
@@ -1071,7 +1058,7 @@ export function CircleManagementModal() {
         onViewProfile={setViewingMember}
       />
     ),
-    [user?.id, isOwner, colors, t],
+    [user?.id, isOwner, colors, t, handleTransferOwnership, handleKickMember],
   );
 
   const renderJoinRequestItem = useCallback(
@@ -1083,7 +1070,7 @@ export function CircleManagementModal() {
         onReview={handleReviewRequest}
       />
     ),
-    [colors, t],
+    [colors, handleReviewRequest, t],
   );
 
   const memberKeyExtractor = useCallback((item: any) => item.id, []);
@@ -3436,10 +3423,3 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
 });
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
-}

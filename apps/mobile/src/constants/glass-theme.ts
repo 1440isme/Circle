@@ -53,8 +53,6 @@ export interface GlassTheme {
   };
 }
 
-import { UIStyle } from '@circle/shared';
-
 export const lightGlass: GlassTheme = {
   dark: false,
   colors: {
@@ -130,8 +128,4 @@ export const darkFlat: GlassTheme = darkGlass;
 
 export function getGlassTheme(isDark: boolean, _uiStyle?: any): GlassTheme {
   return isDark ? darkGlass : lightGlass;
-}
-
-export function getAppDesignTheme(isDark: boolean, _uiStyle?: any): GlassTheme {
-  return getGlassTheme(isDark);
 }

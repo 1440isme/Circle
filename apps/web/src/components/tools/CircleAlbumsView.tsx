@@ -1,5 +1,6 @@
 'use client';
 
+import NextImage from 'next/image';
 import { SearchInput } from '../ui/TextInput';
 import { LoadingIndicator } from '../ui/LoadingIndicator';
 import { Avatar } from '../ui/Avatar';
@@ -17,7 +18,6 @@ import {
   X,
   ChevronLeft,
   ChevronDown,
-  Calendar,
   FolderOpen,
   UploadCloud,
   Loader2,
@@ -27,11 +27,8 @@ import {
   Globe,
   Copy,
   Check,
-  ExternalLink,
   Search,
-  Filter,
   Camera,
-  User,
   Pencil,
   CheckSquare,
   ChevronRight,
@@ -39,8 +36,9 @@ import {
   MessageSquare,
   EyeOff,
 } from 'lucide-react';
-import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, mediaHubDateBounds, mediaHubKind, toThumbnailPreviewUrl, type MediaHubFileType, locales, getUiExt } from '@circle/shared';
+import { evictMediaHubAfterAccessError, findMediaHubPreview, isMediaHubAccessError, isMediaHubDateWithinRange, mediaHubDateBounds, mediaHubKind, toThumbnailPreviewUrl, type MediaHubFileType, getUiExt, stripEdgeChars } from '@circle/shared';
 import { useCircleMembersQuery } from '../../hooks/use-circle-queries';
+import { useFloatingToolbarInset } from '../../hooks/use-floating-toolbar-inset';
 import { useRouter } from 'next/navigation';
 import { useLanguageStore } from '../../stores/language.store';
 import { useCircleStore } from '../../stores/circle.store';
@@ -104,7 +102,7 @@ function HubMediaThumbnail({
   if (!video) {
     const imgSrc = fallbackToRaw ? resolvedUrl : transformedUrl;
     return (
-      <img
+      <NextImage unoptimized width={320} height={320}
         src={imgSrc}
         alt={label}
         loading="lazy"
@@ -748,6 +746,7 @@ const DateRangePickerPopover: React.FC<DateRangePickerPopoverProps> = ({
 };
 
 export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) => {
+  const { toolbarRef, contentStyle } = useFloatingToolbarInset();
   const router = useRouter();
   const t = useLanguageStore((s) => s.t);
   const locale = useLanguageStore((s) => s.locale);
@@ -764,7 +763,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
   const isRecalling = recallMessage.isPending;
 
   const [activeTab, setActiveTab] = useState<HubTab>('media');
-  const [copiedLinkId, setCopiedLinkId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedSenderId, setSelectedSenderId] = useState('ALL');
   const [selectedFileType, setSelectedFileType] = useState<FileTypeFilter>('ALL');
@@ -802,7 +800,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
   const [albumError, setAlbumError] = useState<string | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [confirmDeleteAlbumId, setConfirmDeleteAlbumId] = useState<string | null>(null);
   const [pendingAlbumRecallId, setPendingAlbumRecallId] = useState<string | null>(null);
   const [brokenCovers, setBrokenCovers] = useState<Record<string, boolean>>({});
 
@@ -875,13 +872,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     ...Array.from(sourceChannels, (id) => [hiddenMessagesStorageKey(id), hiddenMessagesStorageKey(id, accountId)]).flat(),
   ] : []);
   const hiddenItemIds = useMemo(() => new Set(hiddenIds), [hiddenIds]);
-
-  const formatDisplayDate = (d: string) => {
-    if (!d) return '';
-    const parts = d.split('-');
-    if (parts.length !== 3) return d;
-    return `${parts[2]}/${parts[1]}/${parts[0]}`;
-  };
 
   // Compute unique senders / uploaders across all resources for the filter dropdown
   const uniqueSenders = useMemo(() => {
@@ -1095,9 +1085,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     }
   }, [previewHubId, previewHubFile]);
 
-
-
-
   const createAlbumMutation = useCreateAlbumMutation(circleId);
   const updateAlbumMutation = useUpdateAlbumMutation(circleId);
   const deleteAlbumMutation = useDeleteAlbumMutation(circleId);
@@ -1297,13 +1284,11 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     setAlbumError(null);
     try {
       await deleteAlbumMutation.mutateAsync(albumId);
-      setConfirmDeleteAlbumId(null);
       if (selectedAlbumId === albumId) {
         setSelectedAlbumId(null);
       }
     } catch (err: any) {
       setAlbumError(err?.message || t.collab.deleteAlbumError);
-      setConfirmDeleteAlbumId(null);
     }
   };
 
@@ -1460,12 +1445,10 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
 
   const handleCopyLink = async (id: string, url: string) => {
     try {
-      const cleanUrl = __stripEdgeChars(url.trim(), '.,;:)\]}"\'');
+      const cleanUrl = stripEdgeChars(url.trim(), '.,;:)\]}"\'');
       await navigator.clipboard.writeText(cleanUrl);
-      setCopiedLinkId(id);
       setImageSearchNotice(t.collab.copyLinkSuccess || 'Đã sao chép liên kết!');
       setTimeout(() => {
-        setCopiedLinkId(null);
         setImageSearchNotice(null);
       }, 2000);
     } catch (err) {
@@ -1747,12 +1730,11 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       <div className="relative flex-1 flex flex-col h-full bg-circle-canvas dark:bg-circle-dark-surface overflow-hidden transition-colors">
         {/* Floating Pill Controls */}
         <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
-          <div className="w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
+          <div ref={toolbarRef} className="w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
             <Pill
               className="pointer-events-auto"
               onClick={() => {
                 setSelectedAlbumId(null);
-                setConfirmDeleteAlbumId(null);
                 setAlbumError(null);
                 setIsAlbumSelectMode(false);
                 setSelectedAlbumPhotoIds(new Set());
@@ -1987,7 +1969,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
         </div>
 
         {/* Scroll-under Content Layer */}
-        <div className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-16">
+        <div style={contentStyle} className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-16">
           {isLoadingDetail ? (
             <div className="flex-1 flex items-center justify-center py-16">
               <LoadingIndicator label={t.common.loading} size="md" />
@@ -2078,7 +2060,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                         }}
                         className="group relative aspect-square rounded-2xl overflow-hidden bg-circle-wash dark:bg-circle-dark-wash cursor-pointer border border-circle-hairline/80 dark:border-circle-dark-hairline/80 shadow-2xs hover:shadow-md transition-all hover:border-circle-primary/50"
                       >
-                        <img
+                        <NextImage unoptimized width={960} height={960}
                           src={withGridImageTransform(photo.fileUrl)}
                           alt={photo.caption || t.collab.albumPhotoFallback}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -2158,7 +2140,6 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
               )}
             </div>
           ) : null}
-
 
         </div>
 
@@ -2259,7 +2240,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
     <div className="relative flex-1 flex flex-col h-full bg-circle-canvas dark:bg-circle-dark-surface overflow-hidden transition-colors">
       {/* Floating Pill Controls Bar */}
       <div className="pointer-events-none absolute top-14 lg:top-3 left-0 right-0 z-30 flex flex-col items-center gap-2 px-4 md:px-6">
-        <div className="w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
+        <div ref={toolbarRef} className="w-full flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
           {/* Left: 3 Tab Buttons (File phương tiện, File liên kết, File) */}
           <PillGroup>
             <PillSegment
@@ -2433,7 +2414,7 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
       </div>
 
       {/* Scroll-under Content Layer */}
-      <div className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-12">
+      <div style={contentStyle} className="flex-1 overflow-y-auto px-4 md:px-6 pt-28 lg:pt-20 pb-12">
         {/* =================================================================== */}
         {/* TAB 1: FILE PHƯƠNG TIỆN (ALBUM CUỘN NGANG + TẤT CẢ FILE CỘT DỌC)   */}
         {/* =================================================================== */}
@@ -2520,20 +2501,18 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
                         creatorUser?.profile?.displayName ||
                         album.creator?.nickname ||
                         t.collab.memberDefault;
-                      const creatorAvatar = creatorUser?.profile?.avatarUrl;
 
                       return (
                         <div role="button" tabIndex={0} onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.currentTarget.click(); } }}
                           key={album.id}
                           onClick={() => {
-                            setConfirmDeleteAlbumId(null);
                             setAlbumError(null);
                             setSelectedAlbumId(album.id);
                           }}
                           className="group shrink-0 w-44 sm:w-52 h-36 rounded-2xl border border-circle-hairline/80 dark:border-circle-dark-hairline/80 bg-white dark:bg-circle-dark-canvas overflow-hidden cursor-pointer shadow-2xs hover:shadow-md transition-all hover:border-circle-sage/50 relative flex flex-col justify-end p-3"
                         >
                           {coverPhoto && !isCoverBroken ? (
-                            <img
+                            <NextImage unoptimized width={960} height={960}
                               src={withGridImageTransform(coverPhoto)}
                               alt={album.albumTitle}
                               className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
@@ -3081,18 +3060,8 @@ export const CircleAlbumsView: React.FC<CircleAlbumsViewProps> = ({ circleId }) 
         </div>
       )}
 
-
-
-
       {hubConfirmations}
       {hubPreview}
     </div>
   );
 };
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
-}

@@ -1,3 +1,4 @@
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   View,
@@ -6,12 +7,10 @@ import {
   ScrollView,
   ActivityIndicator,
   Alert,
-  useWindowDimensions,
   DeviceEventEmitter,
 } from 'react-native';
 import { Text, TextInput } from '../ui/UserTypography';
 import { MobileUtilitySheetModal, useSheetKeyboardAutoScroll } from '../common/MobileUtilitySheetModal';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import {
   Plus,
@@ -36,6 +35,12 @@ import { useLanguageStore } from '../../stores/language.store';
 import { useThemeStore } from '../../stores/theme.store';
 import { useAuthStore } from '../../stores/auth.store';
 
+import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
+
+import { MOBILE_PALETTE } from '../../constants/theme';
+
+import {  getUiExt } from '@circle/shared';
+
 interface MobileLiveWheelPickerModalProps {
   visible: boolean;
   onClose: () => void;
@@ -43,31 +48,25 @@ interface MobileLiveWheelPickerModalProps {
   channelId?: string | null;
 }
 
-import { PASTEL_WHEEL_COLORS } from '../../constants/wheel-palette';
-
-import { MOBILE_PALETTE } from '../../constants/theme';
-
-import { locales, getUiExt } from '@circle/shared';
-
 export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProps> = ({
   visible,
   onClose,
   circleId,
   channelId,
 }) => {
-  const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+
+
   const { colors, resolvedTheme } = useThemeStore();
   const isDark = resolvedTheme === 'dark';
   const { locale, t } = useLanguageStore();
   const { user } = useAuthStore();
+  const insets = useSafeAreaInsets();
 
   // State các vòng quay
   const [wheels, setWheels] = useState<DecisionWheelEntity[]>([]);
   const [isLoadingWheels, setIsLoadingWheels] = useState(false);
   const [activeWheelId, setActiveWheelId] = useState<string | null>(null);
 
-  const [soundEnabled, setSoundEnabled] = useState(true);
   const [wheelsState, setWheelsState] = useState<Record<string, { optionsText: string }>>({});
 
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -160,7 +159,7 @@ export const MobileLiveWheelPickerModal: React.FC<MobileLiveWheelPickerModalProp
     if (visible) {
       void loadWheels();
     }
-  }, [visible]);
+  }, [loadWheels, visible]);
 
   const activeWheel = useMemo(() => {
     return wheels.find((w) => w.id === activeWheelId) || wheels[0] || null;

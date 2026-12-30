@@ -1,5 +1,6 @@
-import React, { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BackHandler, Modal, StyleSheet, View, type ViewProps } from 'react-native';
+import { CallOverlayOutlet } from './CallContext';
 
 type PortalNode = ViewProps['children'];
 
@@ -140,6 +141,7 @@ export function MobileOverlayHost({
       <View style={styles.root} collapsable={false}>
         {children}
         <PortalOutlet store={store} handleHardwareBack={isModal} />
+        <CallOverlayOutlet />
       </View>
     </MobileSheetPortalContext.Provider>
   );

@@ -223,6 +223,33 @@ describe('ChatService — Module 4 Realtime Group Messaging', () => {
   });
 
   describe('getChannelMessages', () => {
+    it('shares only concurrent reads of the same page after checking each membership', async () => {
+      mockPrisma.channel.findUnique.mockResolvedValue(mockChannel);
+      mockPrisma.circleMember.findUnique.mockResolvedValue(mockMember);
+      mockPrisma.message.findMany.mockResolvedValue([]);
+      const load = (limit: number) => service.getChannelMessages('user-1', 'channel-1', { limit }, 'vi');
+
+      await Promise.all([load(10), load(10), load(20)]);
+      expect(mockPrisma.circleMember.findUnique).toHaveBeenCalledTimes(3);
+      expect(mockPrisma.message.findMany).toHaveBeenCalledTimes(2);
+      await load(10);
+      expect(mockPrisma.message.findMany).toHaveBeenCalledTimes(3);
+    });
+
+    it('isolates cleared histories and releases failed reads for retry', async () => {
+      mockPrisma.channel.findUnique.mockResolvedValue(mockChannel);
+      mockPrisma.circleMember.findUnique.mockResolvedValueOnce({
+        ...mockMember, clearedChatAt: new Date('2026-10-01'),
+      }).mockResolvedValue(mockMember);
+      mockPrisma.message.findMany.mockResolvedValue([]);
+      const load = () => service.getChannelMessages('user-1', 'channel-1', { limit: 10 }, 'vi');
+      await Promise.all([load(), load()]);
+      expect(mockPrisma.message.findMany).toHaveBeenCalledTimes(2);
+      mockPrisma.message.findMany.mockRejectedValueOnce(new Error('query failed'));
+      await expect(load()).rejects.toThrow('query failed');
+      await expect(load()).resolves.toMatchObject({ data: { messages: [] } });
+    });
+
     it('TC-CHAT-008: should fetch paginated messages and return chronological order', async () => {
       mockPrisma.channel.findUnique.mockResolvedValue(mockChannel);
       mockPrisma.circleMember.findUnique.mockResolvedValue(mockMember);

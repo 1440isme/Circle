@@ -4,10 +4,10 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Search, MapPin, X, LocateFixed, Check, Loader2 } from 'lucide-react';
+import { MapPin, X, LocateFixed, Check, Loader2 } from 'lucide-react';
 import { useLanguageStore } from '../../stores/language.store';
 
-import { locales, getUiExt } from '@circle/shared';
+import { getUiExt, stripEdgeChars } from '@circle/shared';
 
 const MAPBOX_TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN || '';
 
@@ -43,7 +43,7 @@ export function extractCoordsFromQuery(str: string): { lat: number; lng: number 
 // Helper to extract clean query text for the search box
 export function extractCleanQuery(str: string): string {
   if (!str) return '';
-  return __stripEdgeChars(str
+  return stripEdgeChars(str
     .replace(/https?:\/\/[^\s]+/g, '')
     .trim(), '-–—: \t\r\n')
     .trim();
@@ -366,7 +366,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
     const lng = typeof rawLon === 'string' ? Number.parseFloat(rawLon) : Number(rawLon);
 
     const rawName = item.name || item.display_name?.split(',')?.[0] || searchQuery;
-    const cleanName = __stripEdgeChars(rawName
+    const cleanName = stripEdgeChars(rawName
       .replace(/https?:\/\/[^\s]+/g, '')
       .trim(), '-–—: \t\r\n')
       .trim();
@@ -431,7 +431,7 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
       cleanLocation = 'Vị trí hiện tại';
     }
 
-    cleanLocation = __stripEdgeChars(cleanLocation
+    cleanLocation = stripEdgeChars(cleanLocation
       .replace(/https?:\/\/[^\s]+/g, '')
       .trim(), '-–—: \t\r\n')
       .trim();
@@ -636,10 +636,3 @@ export const MapLocationPickerModal: React.FC<MapLocationPickerModalProps> = ({
     document.body
   );
 };
-
-function __stripEdgeChars(value: string, chars: string, leading = false): string {
-  let s = 0, e = value.length;
-  if (leading) while (s < e && chars.includes(value.charAt(s))) s++;
-  while (e > s && chars.includes(value.charAt(e - 1))) e--;
-  return value.slice(s, e);
-}

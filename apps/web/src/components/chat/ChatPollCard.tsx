@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Vote, Check, Clock, CheckCircle2, Lock, ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
+import { Check, Lock, ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguageStore } from '../../stores/language.store';
@@ -66,7 +66,7 @@ export const ChatPollCard: React.FC<ChatPollCardProps> = ({
   }, [circleId, pollId, queryClient]);
 
   const [pollClock, setPollClock] = useState(() => Date.now());
-  useEffect(() => schedulePollDeadlineTick(poll, () => setPollClock(Date.now())), [poll?.deadline, poll?.isClosed]);
+  useEffect(() => schedulePollDeadlineTick(poll, () => setPollClock(Date.now())), [poll]);
 
   const question = poll?.question || initialQuestion || t.collab.pollTitle;
   const isClosed = Boolean(poll && hasPollEnded(poll, pollClock));

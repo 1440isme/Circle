@@ -1,3 +1,4 @@
+import { useEffectEvent } from 'react';
 import { MobileLoadingIndicator } from '../common/MobileLoadingIndicator';
 import { MobilePill } from '../common/MobilePill';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
@@ -31,13 +32,8 @@ import {
   Share2,
   CheckSquare,
   Square,
-  Layers,
   LayoutGrid,
   Wallet,
-  Luggage,
-  MapPin,
-  ListTodo,
-  Sparkles,
   Edit3,
   MoreVertical,
   User,
@@ -90,7 +86,7 @@ import {
   SheetColumnType,
   SELECTABLE_PLANNING_TEMPLATE_TYPES,
   SHEET_COLUMN_TYPES,
-  resolveExpenseMemberId, locales, getUiExt, getPlanningTemplate } from '@circle/shared';
+  resolveExpenseMemberId, getUiExt, getPlanningTemplate } from '@circle/shared';
 import { ColorTheme } from '../../constants/theme';
 import { getGlassTheme } from '../../constants/glass-theme';
 import { useThemeStore } from '../../stores/theme.store';
@@ -200,7 +196,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
   // Modal: Create Sheet with Template Picker
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedTemplate, setSelectedTemplate] = useState<PlanningTemplateType>('custom');
-  const [draftColumns, setDraftColumns] = useState<Array<{ title: string; type: SheetColumnType }>>([]);
+  const [draftColumns, setDraftColumns] = useState<{ title: string; type: SheetColumnType }[]>([]);
   const [columnsDirty, setColumnsDirty] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   const [createError, setCreateError] = useState<string | null>(null);
@@ -257,7 +253,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
   }, []);
 
   useEffect(() => {
-    if (editingCell) {
+    if (editingCell?.cellId) {
       setIsInitialCursorEnd(true);
     } else {
       setIsInitialCursorEnd(false);
@@ -358,13 +354,17 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
     }
   };
 
+  const onLoadSheetsRequested = useEffectEvent((...args: Parameters<typeof loadSheets>) => loadSheets(...args));
+  const onLoadMembersRequested = useEffectEvent((...args: Parameters<typeof loadMembers>) => loadMembers(...args));
+  const onLoadSheetDetailRequested = useEffectEvent((...args: Parameters<typeof loadSheetDetail>) => loadSheetDetail(...args));
+
   useEffect(() => {
     setSelectedSheet(null);
     setConfirmModal(null);
     setMembers([]);
     setMembersLoadError(null);
-    void loadSheets();
-    void loadMembers();
+    void onLoadSheetsRequested();
+    void onLoadMembersRequested();
   }, [circleId]);
 
   // Real-time Socket Synchronization
@@ -374,17 +374,17 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       if (!socket || !isSubscribed) return;
 
       const handleUpdate = (payload: any) => {
-        void loadSheets();
+        void onLoadSheetsRequested();
         if (
           selectedSheetRef.current &&
           (payload?.sheetId === selectedSheetRef.current.id || !payload?.sheetId)
         ) {
-          void loadSheetDetail(selectedSheetRef.current.id, true);
+          void onLoadSheetDetailRequested(selectedSheetRef.current.id, true);
         }
       };
 
       const handleDeleted = (payload: any) => {
-        void loadSheets();
+        void onLoadSheetsRequested();
         if (selectedSheetRef.current?.id === payload?.sheetId) {
           setSelectedSheet(null);
         }
@@ -477,7 +477,7 @@ export const MobilePlanningView: React.FC<MobilePlanningViewProps> = ({
       selectedSheet,
       Math.max(1, activeExpenseParticipantIds.length),
     );
-  }, [selectedSheet, activeExpenseParticipantIds.length, members.length]);
+  }, [selectedSheet, activeExpenseParticipantIds.length]);
 
   const isMemberColumn = (col: { columnType?: string; columnTitle: string }) => {
     if (col.columnType === 'member') return true;
